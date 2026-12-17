@@ -18,6 +18,8 @@ public static class PreviewData
             new RollbackRow
             {
                 When = "Dec 14 09:12",
+                Rank = "Champion #142",
+                RankColor = "#e23d5a",
                 Certainty = "Confirmed",
                 CertaintyColor = "#3dcc7a",
                 Headline = "Rollback: +48 RP restored, banned player mira.k from your Bank Ranked match on Dec 12",
@@ -27,6 +29,8 @@ public static class PreviewData
             new RollbackRow
             {
                 When = "Dec 9 21:40",
+                Rank = "Legend",
+                RankColor = "#f6e7a8",
                 Certainty = "Likely",
                 CertaintyColor = "#e0c48a",
                 Headline = "Likely rollback: +22 RP restored, banned player ash.main from your Kanal match on Dec 8",
@@ -85,18 +89,18 @@ public static class PreviewData
             Bar(18, "#b15a3c", "C", "Copper V"), Bar(28, "#b15a3c", "", "Copper I"), Bar(36, "#c4895a", "B", "Bronze III"), Bar(48, "#c4895a", "", "Bronze I"),
             Bar(62, "#c5c8ce", "S", "Silver III"), Bar(78, "#c5c8ce", "", "Silver I"), Bar(96, "#e0b84a", "G", "Gold II"), Bar(88, "#e0b84a", "", "Gold I"),
             Bar(70, "#4fd2c4", "P", "Platinum III"), Bar(54, "#4fd2c4", "", "Platinum I"), Bar(40, "#3ecf8e", "E", "Emerald II"), Bar(30, "#3ecf8e", "", "Emerald I"),
-            Bar(22, "#b48cff", "D", "Diamond III"), Bar(16, "#b48cff", "", "Diamond I"), Bar(10, "#e23d5a", "Ch", "Champion"),
+            Bar(22, "#b48cff", "D", "Diamond III"), Bar(16, "#b48cff", "", "Diamond I"), Bar(12, "#e23d5a", "Ch", "Champion"), Bar(8, "#f6e7a8", "L", "Legend"),
         ];
         board.Rows =
         [
-            Row("▲", "#3dcc7a", "1", "lyl", "512", "61.2%", "1.84", "9,842", "Champion", "#e23d5a"),
-            Row("▲", "#3dcc7a", "2", "Huvabuba", "488", "59.4%", "1.71", "9,610", "Champion", "#e23d5a"),
-            Row("▼", "#f05252", "3", "Zakariyuh", "470", "58.1%", "1.66", "9,404", "Champion", "#e23d5a"),
+            Row("▲", "#3dcc7a", "1", "lyl", "512", "61.2%", "1.84", "12,400", "Legend", "#f6e7a8"),
+            Row("▲", "#3dcc7a", "2", "Huvabuba", "488", "59.4%", "1.71", "9,842", "Champion #1", "#e23d5a"),
+            Row("▼", "#f05252", "3", "Zakariyuh", "470", "58.1%", "1.66", "9,404", "Champion #142", "#e23d5a"),
             Row("•", "#8b8d93", "4", "n0va", "455", "57.0%", "1.52", "8,990", "Diamond I", "#b48cff"),
-            Row("▲", "#3dcc7a", "5", "mira.k", "441", "56.4%", "1.48", "8,772", "Diamond II", "#b48cff"),
-            Row("▼", "#f05252", "6", "ash.main", "420", "55.1%", "1.41", "8,510", "Diamond III", "#b48cff"),
-            Row("▲", "#3dcc7a", "7", "kaid.tv", "399", "54.8%", "1.37", "8,240", "Emerald I", "#3ecf8e"),
-            Row("•", "#8b8d93", "8", "rookie", "380", "53.2%", "1.29", "7,980", "Emerald II", "#3ecf8e"),
+            Row("▲", "#3dcc7a", "5", "mira.k", "441", "56.4%", "1.48", "8,240", "Emerald I", "#3ecf8e"),
+            Row("▼", "#f05252", "6", "ash.main", "420", "55.1%", "1.41", "7,510", "Platinum I", "#4fd2c4"),
+            Row("▲", "#3dcc7a", "7", "kaid.tv", "399", "54.8%", "1.37", "6,240", "Gold I", "#e0b84a"),
+            Row("•", "#8b8d93", "8", "rookie", "380", "53.2%", "1.29", "4,980", "Silver I", "#c5c8ce"),
         ];
     }
 
@@ -105,8 +109,8 @@ public static class PreviewData
         profile.Name = "jumpmaster-";
         profile.Level = "445";
         profile.LastPlayed = "Last played 11 minutes ago";
-        profile.RankName = "Platinum III";
-        profile.RankColor = "#4fd2c4";
+        profile.RankName = "Legend";
+        profile.RankColor = "#f6e7a8";
         profile.Rp = "3,275 RP";
         profile.Kd = "1.49";
         profile.WinRate = "74%";
@@ -137,9 +141,11 @@ public static class PreviewData
         profile.WeekKpm = "0.82";
         profile.Seasons =
         [
-            new SeasonVm { Name = "High Stakes", Flex = "Platinum III", FlexColor = "#4fd2c4", FlexRp = "3,275 RP", Solo = "Gold I", SoloColor = "#e0b84a", SoloRp = "2,410 RP" },
-            new SeasonVm { Name = "Daybreak", Flex = "Gold II", FlexColor = "#e0b84a", FlexRp = "2,860 RP", Solo = "Silver I", SoloColor = "#c5c8ce", SoloRp = "1,940 RP" },
-            new SeasonVm { Name = "Deadly Omen", Flex = "Gold III", FlexColor = "#e0b84a", FlexRp = "2,510 RP", Solo = "Gold I", SoloColor = "#e0b84a", SoloRp = "2,220 RP" },
+            new SeasonVm { Name = "High Stakes", Flex = "Legend", FlexColor = "#f6e7a8", FlexRp = "12,400 RP", Solo = "Champion #1", SoloColor = "#e23d5a", SoloRp = "9,842 RP" },
+            new SeasonVm { Name = "Daybreak", Flex = "Champion #142", FlexColor = "#e23d5a", FlexRp = "9,210 RP", Solo = "Diamond I", SoloColor = "#b48cff", SoloRp = "4,860 RP" },
+            new SeasonVm { Name = "Deadly Omen", Flex = "Emerald II", FlexColor = "#3ecf8e", FlexRp = "3,510 RP", Solo = "Platinum III", SoloColor = "#4fd2c4", SoloRp = "3,220 RP" },
+            new SeasonVm { Name = "Commanding Force", Flex = "Gold I", FlexColor = "#e0b84a", FlexRp = "2,860 RP", Solo = "Silver V", SoloColor = "#c5c8ce", SoloRp = "1,540 RP" },
+            new SeasonVm { Name = "Heavy Mettle", Flex = "Bronze I", FlexColor = "#c4895a", FlexRp = "1,410 RP", Solo = "Copper V", SoloColor = "#b15a3c", SoloRp = "980 RP" },
         ];
         profile.Encounters =
         [
@@ -173,19 +179,19 @@ public static class PreviewData
     {
         live.TeamA =
         [
-            Player("jumpmaster-", "Plat III", "#4fd2c4", "Gold I", "#e0b84a", "445", "842", "54%", "1.43", "0.81", "48%", "Ash, Nomad", "Doc, Wamai", "Emerald", "#3ecf8e", ""),
-            Player("ash.main", "Diamond III", "#b48cff", "Plat I", "#4fd2c4", "390", "1204", "56%", "1.41", "0.90", "51%", "Ash, Iana", "Melusi, Smoke", "Diamond", "#b48cff", ""),
-            Player("?", "?", "#8b8d93", "?", "#8b8d93", "?", "?", "?", "?", "?", "?", "?", "?", "?", "#8b8d93", ""),
-            Player("mira.k", "Gold II", "#e0b84a", "Gold II", "#e0b84a", "210", "430", "49%", "0.98", "0.70", "44%", "Thermite, Ace", "Mira, Kaid", "Plat", "#4fd2c4", "Banned"),
-            Player("rook", "Silver I", "#c5c8ce", "Silver III", "#c5c8ce", "88", "190", "47%", "0.91", "0.66", "39%", "Sledge, Buck", "Rook, Mute", "Gold", "#e0b84a", ""),
+            Player("jumpmaster-", "Legend", "#f6e7a8", "Champion #1", "#e23d5a", "445", "842", "54%", "1.43", "0.81", "48%", "Ash, Nomad", "Doc, Wamai", "Legend", "#f6e7a8", ""),
+            Player("ash.main", "Champion #142", "#e23d5a", "Diamond I", "#b48cff", "390", "1204", "56%", "1.41", "0.90", "51%", "Ash, Iana", "Melusi, Smoke", "Champion #1", "#e23d5a", ""),
+            Player("?", "Unranked", "#8b8d93", "Unranked", "#8b8d93", "?", "?", "?", "?", "?", "?", "?", "?", "Unranked", "#8b8d93", ""),
+            Player("mira.k", "Emerald II", "#3ecf8e", "Platinum III", "#4fd2c4", "210", "430", "49%", "0.98", "0.70", "44%", "Thermite, Ace", "Mira, Kaid", "Diamond V", "#b48cff", "Banned"),
+            Player("rook", "Gold I", "#e0b84a", "Silver V", "#c5c8ce", "88", "190", "47%", "0.91", "0.66", "39%", "Sledge, Buck", "Rook, Mute", "Gold I", "#e0b84a", ""),
         ];
         live.TeamB =
         [
-            Player("n0va", "Emerald II", "#3ecf8e", "Plat II", "#4fd2c4", "360", "990", "57%", "1.36", "0.88", "52%", "Zero, Flores", "Azami, Solis", "Diamond", "#b48cff", ""),
-            Player("kaid.tv", "Plat I", "#4fd2c4", "Plat III", "#4fd2c4", "275", "610", "53%", "1.18", "0.77", "46%", "Ace, Nomad", "Kaid, Mute", "Emerald", "#3ecf8e", ""),
-            Player("echo.gg", "Gold I", "#e0b84a", "Gold III", "#e0b84a", "190", "340", "51%", "1.05", "0.74", "42%", "Hibana, Ying", "Echo, Lesion", "Plat", "#4fd2c4", ""),
-            Player("?", "?", "#8b8d93", "?", "#8b8d93", "?", "?", "?", "?", "?", "?", "?", "?", "?", "#8b8d93", ""),
-            Player("pulse", "Bronze I", "#c4895a", "Copper I", "#b15a3c", "40", "70", "41%", "0.72", "0.55", "33%", "Fuze, Amaru", "Pulse, Castle", "Silver", "#c5c8ce", ""),
+            Player("n0va", "Diamond I", "#b48cff", "Emerald I", "#3ecf8e", "360", "990", "57%", "1.36", "0.88", "52%", "Zero, Flores", "Azami, Solis", "Diamond I", "#b48cff", ""),
+            Player("kaid.tv", "Platinum I", "#4fd2c4", "Gold I", "#e0b84a", "275", "610", "53%", "1.18", "0.77", "46%", "Ace, Nomad", "Kaid, Mute", "Platinum I", "#4fd2c4", ""),
+            Player("echo.gg", "Silver III", "#c5c8ce", "Bronze II", "#c4895a", "190", "340", "51%", "1.05", "0.74", "42%", "Hibana, Ying", "Echo, Lesion", "Silver I", "#c5c8ce", ""),
+            Player("?", "Copper V", "#b15a3c", "Copper I", "#b15a3c", "?", "?", "?", "?", "?", "?", "?", "?", "Copper V", "#b15a3c", ""),
+            Player("pulse", "Bronze I", "#c4895a", "Copper I", "#b15a3c", "40", "70", "41%", "0.72", "0.55", "33%", "Fuze, Amaru", "Pulse, Castle", "Bronze I", "#c4895a", ""),
         ];
         live.Map = "Bank";
         live.AvgA = "Avg  KD 1.18   WR 50%   HS 45%";

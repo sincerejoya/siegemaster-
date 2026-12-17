@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.7",
-            LatestVersion = "0.1.7",
-            ReleaseNotes = "Profile and search can open the player on stats.cc. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.7. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            Version = "0.1.8",
+            LatestVersion = "0.1.8",
+            ReleaseNotes = "Rank emblems and three skins. Install Setup.exe to receive later deltas.",
+            UpdateStatus = "You're on 0.1.8. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,9 +77,25 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.7",
+            Version = "0.1.8",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
+
+        var showcase = PreviewData.Shell();
+        showcase.Profile.Tab = "Seasons";
+        SkinTheme.Apply(SkinTheme.Tactical);
+        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Tactical);
+        Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-tactical-home.png"));
+        Save(Page(showcase, "profile", showcase.Profile), Path.Combine(directory, "skin-tactical-profile.png"));
+        SkinTheme.Apply(SkinTheme.Crimson);
+        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Crimson);
+        Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-crimson-home.png"));
+        Save(Page(showcase, "live", showcase.Live), Path.Combine(directory, "skin-crimson-livematch.png"));
+        SkinTheme.Apply(SkinTheme.Emerald);
+        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Emerald);
+        Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-emerald-home.png"));
+        Save(Page(showcase, "boards", showcase.Boards), Path.Combine(directory, "skin-emerald-leaderboards.png"));
+        SkinTheme.Apply(SkinTheme.Tactical);
     }
 
     static MainWindow Page(ShellModel shell, string nav, object page)

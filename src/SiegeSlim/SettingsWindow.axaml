@@ -5,7 +5,7 @@
         Title="SiegeMaster Settings"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="1100" Height="720"
-        Background="#101114"
+        Background="{DynamicResource Skin.Window}"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
@@ -13,7 +13,7 @@
   <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
     <controls:WindowCaption Title="Settings"/>
     <Grid Grid.Row="1" ColumnDefinitions="250,*">
-    <Border Background="#141518" BorderBrush="#2a2c33" BorderThickness="0,0,1,0" Padding="16,18">
+    <Border Background="{DynamicResource Skin.Nav}" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,1,0" Padding="16,18">
       <StackPanel Spacing="4">
         <TextBlock Text="ACCOUNT" Classes="muted" Margin="8,4,0,6" FontSize="11"/>
         <Button Classes="nav" Content="Stats key" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
@@ -35,6 +35,18 @@
       <StackPanel Margin="28,22" Spacing="18" MaxWidth="720" HorizontalAlignment="Left" IsVisible="{Binding ShowGeneral}">
         <TextBlock Text="General" FontSize="22" FontWeight="SemiBold"/>
         <TextBlock Text="Local preferences only. Nothing here reports crashes or usage." Classes="muted" TextWrapping="Wrap"/>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Skin" FontWeight="SemiBold"/>
+            <TextBlock Text="Switches every open window. Saved on this PC." Classes="muted" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="chip" Content="Tactical Carbon" Command="{Binding SetSkinCommand}" CommandParameter="tactical"/>
+              <Button Classes="chip" Content="Crimson Champ" Command="{Binding SetSkinCommand}" CommandParameter="crimson"/>
+              <Button Classes="chip" Content="Emerald Night" Command="{Binding SetSkinCommand}" CommandParameter="emerald"/>
+            </StackPanel>
+            <TextBlock Text="{Binding SkinName}" Foreground="{DynamicResource Skin.Accent}"/>
+          </StackPanel>
+        </Border>
         <Border Classes="card">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto">
@@ -96,8 +108,8 @@
           <StackPanel Spacing="6">
             <TextBlock Text="Hotkeys" FontWeight="SemiBold"/>
             <TextBlock Classes="muted" TextWrapping="Wrap">
-              <Run Text="Toggle this window: "/><Run Text="{Binding MainHotkey}" Foreground="#e0c48a"/>
-              <Run Text="    Scoreboard overlay: "/><Run Text="{Binding ScoreboardHotkey}" Foreground="#e0c48a"/>
+              <Run Text="Toggle this window: "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/>
+              <Run Text="    Scoreboard overlay: "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/>
               <Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/>
             </TextBlock>
             <TextBlock Text="Damage Report and Defuser stay off. They need events from inside the game, and this app does not inject." Classes="muted" TextWrapping="Wrap"/>
@@ -113,7 +125,7 @@
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="Choose your Siege profile or Ubisoft username from the Account button in the top bar. Stats, profiles, and matches work without a Ubisoft password. The Windows build stores the key with DPAPI. The password is not written down."/>
         <Border Classes="card">
           <StackPanel Spacing="10">
-            <TextBlock Text="Optional" FontWeight="SemiBold" Foreground="#e0c48a"/>
+            <TextBlock Text="Optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
             <TextBlock TextWrapping="Wrap" Text="Only needed for live match presence (automatically detecting when you're in a Ranked match and which round you're on) and direct Ubisoft name-to-ID lookups. Stats, profiles, match history, and reputation.gg bans all work without signing into Ubisoft."/>
             <Button Classes="chip" Content="account.ubisoft.com" Command="{Binding OpenUbisoftCommand}" HorizontalAlignment="Left"/>
             <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
@@ -134,9 +146,9 @@
       </StackPanel>
       <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowHotkeys}">
         <TextBlock Text="Hotkeys" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="#e0c48a"/></TextBlock>
+        <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/></TextBlock>
         <Button Classes="chip" Content="Click, then press the main-window chord" Command="{Binding RecordMainCommand}" HorizontalAlignment="Left"/>
-        <TextBlock TextWrapping="Wrap"><Run Text="Scoreboard "/><Run Text="{Binding ScoreboardHotkey}" Foreground="#e0c48a"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
+        <TextBlock TextWrapping="Wrap"><Run Text="Scoreboard "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
         <Button Classes="chip" Content="Click, then press the scoreboard key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
         <ToggleSwitch Content="Hold the scoreboard key (off = toggle)" IsChecked="{Binding ScoreboardHold}"/>
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="Toggle chords use RegisterHotKey. Hold uses a short GetAsyncKeyState poll. There is no keyboard hook."/>

@@ -10,7 +10,11 @@ public partial class App : Application
 {
     public static bool HeadlessShots { get; set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        SkinTheme.Apply(SkinTheme.Tactical);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

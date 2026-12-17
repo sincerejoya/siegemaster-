@@ -80,6 +80,8 @@ public sealed class AppSession : IDisposable
         Shell.ShowLiveCommand = new RelayCommand(_ => _ = ShowLiveAsync());
         Shell.ShowRollbacksCommand = new RelayCommand(_ => ShowRollbacks());
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
+        Shell.CycleSkinCommand = new RelayCommand(_ => SetSkin(SkinTheme.Next(Data.Preferences.Skin)));
+        Settings.SetSkinCommand = new RelayCommand(p => SetSkin(p as string));
         Shell.Setup.ToggleCommand = new RelayCommand(_ => ToggleAccount());
         Shell.Setup.CloseCommand = new RelayCommand(_ => { Shell.Setup.Open = false; Shell.Setup.Refresh(); });
         Shell.Setup.PickCommand = new RelayCommand(p => ChooseLocal(p as string));
@@ -232,6 +234,10 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
+        Settings.Skin = SkinTheme.Normalize(p.Skin);
+        Settings.SkinName = SkinTheme.DisplayName(Settings.Skin);
+        Shell.SkinName = Settings.SkinName;
+        SkinTheme.Apply(Settings.Skin);
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
             : "Optional. A public repository does not need a token. A private one needs read access to releases. It stays on this PC.";
@@ -262,6 +268,7 @@ public sealed class AppSession : IDisposable
         p.StartMinimized = Settings.StartMinimized;
         p.OpenOverlayOnGameLaunch = Settings.OpenOverlayOnGameLaunch;
         p.StreamerMode = Settings.StreamerMode;
+        p.Skin = SkinTheme.Normalize(Settings.Skin);
         p.RollbackAlerts = Settings.RollbackAlerts;
         p.OpponentBanAlerts = Settings.OpponentBanAlerts;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
@@ -806,6 +813,19 @@ public sealed class AppSession : IDisposable
             RefreshDetected();
         }
         Shell.Setup.Refresh();
+    }
+
+    void SetSkin(string? id)
+    {
+        var key = SkinTheme.Normalize(id);
+        SkinTheme.Apply(key);
+        Settings.Skin = key;
+        Settings.SkinName = SkinTheme.DisplayName(key);
+        Shell.SkinName = Settings.SkinName;
+        Data.Preferences.Skin = key;
+        Data.SavePreferences();
+        Shell.Refresh();
+        Settings.Refresh();
     }
 
     void PublishAccountLabel()

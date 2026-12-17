@@ -664,6 +664,37 @@ public class UbiLoginTests
     }
 }
 
+public class RankEmblemTests
+{
+    [Theory]
+    [InlineData("Copper V", "copper-5")]
+    [InlineData("Copper I", "copper-1")]
+    [InlineData("Bronze IV", "bronze-4")]
+    [InlineData("Silver III", "silver-3")]
+    [InlineData("Gold II", "gold-2")]
+    [InlineData("Platinum I", "platinum-1")]
+    [InlineData("Emerald V", "emerald-5")]
+    [InlineData("Diamond I", "diamond-1")]
+    [InlineData("Unranked", "unranked")]
+    [InlineData("Legend", "legend")]
+    public void Tier_and_division_pick_an_emblem(string label, string file)
+    {
+        var mark = RankEmblems.Parse(label);
+        Assert.Equal(file, mark.File);
+        Assert.Null(mark.Place);
+    }
+
+    [Theory]
+    [InlineData("Champion #1", 1)]
+    [InlineData("Champion #142", 142)]
+    public void Champion_keeps_the_leaderboard_number(string label, int place)
+    {
+        var mark = RankEmblems.Parse(label);
+        Assert.Equal("champion", mark.File);
+        Assert.Equal(place, mark.Place);
+    }
+}
+
 public class MapThumbnailTests
 {
     [Theory]

@@ -6,7 +6,7 @@
         Title="SiegeMaster scoreboard"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="1280" Height="760"
-        Background="#E8101114"
+        Background="{DynamicResource Skin.Window}"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
         ShowInTaskbar="False"

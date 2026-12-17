@@ -27,8 +27,8 @@ public sealed class NavBrushConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var on = string.Equals(value as string, parameter as string, StringComparison.Ordinal);
-        if (Background) return new SolidColorBrush(Color.Parse(on ? "#2a2418" : "#00000000"));
-        return new SolidColorBrush(Color.Parse(on ? "#e0c48a" : "#c8c8ce"));
+        if (Background) return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentSoftHex : "#00000000"));
+        return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentHex : "#C8D0D8"));
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

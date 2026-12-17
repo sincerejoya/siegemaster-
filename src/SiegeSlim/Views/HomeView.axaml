@@ -74,7 +74,7 @@
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding Rounds}" HorizontalAlignment="Right" Classes="muted"/>
                   <TextBlock Grid.Column="2" Text="{Binding WinRate}" HorizontalAlignment="Right"/>
-                  <TextBlock Grid.Column="3" Text="{Binding Kd}" HorizontalAlignment="Right" Foreground="#e0c48a"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Kd}" HorizontalAlignment="Right" Foreground="{DynamicResource Skin.Accent}"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -92,7 +92,7 @@
                   <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Matches}" HorizontalAlignment="Right" Classes="muted"/>
                   <TextBlock Grid.Column="3" Text="{Binding WinRate}" HorizontalAlignment="Right"/>
-                  <TextBlock Grid.Column="4" Text="{Binding Kd}" HorizontalAlignment="Right" Foreground="#e0c48a"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Kd}" HorizontalAlignment="Right" Foreground="{DynamicResource Skin.Accent}"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -111,7 +111,7 @@
               <TextBlock Grid.Column="2" Text="{Binding Map}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="3" Text="{Binding Playlist}" Classes="muted" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="4" Text="{Binding Score}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="5" Text="{Binding Outcome}" Foreground="#e0c48a" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="5" Text="{Binding Outcome}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -126,7 +126,7 @@
               <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="{Binding Side}" Classes="muted" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="3" Text="{Binding WinRate}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="#e0c48a" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -141,7 +141,7 @@
               <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="{Binding Matches}" Classes="muted" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="3" Text="{Binding WinRate}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="#e0c48a" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

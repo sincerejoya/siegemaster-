@@ -116,40 +116,46 @@ public class RankBadge : Control
 
     static RankBadge() => AffectsRender<RankBadge>(RankProperty, ColorProperty);
 
+    static readonly Dictionary<string, Bitmap?> Emblems = new(StringComparer.OrdinalIgnoreCase);
+
     public override void Render(DrawingContext context)
     {
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w < 4 || h < 4) return;
-        var fill = Parse(Color);
-        var geo = new StreamGeometry();
-        using (var g = geo.Open())
+        var mark = RankEmblems.Parse(Rank);
+        var bitmap = Emblem(mark.File);
+        var side = Math.Min(h, w);
+        if (mark.Place is int place && w > side + 10)
         {
-            g.BeginFigure(new Point(w * 0.5, h * 0.04), true);
-            g.LineTo(new Point(w * 0.92, h * 0.18));
-            g.LineTo(new Point(w * 0.84, h * 0.62));
-            g.LineTo(new Point(w * 0.5, h * 0.96));
-            g.LineTo(new Point(w * 0.16, h * 0.62));
-            g.LineTo(new Point(w * 0.08, h * 0.18));
-            g.EndFigure(true);
+            if (bitmap is not null) context.DrawImage(bitmap, new Rect(0, 0, side, h));
+            var label = "#" + place;
+            var text = new FormattedText(label, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Inter", FontStyle.Normal, FontWeight.Bold), Math.Max(9, h * 0.42), Brushes.White);
+            var pill = new Rect(side + 2, (h - text.Height - 4) / 2, text.Width + 8, text.Height + 4);
+            context.FillRectangle(new SolidColorBrush(Parse(Color)), pill, 4);
+            context.DrawText(text, new Point(pill.X + 4, pill.Y + 1));
+            return;
         }
-        context.DrawGeometry(new SolidColorBrush(fill), new Pen(new SolidColorBrush(Avalonia.Media.Color.FromArgb(180, 0, 0, 0)), 1), geo);
-        var numeral = Numeral(Rank);
-        var text = new FormattedText(numeral, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Inter", FontStyle.Normal, FontWeight.Bold), Math.Max(8, h * 0.34), Brushes.White);
-        context.DrawText(text, new Point((w - text.Width) / 2, h * 0.34));
+        if (bitmap is not null)
+        {
+            context.DrawImage(bitmap, new Rect(0, 0, w, h));
+            return;
+        }
+        context.FillRectangle(new SolidColorBrush(Parse(Color)), new Rect(0, 0, w, h), 3);
     }
 
-    static string Numeral(string? rank)
+    static Bitmap? Emblem(string file)
     {
-        if (string.IsNullOrWhiteSpace(rank) || rank is "?" or "—") return "·";
-        var text = rank.ToLowerInvariant();
-        if (text.Contains("champion")) return "★";
-        if (text.EndsWith(" v") || text.EndsWith(" 5")) return "V";
-        if (text.Contains("iv") || text.EndsWith(" 4")) return "IV";
-        if (text.Contains("iii") || text.EndsWith(" 3")) return "III";
-        if (text.Contains("ii") || text.EndsWith(" 2")) return "II";
-        if (text.Contains(" i") || text.EndsWith(" 1")) return "I";
-        return rank.Length <= 2 ? rank.ToUpperInvariant() : rank[..1].ToUpperInvariant();
+        if (Emblems.TryGetValue(file, out var cached)) return cached;
+        Bitmap? loaded = null;
+        var uri = new Uri("avares://SiegeSlim/Assets/ranks/" + file + ".png");
+        if (AssetLoader.Exists(uri))
+        {
+            using var stream = AssetLoader.Open(uri);
+            loaded = new Bitmap(stream);
+        }
+        Emblems[file] = loaded;
+        return loaded;
     }
 
     static Color Parse(string? hex)

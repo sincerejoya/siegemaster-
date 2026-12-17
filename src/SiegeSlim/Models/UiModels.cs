@@ -63,6 +63,8 @@ public sealed class ShellModel : UiObject
     public ICommand SearchCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CycleSkinCommand { get; set; } = RelayCommand.Noop;
+    public string SkinName { get; set; } = "Tactical Carbon";
     public string UpdateNotice { get; set; } = "";
     public bool UpdateNoticeVisible { get; set; }
     public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
@@ -339,6 +341,8 @@ public sealed class RollbackPageModel : UiObject
 public sealed class RollbackRow
 {
     public string When { get; set; } = "";
+    public string Rank { get; set; } = "";
+    public string RankColor { get; set; } = "#8b8d93";
     public string Certainty { get; set; } = "Unknown";
     public string CertaintyColor { get; set; } = "#9a9aa3";
     public string Headline { get; set; } = "";
@@ -355,6 +359,8 @@ public sealed class ProfilePick
 public sealed class SettingsModel : UiObject
 {
     public string Section { get; set; } = "General";
+    public string Skin { get; set; } = "tactical";
+    public string SkinName { get; set; } = "Tactical Carbon";
     public string Version { get; set; } = "0.1.0";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
@@ -418,6 +424,7 @@ public sealed class SettingsModel : UiObject
     public ICommand ImportHistoryCommand { get; set; } = RelayCommand.Noop;
     public ICommand BrowseHistoryCommand { get; set; } = RelayCommand.Noop;
     public ICommand ZipLogsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SetSkinCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;

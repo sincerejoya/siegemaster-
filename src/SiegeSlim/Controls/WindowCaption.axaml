@@ -2,11 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SiegeSlim.Controls.WindowCaption"
              x:Name="Root">
-  <Border x:Name="Chrome" Classes="nav" Padding="0" BorderBrush="#2a2c33" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
+  <Border x:Name="Chrome" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,8,0" VerticalAlignment="Center">
         <Image Width="18" Height="18" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
-        <TextBlock Text="{Binding Title, ElementName=Root}" FontWeight="Bold" Foreground="#e0c48a" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Title, ElementName=Root}" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
         <TextBlock Text="{Binding Subtitle, ElementName=Root}" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding HasSubtitle, ElementName=Root}"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">

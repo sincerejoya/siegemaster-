@@ -7,7 +7,7 @@
     <DataTemplate x:Key="TeamTable">
       <Border Classes="card" Padding="10">
         <StackPanel>
-          <Grid ColumnDefinitions="160,90,90,50,60,50,46,46,46,120,120,80,70">
+          <Grid ColumnDefinitions="140,118,118,40,52,40,40,40,40,100,100,108,56">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11"/>
@@ -25,19 +25,13 @@
           <ItemsControl ItemsSource="{Binding}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="160,90,90,50,60,50,46,46,46,120,120,80,70" Margin="0,5">
+                <Grid ColumnDefinitions="140,118,118,40,52,40,40,40,40,100,100,108,56" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
                     <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="14" Height="16"/>
-                    <TextBlock Text="{Binding Flex}" Foreground="{Binding FlexColor, Converter={StaticResource Hex}}" FontSize="12" VerticalAlignment="Center"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="14" Height="16"/>
-                    <TextBlock Text="{Binding Solo}" Foreground="{Binding SoloColor, Converter={StaticResource Hex}}" FontSize="12" VerticalAlignment="Center"/>
-                  </StackPanel>
+                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="110" Height="24"/>
+                  <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="110" Height="24"/>
                   <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="12"/>
                   <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="12"/>
                   <TextBlock Grid.Column="5" Text="{Binding WinRate}" FontSize="12"/>
@@ -46,10 +40,7 @@
                   <TextBlock Grid.Column="8" Text="{Binding Hs}" FontSize="12"/>
                   <c:OperatorPair Grid.Column="9" Names="{Binding Atk}" Height="18"/>
                   <c:OperatorPair Grid.Column="10" Names="{Binding Def}" Height="18"/>
-                  <StackPanel Grid.Column="11" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Max}" Color="{Binding MaxColor}" Width="14" Height="16"/>
-                    <TextBlock Text="{Binding Max}" Foreground="{Binding MaxColor, Converter={StaticResource Hex}}" FontSize="12" VerticalAlignment="Center"/>
-                  </StackPanel>
+                  <c:RankBadge Grid.Column="11" Rank="{Binding Max}" Color="{Binding MaxColor}" Width="100" Height="24"/>
                   <TextBlock Grid.Column="12" Text="{Binding Ban}" Foreground="#f05252" FontSize="12"/>
                 </Grid>
               </DataTemplate>

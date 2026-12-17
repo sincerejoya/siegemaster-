@@ -25,6 +25,7 @@ public static class RankStyle
     public static string ColorFor(string? slug)
     {
         var s = slug?.ToLowerInvariant() ?? "";
+        if (s.Contains("legend")) return "#f6e7a8";
         if (s.Contains("champion")) return "#e23d5a";
         if (s.Contains("diamond")) return "#b48cff";
         if (s.Contains("emerald")) return "#3ecf8e";

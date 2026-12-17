@@ -15,7 +15,7 @@
         <StackPanel Grid.Column="1" Margin="16,8,0,0" VerticalAlignment="Center" Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Border Background="#101114" CornerRadius="10" Padding="8,2">
-              <TextBlock Text="{Binding Level}" Foreground="#e0c48a"/>
+              <TextBlock Text="{Binding Level}" Foreground="{DynamicResource Skin.Accent}"/>
             </Border>
             <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <Border Background="#1c1e24" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
@@ -48,7 +48,7 @@
             <StackPanel Spacing="6">
               <TextBlock Text="Ranked" Classes="muted"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:RankBadge Rank="{Binding RankName}" Color="{Binding RankColor}" Width="28" Height="32"/>
+                <c:RankBadge Rank="{Binding RankName}" Color="{Binding RankColor}" Width="78" Height="36"/>
                 <TextBlock Text="{Binding RankName}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding RankColor, Converter={StaticResource Hex}}" VerticalAlignment="Center"/>
               </StackPanel>
               <TextBlock Text="{Binding Rp}" Classes="muted"/>
@@ -132,14 +132,14 @@
                 <Grid ColumnDefinitions="*,*,*">
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="18" Height="22"/>
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="78" Height="26"/>
                     <StackPanel>
                       <TextBlock Text="{Binding Flex}" Foreground="{Binding FlexColor, Converter={StaticResource Hex}}"/>
                       <TextBlock Text="{Binding FlexRp}" Classes="muted"/>
                     </StackPanel>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="18" Height="22"/>
+                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="78" Height="26"/>
                     <StackPanel>
                       <TextBlock Text="{Binding Solo}" Foreground="{Binding SoloColor, Converter={StaticResource Hex}}"/>
                       <TextBlock Text="{Binding SoloRp}" Classes="muted"/>
@@ -193,7 +193,7 @@
                 <TextBlock Grid.Column="2" Text="{Binding Side}" Classes="muted" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="3" Text="{Binding Rounds}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="4" Text="{Binding WinRate}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="5" Text="{Binding Kd}" Foreground="#e0c48a" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="5" Text="{Binding Kd}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
               </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -216,7 +216,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="2" Text="{Binding Matches}" Classes="muted" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="3" Text="{Binding WinRate}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="#e0c48a" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="4" Text="{Binding Kd}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
               </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
