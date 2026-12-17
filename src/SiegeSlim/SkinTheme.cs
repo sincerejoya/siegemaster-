@@ -74,6 +74,8 @@ public static class SkinTheme
         Set(app, "Skin.AccentSoft", Solid(soft));
         Set(app, "Skin.Card", Gradient(cardTop, card));
         Set(app, "Skin.CardBorder", Solid(border));
+        var (lineR, lineG, lineB) = SkinMath.Hsl(CurrentHue, 0.45, 0.62);
+        Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(80, lineR, lineG, lineB)));
         Set(app, "Skin.Nav", Solid(nav));
         Set(app, "Skin.Chip", Solid(chip));
         Set(app, "Skin.ChipBorder", Solid(chipBorder));

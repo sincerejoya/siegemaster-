@@ -44,6 +44,12 @@
           </StackPanel>
           <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBox x:Name="SearchBox" Watermark="Search a player" Width="280" KeyDown="SearchKey"/>
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Margin="0,4,0,0">
+              <Button Classes="nav" Content="All" Command="{Binding SearchPlatformCommand}" CommandParameter="all" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=all}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=all}"/>
+              <Button Classes="nav" Content="PC" Command="{Binding SearchPlatformCommand}" CommandParameter="pc" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
+              <Button Classes="nav" Content="Xbox" Command="{Binding SearchPlatformCommand}" CommandParameter="xbl" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=xbl}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=xbl}"/>
+              <Button Classes="nav" Content="PSN" Command="{Binding SearchPlatformCommand}" CommandParameter="psn" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=psn}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=psn}"/>
+            </StackPanel>
             <ItemsControl ItemsSource="{Binding SearchHits}" IsVisible="{Binding HasSearch}" Background="#18191d" Margin="0,4,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>

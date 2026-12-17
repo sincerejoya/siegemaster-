@@ -18,9 +18,12 @@
               <TextBlock Text="{Binding Level}" Foreground="{DynamicResource Skin.Accent}"/>
             </Border>
             <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Border Background="#1c1e24" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Platform}"/>
-            </Border>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Classes="nav" Content="PC" Command="{Binding SetPlatformCommand}" CommandParameter="pc" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
+            <Button Classes="nav" Content="Xbox" Command="{Binding SetPlatformCommand}" CommandParameter="xbl" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=xbl}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=xbl}"/>
+            <Button Classes="nav" Content="PSN" Command="{Binding SetPlatformCommand}" CommandParameter="psn" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=psn}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=psn}"/>
+            <TextBlock Text="{Binding PlatformNote}" Classes="muted" VerticalAlignment="Center"/>
           </StackPanel>
           <TextBlock Text="{Binding LastPlayed}" Classes="muted"/>
           <StackPanel Orientation="Horizontal" Spacing="12">

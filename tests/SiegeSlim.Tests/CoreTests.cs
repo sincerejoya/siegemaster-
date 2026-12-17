@@ -676,7 +676,9 @@ public class RankEmblemTests
     [InlineData("Emerald V", "emerald-5")]
     [InlineData("Diamond I", "diamond-1")]
     [InlineData("Unranked", "unranked")]
-    [InlineData("Legend", "legend")]
+    [InlineData("Legend", "legend-1")]
+    [InlineData("Champion V", "champion-5")]
+    [InlineData("Legend IV", "legend-4")]
     public void Tier_and_division_pick_an_emblem(string label, string file)
     {
         var mark = RankEmblems.Parse(label);
@@ -690,30 +692,25 @@ public class RankEmblemTests
     public void Champion_keeps_the_leaderboard_number(string label, int place)
     {
         var mark = RankEmblems.Parse(label);
-        Assert.Equal("champion", mark.File);
+        Assert.Equal("champion-1", mark.File);
         Assert.Equal(place, mark.Place);
+    }
+
+    [Fact]
+    public void Numbered_legend_keeps_its_division_and_place()
+    {
+        var mark = RankEmblems.Parse("Legend II #8");
+        Assert.Equal("legend-2", mark.File);
+        Assert.Equal(8, mark.Place);
     }
 
     [Fact]
     public void Every_tier_resolves_to_a_bundled_transparent_png()
     {
-        var labels = new[]
-        {
-            "Unranked", "Copper V", "Copper IV", "Copper III", "Copper II", "Copper I",
-            "Bronze V", "Bronze IV", "Bronze III", "Bronze II", "Bronze I",
-            "Silver V", "Silver IV", "Silver III", "Silver II", "Silver I",
-            "Gold V", "Gold IV", "Gold III", "Gold II", "Gold I",
-            "Platinum V", "Platinum IV", "Platinum III", "Platinum II", "Platinum I",
-            "Emerald V", "Emerald IV", "Emerald III", "Emerald II", "Emerald I",
-            "Diamond V", "Diamond IV", "Diamond III", "Diamond II", "Diamond I",
-            "Champion", "Legend",
-        };
-        Assert.Equal(labels.Length, RankEmblems.Files.Count);
+        Assert.Equal(46, RankEmblems.Files.Count);
         var dir = RankDirectory();
-        foreach (var label in labels)
+        foreach (var file in RankEmblems.Files)
         {
-            var file = RankEmblems.Parse(label).File;
-            Assert.Contains(file, RankEmblems.Files);
             var path = Path.Combine(dir, file + ".png");
             var bytes = File.ReadAllBytes(path);
             Assert.True(bytes.Length > 1500, file);
@@ -735,6 +732,97 @@ public class RankEmblemTests
             dir = dir.Parent;
         }
         throw new DirectoryNotFoundException("Assets/ranks");
+    }
+}
+
+public class MatchScanTests
+{
+    static DateTimeOffset T(int ms) => DateTimeOffset.UnixEpoch.AddMilliseconds(ms);
+
+    static MatchScanController Ready(int foregroundMs = 1000)
+    {
+        var scan = new MatchScanController();
+        scan.SetGameRunning(true);
+        scan.ObserveMatch("Match-2026-12-17_01-00-00");
+        var now = T(foregroundMs);
+        scan.NoteModifiers(false, T(0));
+        scan.NoteForeground(true, T(0));
+        return scan;
+    }
+
+    [Fact]
+    public void New_match_arms_one_tab_scan_and_a_second_tab_does_not()
+    {
+        var scan = Ready();
+        Assert.Equal("In match — press Tab to scan", scan.Status);
+        Assert.True(scan.TryConsumeTab(T(1000)));
+        Assert.Equal("Match scanned", scan.Status);
+        Assert.False(scan.TryConsumeTab(T(1500)));
+    }
+
+    [Fact]
+    public void Manual_arm_scans_when_match_detection_missed()
+    {
+        var scan = new MatchScanController();
+        scan.SetGameRunning(true);
+        Assert.Equal("Siege running — waiting for match", scan.Status);
+        scan.ArmNextTab();
+        scan.NoteForeground(true, T(0));
+        Assert.Equal("In match — press Tab to scan", scan.Status);
+        Assert.True(scan.TryConsumeTab(T(800)));
+        Assert.False(scan.TryConsumeTab(T(2000)));
+    }
+
+    [Fact]
+    public void Alt_tab_and_a_fresh_foreground_never_scan()
+    {
+        var scan = new MatchScanController();
+        scan.SetGameRunning(true);
+        scan.ArmNextTab();
+        var pressed = T(5000);
+        scan.NoteForeground(true, pressed - TimeSpan.FromSeconds(5));
+        scan.NoteModifiers(true, pressed);
+        Assert.False(scan.TryConsumeTab(pressed));
+        scan.NoteModifiers(false, pressed);
+        Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(200)));
+        scan.NoteForeground(false, pressed);
+        scan.NoteForeground(true, pressed.AddMilliseconds(400));
+        scan.NoteModifiers(false, pressed);
+        Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(800)));
+        Assert.True(scan.TryConsumeTab(pressed.AddMilliseconds(400 + 700)));
+    }
+
+    [Theory]
+    [InlineData("lifetime", "lifetime")]
+    [InlineData("match", "match")]
+    [InlineData("MATCH", "match")]
+    [InlineData("", "lifetime")]
+    public void Live_stats_mode_is_lifetime_or_this_match(string raw, string mode) =>
+        Assert.Equal(mode, LiveStatsMode.Normalize(raw));
+
+    [Fact]
+    public void Idle_until_siege_is_running()
+    {
+        var scan = new MatchScanController();
+        Assert.Equal("Idle", scan.Status);
+        scan.SetAutoScan(false);
+        scan.ObserveMatch("Match-2026-12-17_01-00-00");
+        Assert.False(scan.Armed);
+    }
+}
+
+public class PlatformSwitchTests
+{
+    [Theory]
+    [InlineData("pc", "pc", "PC")]
+    [InlineData("Xbox", "xbl", "Xbox")]
+    [InlineData("PS5", "psn", "PSN")]
+    [InlineData("uplay", "pc", "PC")]
+    public void Platform_names_map_to_stats_cc_slugs(string raw, string key, string label)
+    {
+        Assert.Equal(key, GamePlatforms.Normalize(raw));
+        Assert.Equal(label, GamePlatforms.Label(raw));
+        Assert.Contains("linked", GamePlatforms.Missing(raw));
     }
 }
 

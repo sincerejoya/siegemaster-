@@ -21,7 +21,7 @@ public sealed class UbiClient : IDisposable
     {
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.10");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.11");
     }
 
     public Task<UbiSession> LoginAsync(string email, string password, CancellationToken ct)

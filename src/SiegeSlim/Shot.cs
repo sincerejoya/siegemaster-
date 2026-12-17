@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.10",
-            LatestVersion = "0.1.10",
+            Version = "0.1.11",
+            LatestVersion = "0.1.11",
             ReleaseNotes = "Official Ranked 2.0 emblems. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.10. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            UpdateStatus = "You're on 0.1.11. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,7 +77,7 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.10",
+            Version = "0.1.11",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
 
@@ -105,6 +105,17 @@ public static class Shot
         Save(Page(custom, "live", custom.Live), Path.Combine(directory, "custom-hue-livematch.png"));
         Save(Page(custom, "boards", custom.Boards), Path.Combine(directory, "custom-hue-leaderboards.png"));
         SkinTheme.Apply(SkinTheme.Tactical);
+
+        var ranked = PreviewData.Shell();
+        ranked.Live.StatsMode = "lifetime";
+        ranked.Live.ScanStatus = "In match — press Tab to scan";
+        Save(Page(ranked, "live", ranked.Live), Path.Combine(directory, "live-lifetime.png"));
+        ranked.Live.StatsMode = "match";
+        ranked.Live.ScanStatus = "Match scanned";
+        Save(Page(ranked, "live", ranked.Live), Path.Combine(directory, "live-match-stats.png"));
+        ranked.Profile.ShowPlatform("xbl");
+        Save(Page(ranked, "profile", ranked.Profile), Path.Combine(directory, "profile-xbox.png"));
+        Save(Page(ranked, "boards", ranked.Boards), Path.Combine(directory, "leaderboards-rows.png"));
     }
 
     static MainWindow Page(ShellModel shell, string nav, object page)

@@ -145,6 +145,31 @@ public static class UiMap
     public static void ApplyMapList(ProfileModel model, IReadOnlyList<MapStat> maps) =>
         model.Maps = maps.Select(Map).ToList();
 
+    public static void ApplyPlatforms(ProfileModel model, ProfilePageData page)
+    {
+        var headers = new List<PlayerHeader> { page.Header };
+        headers.AddRange(page.OtherPlatforms);
+        model.Slices = GamePlatforms.Keys.Select(key =>
+        {
+            var hit = headers.FirstOrDefault(h => GamePlatforms.Normalize(h.Platform) == key && h.ProfileId.Length > 0);
+            return new PlatformSlice
+            {
+                Key = key,
+                Linked = hit is not null,
+                ProfileId = hit?.ProfileId ?? "",
+                RankName = hit?.Flex?.Name ?? "",
+                RankColor = hit?.Flex?.Color ?? "",
+                Rp = hit?.Flex?.Rp is int rp ? rp.ToString("N0") + " RP" : "",
+                Kd = Fmt.Kd(hit?.Ranked?.Kd),
+                WinRate = Fmt.Wr(hit?.Ranked?.Wr),
+                Level = hit is null ? "" : hit.Level.ToString(),
+            };
+        }).ToList();
+        model.PlatformKey = GamePlatforms.Normalize(page.Header.Platform);
+        model.Platform = GamePlatforms.Label(model.PlatformKey);
+        model.PlatformNote = "";
+    }
+
     public static void ApplyAlts(ProfileModel model, ProfilePageData page)
     {
         var list = new List<AltVm>();

@@ -18,6 +18,8 @@ public sealed class AppSession : IDisposable
     readonly AppUpdates _updates;
     readonly HotkeyService _hotkeys = new();
     readonly ProcessWatch _watch = new();
+    readonly MatchScanController _scan = new();
+    readonly MatchTabWatch _tabs;
     readonly IScoreboardOcr _ocr;
     readonly DiscordLink _discord = new();
     readonly CancellationTokenSource _life = new();
@@ -38,6 +40,9 @@ public sealed class AppSession : IDisposable
         _updates = new AppUpdates(data, secrets, () => _life.Token);
         _updates.Changed += PublishUpdate;
         _ocr = OcrFactory.Create();
+        _tabs = new MatchTabWatch(_scan);
+        _tabs.ScanRequested += () => Ui(() => _ = DelayedScanAsync());
+        _tabs.Changed += () => Ui(PublishScan);
         Overlay = new OverlayWindow { DataContext = Shell.Live };
         Wire();
         LoadSettings();
@@ -113,6 +118,33 @@ public sealed class AppSession : IDisposable
         Shell.OpenStatsCommand = new RelayCommand(p => OpenStats(p as string));
         Shell.Live.PasteCommand = new RelayCommand(_ => _ = PasteAsync());
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
+        Shell.Live.ArmTabCommand = new RelayCommand(_ =>
+        {
+            _scan.ArmNextTab();
+            PublishScan();
+        });
+        Shell.Live.ToggleAutoScanCommand = new RelayCommand(_ =>
+        {
+            _scan.SetAutoScan(!_scan.AutoScan);
+            Settings.AutoScanOnMatch = _scan.AutoScan;
+            Data.Preferences.AutoScanOnMatch = _scan.AutoScan;
+            Data.SavePreferences();
+            PublishScan();
+        });
+        Shell.Live.SetStatsModeCommand = new RelayCommand(p =>
+        {
+            Shell.Live.StatsMode = LiveStatsMode.Normalize(p as string);
+            Data.Preferences.LiveStatsMode = Shell.Live.StatsMode;
+            Data.SavePreferences();
+            Shell.Live.Refresh();
+        });
+        Shell.Profile.SetPlatformCommand = new RelayCommand(p => SelectPlatform(p as string));
+        Shell.SearchPlatformCommand = new RelayCommand(p =>
+        {
+            Shell.SearchPlatform = GamePlatforms.Normalize(p as string);
+            if (Shell.SearchPlatform is not ("pc" or "xbl" or "psn" or "all")) Shell.SearchPlatform = "all";
+            Shell.Refresh();
+        });
         Settings.Edited = SaveSettings;
         Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
         Settings.TwoFactorCommand = new RelayCommand(_ => _ = TwoFactorAsync());
@@ -198,6 +230,9 @@ public sealed class AppSession : IDisposable
         Shell.Profile.OperatorEmpty = sample.Profile.OperatorEmpty;
         Shell.Profile.MapEmpty = sample.Profile.MapEmpty;
         Shell.Profile.AltEmpty = sample.Profile.AltEmpty;
+        Shell.Profile.PlatformKey = sample.Profile.PlatformKey;
+        Shell.Profile.PlatformNote = sample.Profile.PlatformNote;
+        Shell.Profile.Slices = sample.Profile.Slices;
         Shell.Live.Playlist = sample.Live.Playlist;
         Shell.Live.Map = sample.Live.Map;
         Shell.Live.Status = sample.Live.Status;
@@ -206,6 +241,9 @@ public sealed class AppSession : IDisposable
         Shell.Live.AvgA = sample.Live.AvgA;
         Shell.Live.AvgB = sample.Live.AvgB;
         Shell.Live.Rounds = sample.Live.Rounds;
+        Shell.Live.StatsMode = sample.Live.StatsMode;
+        Shell.Live.ScanStatus = sample.Live.ScanStatus;
+        Shell.Live.AutoScan = sample.Live.AutoScan;
         Shell.Rollbacks.Rows = sample.Rollbacks.Rows;
         Shell.Nav = "home";
         Shell.Current = Shell.Home;
@@ -241,6 +279,8 @@ public sealed class AppSession : IDisposable
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
         Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow);
+        Settings.AutoScanOnMatch = p.AutoScanOnMatch;
+        Shell.Live.StatsMode = LiveStatsMode.Normalize(p.LiveStatsMode);
         ApplyLook(false);
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
@@ -275,6 +315,8 @@ public sealed class AppSession : IDisposable
         p.Skin = Shell.Appearance.Skin;
         p.SkinHue = Shell.Appearance.Hue;
         p.SkinGlow = Shell.Appearance.Glow;
+        p.AutoScanOnMatch = Settings.AutoScanOnMatch;
+        p.LiveStatsMode = LiveStatsMode.Normalize(Shell.Live.StatsMode);
         p.RollbackAlerts = Settings.RollbackAlerts;
         p.OpponentBanAlerts = Settings.OpponentBanAlerts;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
@@ -315,7 +357,9 @@ public sealed class AppSession : IDisposable
         {
             _rollback = new Timer(_ => _ = RollbackPollAsync(), null, TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(minutes));
         }
-        var wantPresence = p.DiscordEnabled || p.AutoShowOnMatch || p.SwapToLiveOnMatch;
+        var wantPresence = p.DiscordEnabled || p.AutoShowOnMatch || p.SwapToLiveOnMatch || p.AutoScanOnMatch;
+        _scan.SetAutoScan(p.AutoScanOnMatch);
+        PublishScan();
         _presence?.Dispose();
         _presence = wantPresence ? new Timer(_ => _ = PresenceAsync(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(75)) : null;
     }
@@ -414,6 +458,7 @@ public sealed class AppSession : IDisposable
         {
             var page = await Data.ProfileAsync(id, _life.Token);
             UiMap.ApplyProfile(Shell.Profile, page);
+            UiMap.ApplyPlatforms(Shell.Profile, page);
             UiMap.ApplyAlts(Shell.Profile, page);
             UiMap.ApplySeasons(Shell.Profile, await Data.SeasonsAsync(id, _life.Token));
             UiMap.ApplyOperatorList(Shell.Profile, await Data.OperatorsAsync(id, null, null, null, _life.Token));
@@ -458,6 +503,9 @@ public sealed class AppSession : IDisposable
         try
         {
             var hits = await Data.SearchAsync(text ?? "", _life.Token);
+            var platform = Shell.SearchPlatform;
+            if (platform is not "all")
+                hits = hits.Where(h => GamePlatforms.Normalize(h.Player.Platform) == platform).ToList();
             Shell.SearchHits = hits.Take(8).Select(h => new SearchRow
             {
                 Name = h.Player.Username,
@@ -489,7 +537,7 @@ public sealed class AppSession : IDisposable
 
     async Task ScanAsync()
     {
-        if (!DesktopCapture.Supported || !_ocr.Available)
+        if (!OperatingSystem.IsWindows() || !_ocr.Available)
         {
             Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build. Paste names in the box until then.";
             Shell.Live.Refresh();
@@ -525,6 +573,35 @@ public sealed class AppSession : IDisposable
             return;
         }
         await FillNames(names, "ocr");
+        _scan.MarkScanned();
+        PublishScan();
+    }
+
+    async Task DelayedScanAsync()
+    {
+        try { await Task.Delay(250, _life.Token); }
+        catch (OperationCanceledException) { return; }
+        await ScanAsync();
+    }
+
+    void PublishScan()
+    {
+        Shell.Live.AutoScan = _scan.AutoScan;
+        Shell.Live.ScanStatus = _scan.Status;
+        Shell.Live.Refresh();
+    }
+
+    void SelectPlatform(string? raw)
+    {
+        var key = GamePlatforms.Normalize(raw);
+        if (key is not ("pc" or "xbl" or "psn")) key = "pc";
+        var slice = Shell.Profile.Slices.FirstOrDefault(s => s.Key == key);
+        if (!Data.HasStatsKey || slice is null || !slice.Linked || string.IsNullOrWhiteSpace(slice.ProfileId) || slice.ProfileId == Shell.Profile.ProfileId)
+        {
+            Shell.Profile.ShowPlatform(key);
+            return;
+        }
+        _ = OpenPlayerAsync(slice.ProfileId);
     }
 
     async Task FillNames(IReadOnlyList<string> names, string source)
@@ -731,6 +808,8 @@ public sealed class AppSession : IDisposable
         {
             var snap = await Data.PresenceAsync(_life.Token);
             var p = Data.Preferences;
+            _scan.ObservePresence(snap.Phase == "match");
+            Ui(PublishScan);
             if (p.AutoShowOnMatch && snap.Phase == "match") Ui(() => ShowOverlay());
             if (p.SwapToLiveOnMatch && snap.Phase == "match") Ui(() => { Shell.Nav = "live"; Shell.Current = Shell.Live; Shell.Refresh(); });
             if (!p.DiscordEnabled) return;
@@ -1241,6 +1320,7 @@ public sealed class AppSession : IDisposable
         _updateTimer?.Dispose();
         _hotkeys.Dispose();
         _watch.Dispose();
+        _tabs.Dispose();
         _discord.Dispose();
         _store.Dispose();
     }

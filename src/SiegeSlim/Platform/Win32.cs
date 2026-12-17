@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using SiegeSlim.Core;
 
 namespace SiegeSlim;
@@ -196,6 +197,7 @@ public static class DesktopCapture
 {
     public static bool Supported => OperatingSystem.IsWindows();
 
+    [SupportedOSPlatform("windows")]
     public static byte[]? CapturePng()
     {
         if (!OperatingSystem.IsWindows()) return null;
@@ -206,6 +208,7 @@ public static class DesktopCapture
     /// Primary monitor, cropped to the center band where the Siege scoreboard sits.
     /// The capture is the desktop framebuffer, not the game.
     /// </summary>
+    [SupportedOSPlatform("windows")]
     public static byte[]? CaptureScoreboardPng()
     {
         if (!OperatingSystem.IsWindows()) return null;
@@ -235,6 +238,7 @@ public static class DesktopCapture
         }
     }
 
+    [SupportedOSPlatform("windows")]
     static byte[]? CaptureRegion(int x, int y, int w, int h)
     {
         if (w <= 0 || h <= 0) return null;

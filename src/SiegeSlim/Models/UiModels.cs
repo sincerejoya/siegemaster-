@@ -61,6 +61,8 @@ public sealed class ShellModel : UiObject
     public ICommand ShowRollbacksCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
     public ICommand SearchCommand { get; set; } = RelayCommand.Noop;
+    public string SearchPlatform { get; set; } = "all";
+    public ICommand SearchPlatformCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAppearanceCommand { get; set; } = RelayCommand.Noop;
@@ -192,6 +194,10 @@ public sealed class ProfileModel : UiObject
     public string Level { get; set; } = "";
     public string LastPlayed { get; set; } = "";
     public string Platform { get; set; } = "PC";
+    public string PlatformKey { get; set; } = "pc";
+    public string PlatformNote { get; set; } = "";
+    public List<PlatformSlice> Slices { get; set; } = [];
+    public ICommand SetPlatformCommand { get; set; } = RelayCommand.Noop;
     public string RankName { get; set; } = "";
     public string RankColor { get; set; } = "#e0b84a";
     public string Rp { get; set; } = "";
@@ -239,6 +245,37 @@ public sealed class ProfileModel : UiObject
     public List<MapRow> Maps { get; set; } = [];
     public List<AltVm> Alts { get; set; } = [];
     public ICommand TabCommand { get; }
+
+    public void ShowPlatform(string? key)
+    {
+        PlatformKey = GamePlatforms.Normalize(key);
+        Platform = GamePlatforms.Label(PlatformKey);
+        var slice = Slices.FirstOrDefault(s => s.Key == PlatformKey);
+        if (slice is null || !slice.Linked)
+        {
+            PlatformNote = GamePlatforms.Missing(PlatformKey);
+            Refresh();
+            return;
+        }
+        PlatformNote = "";
+        if (!string.IsNullOrEmpty(slice.RankName)) RankName = slice.RankName;
+        if (!string.IsNullOrEmpty(slice.RankColor)) RankColor = slice.RankColor;
+        if (!string.IsNullOrEmpty(slice.Rp)) Rp = slice.Rp;
+        if (!string.IsNullOrEmpty(slice.Kd)) Kd = slice.Kd;
+        if (!string.IsNullOrEmpty(slice.WinRate)) WinRate = slice.WinRate;
+        if (!string.IsNullOrEmpty(slice.Headshot)) Headshot = slice.Headshot;
+        if (!string.IsNullOrEmpty(slice.Level)) Level = slice.Level;
+        if (string.IsNullOrEmpty(slice.ProfileId) && !string.IsNullOrEmpty(slice.Kd))
+        {
+            Modes =
+            [
+                new ModeRow { Mode = "Ranked", Kd = slice.Kd, WinRate = slice.WinRate, Matches = slice.Key == "pc" ? "42" : "27" },
+                new ModeRow { Mode = "Arcade", Kd = "1.05", WinRate = "49%", Matches = "9" },
+                new ModeRow { Mode = "Quick Match", Kd = "1.18", WinRate = "54%", Matches = "31" },
+            ];
+        }
+        Refresh();
+    }
 
     public ProfileModel()
     {
@@ -288,15 +325,37 @@ public sealed class ModeRow
     public string Matches { get; set; } = "";
 }
 
+public sealed class PlatformSlice
+{
+    public string Key { get; set; } = "pc";
+    public bool Linked { get; set; }
+    public string ProfileId { get; set; } = "";
+    public string RankName { get; set; } = "";
+    public string RankColor { get; set; } = "";
+    public string Rp { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Headshot { get; set; } = "";
+    public string Level { get; set; } = "";
+}
+
 public sealed class LiveModel : UiObject
 {
     public string Playlist { get; set; } = "Quick Match";
     public string Map { get; set; } = "";
-    public string Tab { get; set; } = "Career";
-    public string Status { get; set; } = "Sample roster — paste a scoreboard or scan the desktop when a match is on screen.";
+    public string StatsMode { get; set; } = "lifetime";
+    public bool ShowLifetime => !string.Equals(StatsMode, "match", StringComparison.OrdinalIgnoreCase);
+    public bool ShowMatch => !ShowLifetime;
+    public bool AutoScan { get; set; } = true;
+    public string AutoScanLabel => AutoScan ? "Auto-scan on" : "Auto-scan off";
+    public string ScanStatus { get; set; } = "Idle";
+    public string Status { get; set; } = "Sample roster — paste a scoreboard or press Tab once in a match.";
     public string PasteText { get; set; } = "";
     public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
     public ICommand ScanCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SetStatsModeCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ToggleAutoScanCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ArmTabCommand { get; set; } = RelayCommand.Noop;
     public List<LivePlayer> TeamA { get; set; } = [];
     public List<LivePlayer> TeamB { get; set; } = [];
     public string AvgA { get; set; } = "";
@@ -324,6 +383,13 @@ public sealed class LivePlayer
     public string Max { get; set; } = "";
     public string MaxColor { get; set; } = "#8b8d93";
     public string Ban { get; set; } = "";
+    public string Kills { get; set; } = "";
+    public string Deaths { get; set; } = "";
+    public string Assists { get; set; } = "";
+    public string MatchKd { get; set; } = "";
+    public string Score { get; set; } = "";
+    public string Ping { get; set; } = "";
+    public string Operator { get; set; } = "";
     public bool Hidden { get; set; }
 }
 
@@ -476,6 +542,7 @@ public sealed class SettingsModel : UiObject
     public bool StartMinimized { get; set; }
     public bool OpenOverlayOnGameLaunch { get; set; }
     public bool StreamerMode { get; set; }
+    public bool AutoScanOnMatch { get; set; } = true;
     public bool RollbackAlerts { get; set; } = true;
     public bool OpponentBanAlerts { get; set; }
     public bool AutoShowOnMatch { get; set; }
