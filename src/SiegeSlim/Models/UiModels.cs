@@ -63,8 +63,9 @@ public sealed class ShellModel : UiObject
     public ICommand SearchCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
-    public ICommand CycleSkinCommand { get; set; } = RelayCommand.Noop;
-    public string SkinName { get; set; } = "Tactical Carbon";
+    public ICommand ToggleAppearanceCommand { get; set; } = RelayCommand.Noop;
+    public AppearanceModel Appearance { get; } = new();
+    public bool AppearanceOpen { get; set; }
     public string UpdateNotice { get; set; } = "";
     public bool UpdateNoticeVisible { get; set; }
     public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
@@ -356,11 +357,107 @@ public sealed class ProfilePick
     public string Label { get; set; } = "";
 }
 
+public sealed class AppearanceModel : UiObject
+{
+    bool _quiet;
+    string _skin = "tactical";
+    double _hue = 199;
+    double _glow = 62;
+
+    public AppearanceModel()
+    {
+        SetSkinCommand = new RelayCommand(p =>
+        {
+            _skin = SkinTheme.Normalize(p as string);
+            var defaults = SkinTheme.DefaultFor(_skin);
+            _hue = defaults.Hue;
+            _glow = defaults.Glow;
+            Notify();
+        });
+        PresetCommand = new RelayCommand(p =>
+        {
+            if (double.TryParse(p as string, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hue))
+                _hue = ((hue % 360) + 360) % 360;
+            Notify();
+        });
+        ResetCommand = new RelayCommand(_ =>
+        {
+            var defaults = SkinTheme.DefaultFor(_skin);
+            _hue = defaults.Hue;
+            _glow = defaults.Glow;
+            Notify();
+        });
+    }
+
+    public string Skin
+    {
+        get => _skin;
+        set
+        {
+            _skin = SkinTheme.Normalize(value);
+            if (_quiet) Refresh();
+            else Notify();
+        }
+    }
+
+    public double Hue
+    {
+        get => _hue;
+        set
+        {
+            var next = Math.Clamp(value, 0, 360);
+            if (Math.Abs(next - _hue) < 0.05) return;
+            _hue = next;
+            if (_quiet) Refresh();
+            else Notify();
+        }
+    }
+
+    public double Glow
+    {
+        get => _glow;
+        set
+        {
+            var next = Math.Clamp(value, 0, 100);
+            if (Math.Abs(next - _glow) < 0.05) return;
+            _glow = next;
+            if (_quiet) Refresh();
+            else Notify();
+        }
+    }
+
+    public string SkinName => SkinTheme.DisplayName(_skin);
+    public string HueText => $"{_hue:0}°";
+    public string GlowText => $"{_glow:0}%";
+    public ICommand SetSkinCommand { get; }
+    public ICommand PresetCommand { get; }
+    public ICommand ResetCommand { get; }
+    public Action? Changed;
+
+    public void Load(string? skin, double hue, double glow)
+    {
+        _quiet = true;
+        _skin = SkinTheme.Normalize(skin);
+        var defaults = SkinTheme.DefaultFor(_skin);
+        _hue = hue < 0 ? defaults.Hue : Math.Clamp(hue, 0, 360);
+        _glow = glow < 0 ? defaults.Glow : Math.Clamp(glow, 0, 100);
+        _quiet = false;
+        Refresh();
+    }
+
+    void Notify()
+    {
+        Changed?.Invoke();
+        Refresh();
+    }
+}
+
 public sealed class SettingsModel : UiObject
 {
     public string Section { get; set; } = "General";
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
+    public AppearanceModel Appearance { get; set; } = new();
     public string Version { get; set; } = "0.1.0";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
@@ -424,7 +521,6 @@ public sealed class SettingsModel : UiObject
     public ICommand ImportHistoryCommand { get; set; } = RelayCommand.Noop;
     public ICommand BrowseHistoryCommand { get; set; } = RelayCommand.Noop;
     public ICommand ZipLogsCommand { get; set; } = RelayCommand.Noop;
-    public ICommand SetSkinCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;

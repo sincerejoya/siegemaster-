@@ -36,6 +36,8 @@ public sealed class AppPreferences
     public bool HistoryImportDismissed { get; set; }
     public string HistoryImportFolder { get; set; } = "";
     public string Skin { get; set; } = "tactical";
+    public double SkinHue { get; set; } = -1;
+    public double SkinGlow { get; set; } = -1;
     public bool RollbackAlerts { get; set; } = true;
     public bool OpponentBanAlerts { get; set; }
 

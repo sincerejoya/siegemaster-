@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:SiegeSlim.Controls"
+             x:Class="SiegeSlim.Controls.AppearancePanel">
+  <StackPanel Spacing="12">
+    <TextBlock Text="Appearance" FontSize="18" FontWeight="SemiBold"/>
+    <TextBlock Text="Base skin" Classes="muted"/>
+    <WrapPanel Orientation="Horizontal">
+      <Button Classes="chip" Content="Tactical Carbon" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="tactical" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=tactical}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=tactical}"/>
+      <Button Classes="chip" Content="Crimson Champ" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="crimson" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=crimson}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=crimson}"/>
+      <Button Classes="chip" Content="Emerald Night" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="emerald" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=emerald}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=emerald}"/>
+    </WrapPanel>
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Hue" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{Binding HueText}" Foreground="{DynamicResource Skin.Accent}"/>
+    </Grid>
+    <c:HueBar Hue="{Binding Hue}" Height="28"/>
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Backdrop glow" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{Binding GlowText}" Foreground="{DynamicResource Skin.Accent}"/>
+    </Grid>
+    <Slider Minimum="0" Maximum="100" Value="{Binding Glow}" TickFrequency="1"/>
+    <TextBlock Text="Presets" Classes="muted"/>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#38BDF8" Command="{Binding PresetCommand}" CommandParameter="199" ToolTip.Tip="Cyan"/>
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F43F5E" Command="{Binding PresetCommand}" CommandParameter="347" ToolTip.Tip="Crimson"/>
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#34D399" Command="{Binding PresetCommand}" CommandParameter="160" ToolTip.Tip="Emerald"/>
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#A78BFA" Command="{Binding PresetCommand}" CommandParameter="270" ToolTip.Tip="Violet"/>
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F59E0B" Command="{Binding PresetCommand}" CommandParameter="38" ToolTip.Tip="Amber"/>
+      <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#E2E8F0" Command="{Binding PresetCommand}" CommandParameter="210" ToolTip.Tip="Ice"/>
+      <Button Classes="chip" Content="Reset" Command="{Binding ResetCommand}" Margin="8,0,0,0"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

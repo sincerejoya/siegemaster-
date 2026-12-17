@@ -48,7 +48,7 @@
             <StackPanel Spacing="6">
               <TextBlock Text="Ranked" Classes="muted"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:RankBadge Rank="{Binding RankName}" Color="{Binding RankColor}" Width="78" Height="36"/>
+                <c:RankBadge Rank="{Binding RankName}" Color="{Binding RankColor}" EmblemSize="36" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding RankName}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding RankColor, Converter={StaticResource Hex}}" VerticalAlignment="Center"/>
               </StackPanel>
               <TextBlock Text="{Binding Rp}" Classes="muted"/>
@@ -132,14 +132,14 @@
                 <Grid ColumnDefinitions="*,*,*">
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="78" Height="26"/>
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <StackPanel>
                       <TextBlock Text="{Binding Flex}" Foreground="{Binding FlexColor, Converter={StaticResource Hex}}"/>
                       <TextBlock Text="{Binding FlexRp}" Classes="muted"/>
                     </StackPanel>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="78" Height="26"/>
+                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <StackPanel>
                       <TextBlock Text="{Binding Solo}" Foreground="{Binding SoloColor, Converter={StaticResource Hex}}"/>
                       <TextBlock Text="{Binding SoloRp}" Classes="muted"/>

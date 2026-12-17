@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SiegeSlim.Controls.RankBadge">
+  <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+    <Image x:Name="Icon" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Border x:Name="Pill" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="False">
+      <TextBlock x:Name="PlaceText" FontSize="11" FontWeight="Bold" Foreground="White"/>
+    </Border>
+  </StackPanel>
+</UserControl>

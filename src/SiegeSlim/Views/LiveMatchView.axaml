@@ -30,8 +30,8 @@
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
                     <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" Width="110" Height="24"/>
-                  <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" Width="110" Height="24"/>
+                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="12"/>
                   <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="12"/>
                   <TextBlock Grid.Column="5" Text="{Binding WinRate}" FontSize="12"/>
@@ -40,7 +40,7 @@
                   <TextBlock Grid.Column="8" Text="{Binding Hs}" FontSize="12"/>
                   <c:OperatorPair Grid.Column="9" Names="{Binding Atk}" Height="18"/>
                   <c:OperatorPair Grid.Column="10" Names="{Binding Def}" Height="18"/>
-                  <c:RankBadge Grid.Column="11" Rank="{Binding Max}" Color="{Binding MaxColor}" Width="100" Height="24"/>
+                  <c:RankBadge Grid.Column="11" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="12" Text="{Binding Ban}" Foreground="#f05252" FontSize="12"/>
                 </Grid>
               </DataTemplate>

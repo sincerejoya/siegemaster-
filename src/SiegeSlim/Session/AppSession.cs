@@ -80,8 +80,14 @@ public sealed class AppSession : IDisposable
         Shell.ShowLiveCommand = new RelayCommand(_ => _ = ShowLiveAsync());
         Shell.ShowRollbacksCommand = new RelayCommand(_ => ShowRollbacks());
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
-        Shell.CycleSkinCommand = new RelayCommand(_ => SetSkin(SkinTheme.Next(Data.Preferences.Skin)));
-        Settings.SetSkinCommand = new RelayCommand(p => SetSkin(p as string));
+        Settings.Appearance = Shell.Appearance;
+        Shell.Appearance.Changed = () => ApplyLook(true);
+        Shell.ToggleAppearanceCommand = new RelayCommand(_ =>
+        {
+            Shell.AppearanceOpen = !Shell.AppearanceOpen;
+            if (Shell.AppearanceOpen) Shell.Setup.Open = false;
+            Shell.Refresh();
+        });
         Shell.Setup.ToggleCommand = new RelayCommand(_ => ToggleAccount());
         Shell.Setup.CloseCommand = new RelayCommand(_ => { Shell.Setup.Open = false; Shell.Setup.Refresh(); });
         Shell.Setup.PickCommand = new RelayCommand(p => ChooseLocal(p as string));
@@ -234,10 +240,8 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
-        Settings.Skin = SkinTheme.Normalize(p.Skin);
-        Settings.SkinName = SkinTheme.DisplayName(Settings.Skin);
-        Shell.SkinName = Settings.SkinName;
-        SkinTheme.Apply(Settings.Skin);
+        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow);
+        ApplyLook(false);
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
             : "Optional. A public repository does not need a token. A private one needs read access to releases. It stays on this PC.";
@@ -268,7 +272,9 @@ public sealed class AppSession : IDisposable
         p.StartMinimized = Settings.StartMinimized;
         p.OpenOverlayOnGameLaunch = Settings.OpenOverlayOnGameLaunch;
         p.StreamerMode = Settings.StreamerMode;
-        p.Skin = SkinTheme.Normalize(Settings.Skin);
+        p.Skin = Shell.Appearance.Skin;
+        p.SkinHue = Shell.Appearance.Hue;
+        p.SkinGlow = Shell.Appearance.Glow;
         p.RollbackAlerts = Settings.RollbackAlerts;
         p.OpponentBanAlerts = Settings.OpponentBanAlerts;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
@@ -815,15 +821,16 @@ public sealed class AppSession : IDisposable
         Shell.Setup.Refresh();
     }
 
-    void SetSkin(string? id)
+    void ApplyLook(bool save)
     {
-        var key = SkinTheme.Normalize(id);
-        SkinTheme.Apply(key);
-        Settings.Skin = key;
-        Settings.SkinName = SkinTheme.DisplayName(key);
-        Shell.SkinName = Settings.SkinName;
-        Data.Preferences.Skin = key;
-        Data.SavePreferences();
+        var look = Shell.Appearance;
+        SkinTheme.Apply(look.Skin, look.Hue, look.Glow);
+        Data.Preferences.Skin = look.Skin;
+        Data.Preferences.SkinHue = look.Hue;
+        Data.Preferences.SkinGlow = look.Glow;
+        Settings.Skin = look.Skin;
+        Settings.SkinName = look.SkinName;
+        if (save) Data.SavePreferences();
         Shell.Refresh();
         Settings.Refresh();
     }

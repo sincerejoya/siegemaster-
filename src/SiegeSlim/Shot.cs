@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.8",
-            LatestVersion = "0.1.8",
-            ReleaseNotes = "Rank emblems and three skins. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.8. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            Version = "0.1.9",
+            LatestVersion = "0.1.9",
+            ReleaseNotes = "Custom hue and backdrop glow for every skin. Rank emblems keep their shape. Install Setup.exe to receive later deltas.",
+            UpdateStatus = "You're on 0.1.9. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,24 +77,33 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.8",
+            Version = "0.1.9",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
 
         var showcase = PreviewData.Shell();
         showcase.Profile.Tab = "Seasons";
+        showcase.Appearance.Load(SkinTheme.Tactical, -1, -1);
         SkinTheme.Apply(SkinTheme.Tactical);
-        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Tactical);
         Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-tactical-home.png"));
         Save(Page(showcase, "profile", showcase.Profile), Path.Combine(directory, "skin-tactical-profile.png"));
+        showcase.Appearance.Load(SkinTheme.Crimson, -1, -1);
         SkinTheme.Apply(SkinTheme.Crimson);
-        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Crimson);
         Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-crimson-home.png"));
         Save(Page(showcase, "live", showcase.Live), Path.Combine(directory, "skin-crimson-livematch.png"));
+        showcase.Appearance.Load(SkinTheme.Emerald, -1, -1);
         SkinTheme.Apply(SkinTheme.Emerald);
-        showcase.SkinName = SkinTheme.DisplayName(SkinTheme.Emerald);
         Save(Page(showcase, "home", showcase.Home), Path.Combine(directory, "skin-emerald-home.png"));
         Save(Page(showcase, "boards", showcase.Boards), Path.Combine(directory, "skin-emerald-leaderboards.png"));
+
+        var custom = PreviewData.Shell();
+        custom.Appearance.Load(SkinTheme.Tactical, 270, 78);
+        custom.AppearanceOpen = true;
+        SkinTheme.Apply(SkinTheme.Tactical, 270, 78);
+        Save(Page(custom, "home", custom.Home), Path.Combine(directory, "customizer-panel.png"));
+        custom.AppearanceOpen = false;
+        Save(Page(custom, "live", custom.Live), Path.Combine(directory, "custom-hue-livematch.png"));
+        Save(Page(custom, "boards", custom.Boards), Path.Combine(directory, "custom-hue-leaderboards.png"));
         SkinTheme.Apply(SkinTheme.Tactical);
     }
 

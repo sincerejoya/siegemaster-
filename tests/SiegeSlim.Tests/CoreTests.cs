@@ -695,6 +695,28 @@ public class RankEmblemTests
     }
 }
 
+public class SkinMathTests
+{
+    [Theory]
+    [InlineData(0, 255, 0, 0)]
+    [InlineData(120, 0, 255, 0)]
+    [InlineData(240, 0, 0, 255)]
+    public void Pure_hues_land_on_the_primary(double hue, byte r, byte g, byte b)
+    {
+        var color = SkinMath.Hsl(hue, 1, 0.5);
+        Assert.Equal(r, color.R);
+        Assert.Equal(g, color.G);
+        Assert.Equal(b, color.B);
+    }
+
+    [Fact]
+    public void Violet_accent_stays_in_the_purple_family()
+    {
+        var color = SkinMath.Hsl(270, 0.78, 0.55);
+        Assert.True(color.B > color.R && color.R > color.G);
+    }
+}
+
 public class MapThumbnailTests
 {
     [Theory]

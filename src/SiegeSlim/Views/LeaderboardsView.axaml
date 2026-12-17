@@ -29,7 +29,7 @@
             <DataTemplate>
               <StackPanel Width="28">
                 <Border Height="{Binding Height}" CornerRadius="3,3,0,0" Background="{Binding Color, Converter={StaticResource Hex}}"/>
-                <c:RankBadge Rank="{Binding RankName}" Color="{Binding Color}" Width="22" Height="24" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                <c:RankBadge Rank="{Binding RankName}" Color="{Binding Color}" EmblemSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,3,0,0"/>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -63,7 +63,7 @@
                   <TextBlock Grid.Column="4" Text="{Binding WinRate}" HorizontalAlignment="Right"/>
                   <TextBlock Grid.Column="5" Text="{Binding Kd}" HorizontalAlignment="Right"/>
                   <TextBlock Grid.Column="6" Text="{Binding Rp}" HorizontalAlignment="Right"/>
-                  <c:RankBadge Grid.Column="7" Rank="{Binding Badge}" Color="{Binding BadgeColor}" Width="110" Height="26" HorizontalAlignment="Right"/>
+                  <c:RankBadge Grid.Column="7" Rank="{Binding Badge}" Color="{Binding BadgeColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

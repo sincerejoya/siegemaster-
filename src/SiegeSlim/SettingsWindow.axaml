@@ -36,16 +36,7 @@
         <TextBlock Text="General" FontSize="22" FontWeight="SemiBold"/>
         <TextBlock Text="Local preferences only. Nothing here reports crashes or usage." Classes="muted" TextWrapping="Wrap"/>
         <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="Skin" FontWeight="SemiBold"/>
-            <TextBlock Text="Switches every open window. Saved on this PC." Classes="muted" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="chip" Content="Tactical Carbon" Command="{Binding SetSkinCommand}" CommandParameter="tactical"/>
-              <Button Classes="chip" Content="Crimson Champ" Command="{Binding SetSkinCommand}" CommandParameter="crimson"/>
-              <Button Classes="chip" Content="Emerald Night" Command="{Binding SetSkinCommand}" CommandParameter="emerald"/>
-            </StackPanel>
-            <TextBlock Text="{Binding SkinName}" Foreground="{DynamicResource Skin.Accent}"/>
-          </StackPanel>
+          <controls:AppearancePanel DataContext="{Binding Appearance}"/>
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="16">
