@@ -1,12 +1,18 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:SiegeSlim.Controls"
         x:Class="SiegeSlim.SettingsWindow"
         Title="SiegeMaster Settings"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="1100" Height="720"
         Background="#101114"
-        WindowStartupLocation="CenterScreen">
-  <Grid ColumnDefinitions="250,*">
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="40">
+  <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
+    <controls:WindowCaption Title="Settings"/>
+    <Grid Grid.Row="1" ColumnDefinitions="250,*">
     <Border Background="#141518" BorderBrush="#2a2c33" BorderThickness="0,0,1,0" Padding="16,18">
       <StackPanel Spacing="4">
         <TextBlock Text="ACCOUNT" Classes="muted" Margin="8,4,0,6" FontSize="11"/>
@@ -217,5 +223,6 @@
       </StackPanel>
       </StackPanel>
     </ScrollViewer>
+    </Grid>
   </Grid>
 </Window>

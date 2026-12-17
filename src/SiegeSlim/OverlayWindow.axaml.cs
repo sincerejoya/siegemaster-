@@ -4,5 +4,14 @@ namespace SiegeSlim;
 
 public partial class OverlayWindow : Window
 {
-    public OverlayWindow() => InitializeComponent();
+    public OverlayWindow()
+    {
+        InitializeComponent();
+        Closing += (_, e) =>
+        {
+            if (AppSession.Current is null || AppSession.Current.Shell.ExitRequested) return;
+            e.Cancel = true;
+            Hide();
+        };
+    }
 }
