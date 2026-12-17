@@ -115,6 +115,9 @@ public sealed class AppSession : IDisposable
         Shell.OpenPlayerCommand = new RelayCommand(p => _ = OpenPlayerAsync(p as string));
         Shell.Profile.OpenLinkCommand = new RelayCommand(_ => OpenHttps(Shell.Profile.ReputationUrl));
         Shell.Profile.OpenStatsCommand = new RelayCommand(_ => OpenStats(StatsCcLinks.Profile(Shell.Profile.Name, Shell.Profile.ProfileId)));
+        Shell.Profile.OpenMatchLinkCommand = new RelayCommand(p => OpenStats(p as string));
+        Shell.Profile.ExpandMatchAsync = ExpandMatchAsync;
+        Shell.Profile.GraphChanged = SaveGraph;
         Shell.OpenStatsCommand = new RelayCommand(p => OpenStats(p as string));
         Shell.Live.PasteCommand = new RelayCommand(_ => _ = PasteAsync());
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
@@ -230,6 +233,9 @@ public sealed class AppSession : IDisposable
         Shell.Profile.OperatorEmpty = sample.Profile.OperatorEmpty;
         Shell.Profile.MapEmpty = sample.Profile.MapEmpty;
         Shell.Profile.AltEmpty = sample.Profile.AltEmpty;
+        Shell.Profile.Matches = sample.Profile.Matches;
+        Shell.Profile.GraphSamples = sample.Profile.GraphSamples;
+        Shell.Profile.ReloadGraph();
         Shell.Profile.PlatformKey = sample.Profile.PlatformKey;
         Shell.Profile.PlatformNote = sample.Profile.PlatformNote;
         Shell.Profile.Slices = sample.Profile.Slices;
@@ -281,6 +287,9 @@ public sealed class AppSession : IDisposable
         Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Shell.Live.StatsMode = LiveStatsMode.Normalize(p.LiveStatsMode);
+        Shell.Profile.GraphMetric = p.GraphMetric;
+        Shell.Profile.GraphRange = p.GraphRange;
+        Shell.Profile.GraphSeason = p.GraphSeason;
         ApplyLook(false);
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
@@ -317,6 +326,9 @@ public sealed class AppSession : IDisposable
         p.SkinGlow = Shell.Appearance.Glow;
         p.AutoScanOnMatch = Settings.AutoScanOnMatch;
         p.LiveStatsMode = LiveStatsMode.Normalize(Shell.Live.StatsMode);
+        p.GraphMetric = Shell.Profile.GraphMetric;
+        p.GraphRange = Shell.Profile.GraphRange;
+        p.GraphSeason = Shell.Profile.GraphSeason;
         p.RollbackAlerts = Settings.RollbackAlerts;
         p.OpponentBanAlerts = Settings.OpponentBanAlerts;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
@@ -463,6 +475,15 @@ public sealed class AppSession : IDisposable
             UiMap.ApplySeasons(Shell.Profile, await Data.SeasonsAsync(id, _life.Token));
             UiMap.ApplyOperatorList(Shell.Profile, await Data.OperatorsAsync(id, null, null, null, _life.Token));
             UiMap.ApplyMapList(Shell.Profile, await Data.MapsAsync(id, null, null, _life.Token));
+            IReadOnlyList<MatchListItem> matches = [];
+            try { matches = await Data.MatchesAsync(id, null, null, null, _life.Token); }
+            catch (Exception ex) { AppLog.Write("Matches: " + ex.Message); }
+            var history = HistoryMatch.FromItems(matches, page.Header.Username, id);
+            if (history.Count == 0)
+                history = HistoryMatch.FromRosters(_store.Rosters(id), page.Header.Username, id);
+            Shell.Profile.Matches = history;
+            Shell.Profile.GraphSamples = ProfileGraph.From(page.SessionRank, matches, page.Header.Flex?.Name);
+            Shell.Profile.ReloadGraph();
             Shell.Profile.SeasonEmpty = "No season records on this profile.";
             Shell.Profile.OperatorEmpty = "No operator stats on this profile.";
             Shell.Profile.MapEmpty = "No map stats on this profile.";
@@ -589,6 +610,28 @@ public sealed class AppSession : IDisposable
         Shell.Live.AutoScan = _scan.AutoScan;
         Shell.Live.ScanStatus = _scan.Status;
         Shell.Live.Refresh();
+    }
+
+    async Task ExpandMatchAsync(HistoryMatch match)
+    {
+        if (!match.Expanded || match.TeamA.Count > 0 || match.Id.Length == 0 || !Data.HasStatsKey) return;
+        try
+        {
+            var detail = await Data.MatchAsync(match.Id, _life.Token);
+            if (detail is null) return;
+            match.Apply(detail);
+            Shell.Profile.Matches = Shell.Profile.Matches.ToList();
+            Shell.Profile.Refresh();
+        }
+        catch (Exception ex) { AppLog.Write("Match: " + ex.Message); }
+    }
+
+    void SaveGraph()
+    {
+        Data.Preferences.GraphMetric = Shell.Profile.GraphMetric;
+        Data.Preferences.GraphRange = Shell.Profile.GraphRange;
+        Data.Preferences.GraphSeason = Shell.Profile.GraphSeason;
+        Data.SavePreferences();
     }
 
     void SelectPlatform(string? raw)

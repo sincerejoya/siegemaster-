@@ -826,6 +826,79 @@ public class PlatformSwitchTests
     }
 }
 
+public class MatchHistoryTests
+{
+    [Fact]
+    public void Match_links_fall_back_to_the_profile_without_an_id()
+    {
+        Assert.Equal("https://stats.cc/siege/matches/match-bank-441", StatsCcLinks.Match("match-bank-441"));
+        Assert.Equal("https://stats.cc/siege/matches/match-bank-441", StatsCcLinks.ForMatch("match-bank-441", "jumpmaster-", "sample"));
+        Assert.Equal("https://stats.cc/siege/jumpmaster-/sample", StatsCcLinks.ForMatch("", "jumpmaster-", "sample"));
+        Assert.Equal("+28 RP", StatsCcLinks.Rp(28));
+        Assert.Equal("-19 RP", StatsCcLinks.Rp(-19));
+    }
+
+    [Fact]
+    public void Expanding_one_match_closes_the_other_and_keeps_the_scoreboard()
+    {
+        var open = new HistoryMatch
+        {
+            Id = "m1",
+            StatsUrl = StatsCcLinks.ForMatch("m1", "a", "b"),
+            TeamA = [new(), new(), new(), new(), new()],
+            TeamB = [new(), new(), new(), new(), new()],
+        };
+        var other = new HistoryMatch { StatsUrl = StatsCcLinks.ForMatch(null, "jump", "id") };
+        var rows = new List<HistoryMatch> { open, other };
+        HistoryMatch.Toggle(rows, open);
+        Assert.True(open.Expanded);
+        Assert.Equal(10, open.TeamA.Count + open.TeamB.Count);
+        Assert.StartsWith("https://stats.cc/siege/matches/", open.StatsUrl);
+        HistoryMatch.Toggle(rows, other);
+        Assert.False(open.Expanded);
+        Assert.True(other.Expanded);
+        Assert.Equal("https://stats.cc/siege/jump/id", other.StatsUrl);
+    }
+}
+
+public class ProfileGraphTests
+{
+    static DateTimeOffset Now => new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+
+    static GraphSample Sample(int days, string season, double rp, double kd) => new()
+    {
+        At = Now.AddDays(-days), Season = season, Rp = rp, Kd = kd,
+        HasRp = true, HasKd = true,
+    };
+
+    [Fact]
+    public void Graph_filters_metric_timeframe_and_season()
+    {
+        var samples = new[]
+        {
+            Sample(1, "High Stakes", 5400, 1.5),
+            Sample(6, "High Stakes", 5200, 1.2),
+            Sample(20, "Daybreak", 4700, 1.1),
+            Sample(40, "Deadly Omen", 4400, 1.0),
+            Sample(400, "Heavy Mettle", 2900, 0.9),
+        };
+        var week = ProfileGraph.Filter(samples, "rp", "7d", "All Seasons", Now);
+        Assert.Equal(2, week.Count);
+        Assert.Equal(5400, week[^1].Value);
+        var monthKd = ProfileGraph.Filter(samples, "kd", "30d", "Daybreak", Now);
+        Assert.Single(monthKd);
+        Assert.Equal(1.1, monthKd[0].Value);
+        var season = ProfileGraph.Filter(samples, "rp", "season", "Deadly Omen", Now);
+        Assert.Single(season);
+        Assert.Equal(4400, season[0].Value);
+        var year = ProfileGraph.Filter(samples, "matches", "1y", "All Seasons", Now);
+        Assert.Empty(year);
+        Assert.Contains("Δ", ProfileGraph.Readout(week, "rp"));
+        Assert.Contains("High Stakes", ProfileGraph.SeasonChoices(samples));
+        Assert.Contains("All Seasons", ProfileGraph.SeasonChoices(samples));
+    }
+}
+
 public class SkinMathTests
 {
     [Theory]

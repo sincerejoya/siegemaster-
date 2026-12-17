@@ -40,6 +40,9 @@ public sealed class AppPreferences
     public double SkinGlow { get; set; } = -1;
     public bool AutoScanOnMatch { get; set; } = true;
     public string LiveStatsMode { get; set; } = "lifetime";
+    public string GraphMetric { get; set; } = "rp";
+    public string GraphRange { get; set; } = "30d";
+    public string GraphSeason { get; set; } = "All Seasons";
     public bool RollbackAlerts { get; set; } = true;
     public bool OpponentBanAlerts { get; set; }
 

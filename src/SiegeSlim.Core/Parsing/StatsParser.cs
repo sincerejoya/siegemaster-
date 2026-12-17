@@ -280,7 +280,11 @@ public static class StatsParser
                 Ended = JsonRead.Time(o, "ended_at") ?? default,
                 Kills = kills,
                 Deaths = deaths,
+                Assists = JsonRead.Int(summary, "assists"),
                 Kd = deaths == 0 ? kills : Math.Round(kills / (double)deaths, 2),
+                Hs = JsonRead.Dbl(summary, "headshot_percentage") ?? JsonRead.Dbl(summary, "hs"),
+                Rank = cat?.RankName(JsonRead.Str(summary, "rank")) ?? RankStyle.Humanize(JsonRead.Str(summary, "rank")),
+                Operators = OperatorNames(summary),
                 Outcome = JsonRead.Str(summary, "outcome") ?? "",
                 ScoreFor = forScore,
                 ScoreAgainst = against,
@@ -288,6 +292,18 @@ public static class StatsParser
             });
         }
         return list;
+    }
+
+    static string OperatorNames(JsonObject? summary)
+    {
+        if (summary?["operators"] is not JsonArray arr) return "";
+        var names = new List<string>();
+        foreach (var item in arr)
+        {
+            if (item is JsonValue value && value.TryGetValue<string>(out var text)) names.Add(RankStyle.Humanize(text));
+            else if (item is JsonObject o) names.Add(JsonRead.Str(o, "name") ?? JsonRead.Str(o, "operator") ?? "");
+        }
+        return string.Join(", ", names.Where(name => name.Length > 0));
     }
 
     public static List<ChartPoint> Sessions(string json, GameCatalog? cat)

@@ -27,4 +27,23 @@ public static class StatsCcLinks
             return "https://stats.cc/siege/" + name;
         return "https://stats.cc/siege/" + name + "/" + Uri.EscapeDataString(profileId.Trim());
     }
+
+    public static string Match(string? matchId)
+    {
+        if (string.IsNullOrWhiteSpace(matchId)) return "";
+        return "https://stats.cc/siege/matches/" + Uri.EscapeDataString(matchId.Trim());
+    }
+
+    public static string ForMatch(string? matchId, string? username, string? profileId)
+    {
+        var match = Match(matchId);
+        return match.Length > 0 ? match : Profile(username, profileId);
+    }
+
+    public static string Rp(int? delta) => delta switch
+    {
+        null => "",
+        > 0 => "+" + delta + " RP",
+        _ => delta + " RP",
+    };
 }

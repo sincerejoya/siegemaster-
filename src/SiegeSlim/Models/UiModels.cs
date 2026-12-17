@@ -213,6 +213,59 @@ public sealed class ProfileModel : UiObject
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
     public List<ModeRow> Modes { get; set; } = [];
     public List<ChartPoint> Sessions { get; set; } = [];
+    public List<GraphSample> GraphSamples { get; set; } = [];
+    public List<string> SeasonChoices { get; set; } = ["All Seasons"];
+    public List<ChartPoint> GraphPoints { get; set; } = [];
+    public string GraphReadout { get; set; } = "";
+    public string GraphTitle => ProfileGraph.MetricLabel(_graphMetric);
+    public Action? GraphChanged;
+    string _graphMetric = "rp";
+    string _graphRange = "30d";
+    string _graphSeason = "All Seasons";
+    public string GraphMetric
+    {
+        get => _graphMetric;
+        set
+        {
+            var next = ProfileGraph.NormalizeMetric(value);
+            if (next == _graphMetric) return;
+            _graphMetric = next;
+            ReloadGraph();
+        }
+    }
+    public string GraphRange
+    {
+        get => _graphRange;
+        set
+        {
+            var next = ProfileGraph.NormalizeRange(value);
+            if (next == _graphRange) return;
+            _graphRange = next;
+            ReloadGraph();
+        }
+    }
+    public string GraphSeason
+    {
+        get => _graphSeason;
+        set
+        {
+            var next = string.IsNullOrWhiteSpace(value) ? "All Seasons" : value;
+            if (next == _graphSeason) return;
+            _graphSeason = next;
+            ReloadGraph();
+        }
+    }
+
+    public void ReloadGraph()
+    {
+        SeasonChoices = ProfileGraph.SeasonChoices(GraphSamples);
+        if (!SeasonChoices.Contains(_graphSeason, StringComparer.OrdinalIgnoreCase)) _graphSeason = "All Seasons";
+        GraphPoints = ProfileGraph.Filter(GraphSamples, _graphMetric, _graphRange, _graphSeason, DateTimeOffset.UtcNow);
+        Sessions = GraphPoints;
+        GraphReadout = ProfileGraph.Readout(GraphPoints, _graphMetric);
+        GraphChanged?.Invoke();
+        Refresh();
+    }
     public string WeekMatches { get; set; } = "";
     public string WeekStreak { get; set; } = "";
     public string WeekRp { get; set; } = "";
@@ -225,10 +278,12 @@ public sealed class ProfileModel : UiObject
     public bool ShowEncounters => Tab == "Encounters";
     public bool ShowOperators => Tab == "Operators";
     public bool ShowMaps => Tab == "Maps";
+    public bool ShowMatches => Tab == "Matches";
     public bool ShowAlts => Tab == "Alts";
     public string SeasonEmpty { get; set; } = "No season records on this profile.";
     public string OperatorEmpty { get; set; } = "No operator stats on this profile.";
     public string MapEmpty { get; set; } = "No map stats on this profile.";
+    public string MatchEmpty { get; set; } = "No matches stored for this profile yet.";
     public string AltEmpty { get; set; } = "No other platforms or previous names on this profile.";
     public string TabNote => Tab switch
     {
@@ -236,6 +291,7 @@ public sealed class ProfileModel : UiObject
         "Seasons" => Seasons.Count == 0 ? SeasonEmpty : "",
         "Operators" => Operators.Count == 0 ? OperatorEmpty : "",
         "Maps" => Maps.Count == 0 ? MapEmpty : "",
+        "Matches" => Matches.Count == 0 ? MatchEmpty : "",
         "Alts" => Alts.Count == 0 ? AltEmpty : "",
         _ => "",
     };
@@ -243,8 +299,11 @@ public sealed class ProfileModel : UiObject
     public List<MetVm> Encounters { get; set; } = [];
     public List<OpRow> Operators { get; set; } = [];
     public List<MapRow> Maps { get; set; } = [];
+    public List<HistoryMatch> Matches { get; set; } = [];
     public List<AltVm> Alts { get; set; } = [];
     public ICommand TabCommand { get; }
+    public ICommand ToggleMatchCommand { get; }
+    public ICommand OpenMatchLinkCommand { get; set; } = RelayCommand.Noop;
 
     public void ShowPlatform(string? key)
     {
@@ -284,7 +343,21 @@ public sealed class ProfileModel : UiObject
             Tab = p as string ?? "Home";
             Refresh();
         });
+        ToggleMatchCommand = new RelayCommand(p =>
+        {
+            if (p is not HistoryMatch match) return;
+            HistoryMatch.Toggle(Matches, match);
+            Matches = Matches.ToList();
+            Refresh();
+            if (match.Expanded) _ = ExpandMatchAsync?.Invoke(match);
+        });
+        SetGraphMetricCommand = new RelayCommand(p => GraphMetric = p as string ?? "rp");
+        SetGraphRangeCommand = new RelayCommand(p => GraphRange = p as string ?? "30d");
     }
+
+    public Func<HistoryMatch, Task>? ExpandMatchAsync { get; set; }
+    public ICommand SetGraphMetricCommand { get; }
+    public ICommand SetGraphRangeCommand { get; }
 }
 
 public sealed class SeasonVm

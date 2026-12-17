@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.11",
-            LatestVersion = "0.1.11",
+            Version = "0.1.12",
+            LatestVersion = "0.1.12",
             ReleaseNotes = "Official Ranked 2.0 emblems. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.11. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            UpdateStatus = "You're on 0.1.12. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,7 +77,7 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.11",
+            Version = "0.1.12",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
 
@@ -116,6 +116,16 @@ public static class Shot
         ranked.Profile.ShowPlatform("xbl");
         Save(Page(ranked, "profile", ranked.Profile), Path.Combine(directory, "profile-xbox.png"));
         Save(Page(ranked, "boards", ranked.Boards), Path.Combine(directory, "leaderboards-rows.png"));
+
+        var history = PreviewData.Shell();
+        history.Profile.Tab = "Matches";
+        if (history.Profile.Matches.Count > 0) history.Profile.Matches[0].Expanded = true;
+        Save(Page(history, "profile", history.Profile), Path.Combine(directory, "profile-matches.png"));
+        history.Profile.Tab = "Seasons";
+        Save(Page(history, "profile", history.Profile), Path.Combine(directory, "profile-seasons-ranks.png"));
+        Save(Page(history, "boards", history.Boards), Path.Combine(directory, "leaderboards-ranks.png"));
+        history.Profile.Tab = "Home";
+        Save(Page(history, "profile", history.Profile), Path.Combine(directory, "profile-graph.png"));
     }
 
     static MainWindow Page(ShellModel shell, string nav, object page)

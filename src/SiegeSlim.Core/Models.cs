@@ -164,7 +164,11 @@ public sealed class MatchListItem
     public DateTimeOffset Ended { get; init; }
     public int Kills { get; init; }
     public int Deaths { get; init; }
+    public int Assists { get; init; }
     public double? Kd { get; init; }
+    public double? Hs { get; init; }
+    public string Rank { get; init; } = "";
+    public string Operators { get; init; } = "";
     public string Outcome { get; init; } = "";
     public int ScoreFor { get; init; }
     public int ScoreAgainst { get; init; }

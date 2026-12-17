@@ -150,12 +150,19 @@ public static class PreviewData
         profile.WeekKpm = "0.82";
         profile.Seasons =
         [
-            new SeasonVm { Name = "High Stakes", Flex = "Legend I", FlexColor = "#f6e7a8", FlexRp = "12,400 RP", Solo = "Champion I #1", SoloColor = "#e23d5a", SoloRp = "9,842 RP" },
-            new SeasonVm { Name = "Daybreak", Flex = "Champion V", FlexColor = "#e23d5a", FlexRp = "9,210 RP", Solo = "Diamond I", SoloColor = "#b48cff", SoloRp = "4,860 RP" },
-            new SeasonVm { Name = "Deadly Omen", Flex = "Emerald II", FlexColor = "#3ecf8e", FlexRp = "3,510 RP", Solo = "Platinum III", SoloColor = "#4fd2c4", SoloRp = "3,220 RP" },
-            new SeasonVm { Name = "Commanding Force", Flex = "Gold I", FlexColor = "#e0b84a", FlexRp = "2,860 RP", Solo = "Silver V", SoloColor = "#c5c8ce", SoloRp = "1,540 RP" },
-            new SeasonVm { Name = "Heavy Mettle", Flex = "Bronze I", FlexColor = "#c4895a", FlexRp = "1,410 RP", Solo = "Copper V", SoloColor = "#b15a3c", SoloRp = "980 RP" },
+            new SeasonVm { Name = "High Stakes", Flex = "Legend I", FlexColor = "#f6e7a8", FlexRp = "5,420 RP", Solo = "Champion I", SoloColor = "#e23d5a", SoloRp = "4,980 RP" },
+            new SeasonVm { Name = "Daybreak", Flex = "Champion V", FlexColor = "#e23d5a", FlexRp = "4,610 RP", Solo = "Champion III", SoloColor = "#e23d5a", SoloRp = "4,720 RP" },
+            new SeasonVm { Name = "Deadly Omen", Flex = "Diamond I", FlexColor = "#b48cff", FlexRp = "4,480 RP", Solo = "Diamond V", SoloColor = "#b48cff", SoloRp = "4,020 RP" },
+            new SeasonVm { Name = "Commanding Force", Flex = "Emerald II", FlexColor = "#3ecf8e", FlexRp = "3,640 RP", Solo = "Platinum V", SoloColor = "#4fd2c4", SoloRp = "3,080 RP" },
+            new SeasonVm { Name = "Heavy Mettle", Flex = "Gold I", FlexColor = "#e0b84a", FlexRp = "2,910 RP", Solo = "Silver III", SoloColor = "#c5c8ce", SoloRp = "2,240 RP" },
+            new SeasonVm { Name = "Deep Freeze", Flex = "Bronze I", FlexColor = "#c4895a", FlexRp = "1,860 RP", Solo = "Copper V", SoloColor = "#b15a3c", SoloRp = "1,040 RP" },
         ];
+        profile.Matches = SampleMatches();
+        profile.GraphSamples = SampleGraph();
+        profile.GraphMetric = "kd";
+        profile.GraphRange = "30d";
+        profile.GraphSeason = "High Stakes";
+        profile.ReloadGraph();
         profile.Encounters =
         [
             new MetVm { Name = "mira.k", ProfileId = "sample-mira", Matches = "14", Last = "Dec 16", Map = "Bank" },
@@ -181,6 +188,85 @@ public static class PreviewData
         [
             new AltVm { Name = "SincereJoya", Platform = "PC", Detail = "Previous name", ProfileId = "sample-profile" },
             new AltVm { Name = "jumpmaster-", Platform = "PS", Detail = "Emerald", ProfileId = "sample-ps" },
+        ];
+    }
+
+    static List<HistoryMatch> SampleMatches()
+    {
+        HistoryPlayer P(string name, string id, string rank, string color, string op, string k, string d, string a, string kd, string hs, string score, string ban = "") => new()
+        {
+            Name = name, ProfileId = id, Rank = rank, RankColor = color, Operator = op,
+            Kills = k, Deaths = d, Assists = a, Kd = kd, Hs = hs, Score = score, Ban = ban,
+        };
+        var allies = new List<HistoryPlayer>
+        {
+            P("jumpmaster-", "sample-profile", "Legend I", "#f6e7a8", "Ash", "6", "3", "2", "2.00", "48%", "2480"),
+            P("ash.main", "sample-ash", "Legend III", "#f6e7a8", "Iana", "4", "4", "1", "1.00", "41%", "1910"),
+            P("mira.k", "sample-mira", "Champion III", "#e23d5a", "Mira", "2", "5", "3", "0.40", "33%", "1420", "Banned"),
+            P("rook", "sample-rook", "Diamond I", "#b48cff", "Rook", "3", "3", "2", "1.00", "39%", "1660"),
+            P("pulse", "sample-pulse", "Emerald II", "#3ecf8e", "Pulse", "1", "4", "0", "0.25", "20%", "980"),
+        };
+        var enemies = new List<HistoryPlayer>
+        {
+            P("n0va", "sample-nova", "Champion V", "#e23d5a", "Azami", "5", "2", "1", "2.50", "52%", "2310"),
+            P("kaid.tv", "sample-kaid", "Diamond I", "#b48cff", "Kaid", "3", "4", "2", "0.75", "36%", "1740"),
+            P("echo.gg", "sample-echo", "Platinum V", "#4fd2c4", "Echo", "4", "3", "1", "1.33", "42%", "1880"),
+            P("lyl", "sample-lyl", "Gold I", "#e0b84a", "Ash", "7", "2", "0", "3.50", "61%", "2600"),
+            P("rookie", "sample-rookie", "Copper V", "#b15a3c", "Sledge", "1", "6", "1", "0.17", "18%", "720"),
+        };
+        return
+        [
+            new HistoryMatch
+            {
+                Id = "match-bank-441",
+                Map = "Bank", Playlist = "Ranked", When = "2h ago", Outcome = "Win", OutcomeColor = "#3dcc7a",
+                Score = "4 - 2", Rp = "+28 RP", RpColor = "#3dcc7a", Rank = "Legend I", RankColor = "#f6e7a8",
+                Kills = "6", Deaths = "3", Assists = "2", Kd = "2.00", Hs = "48%", Operators = "Ash, Nomad",
+                Duration = "24 min", Server = "wem", StatsUrl = StatsCcLinks.ForMatch("match-bank-441", "jumpmaster-", "sample-profile"),
+                Rounds = [new() { Side = "ATK", Result = "W" }, new() { Side = "DEF", Result = "L" }, new() { Side = "ATK", Result = "W" }, new() { Side = "DEF", Result = "W" }, new() { Side = "ATK", Result = "W" }, new() { Side = "DEF", Result = "L" }],
+                TeamA = allies, TeamB = enemies,
+            },
+            new HistoryMatch
+            {
+                Id = "",
+                Map = "Kanal", Playlist = "Quick Match", When = "Dec 16 21:58", Outcome = "Loss", OutcomeColor = "#f05252",
+                Score = "3 - 4", Rp = "-19 RP", RpColor = "#f05252", Rank = "Champion V", RankColor = "#e23d5a",
+                Kills = "2", Deaths = "5", Assists = "1", Kd = "0.40", Hs = "33%", Operators = "Ace",
+                Duration = "21 min", StatsUrl = StatsCcLinks.ForMatch("", "jumpmaster-", "sample-profile"),
+                Rounds = [new() { Side = "DEF", Result = "L" }, new() { Side = "ATK", Result = "W" }, new() { Side = "DEF", Result = "L" }],
+                TeamA = allies, TeamB = enemies,
+            },
+            new HistoryMatch
+            {
+                Id = "match-chalet-220",
+                Map = "Chalet", Playlist = "Standard", When = "Dec 15 19:12", Outcome = "Win", OutcomeColor = "#3dcc7a",
+                Score = "5 - 3", Rp = "+12 RP", RpColor = "#3dcc7a", Rank = "Diamond I", RankColor = "#b48cff",
+                Kills = "4", Deaths = "3", Assists = "2", Kd = "1.33", Hs = "40%", Operators = "Thermite, Doc",
+                Duration = "27 min", StatsUrl = StatsCcLinks.ForMatch("match-chalet-220", "jumpmaster-", "sample-profile"),
+                TeamA = allies, TeamB = enemies,
+            },
+        ];
+    }
+
+    static List<GraphSample> SampleGraph()
+    {
+        var now = DateTimeOffset.UtcNow;
+        GraphSample Point(int daysAgo, string season, double rp, double kd, double wr, double hs, double kpm, double matches) => new()
+        {
+            At = now.AddDays(-daysAgo), Season = season,
+            Rp = rp, Kd = kd, Wr = wr, Hs = hs, Kpm = kpm, Matches = matches,
+            HasRp = true, HasKd = true, HasWr = true, HasHs = true, HasKpm = true, HasMatches = true,
+        };
+        return
+        [
+            Point(1, "High Stakes", 5420, 1.52, 68, 51, 0.84, 3),
+            Point(3, "High Stakes", 5360, 1.41, 62, 48, 0.79, 4),
+            Point(6, "High Stakes", 5290, 1.33, 57, 46, 0.74, 2),
+            Point(12, "High Stakes", 5180, 1.22, 54, 44, 0.71, 5),
+            Point(24, "Daybreak", 4710, 1.18, 51, 42, 0.68, 3),
+            Point(70, "Deadly Omen", 4480, 1.11, 49, 40, 0.66, 4),
+            Point(200, "Commanding Force", 3640, 1.05, 47, 38, 0.61, 6),
+            Point(400, "Heavy Mettle", 2910, 0.98, 44, 36, 0.55, 3),
         ];
     }
 
