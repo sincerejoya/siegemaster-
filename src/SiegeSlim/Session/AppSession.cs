@@ -71,7 +71,7 @@ public sealed class AppSession : IDisposable
     {
         var store = new LocalStore(LocalStore.DefaultDbPath());
         var secrets = new DpapiSecretStore(ImageCache.LocalDir());
-        var data = new SiegeData(new StatsCcClient(() => secrets.Load().StatsCcApiKey), new UbiClient(), store, secrets);
+        var data = new SiegeData(new StatsCcClient(() => secrets.Load().StatsCcApiKey, cacheDirectory: StatsCache.CacheDirectory()), new UbiClient(), store, secrets);
         var session = new AppSession(data, store, secrets);
         Current = session;
         return session;
@@ -393,11 +393,11 @@ public sealed class AppSession : IDisposable
         {
             var dash = await Data.HomeAsync(Data.SelfProfileId, null, null, null, _life.Token);
             UiMap.ApplyHome(Shell.Home, dash, dash.PreviousSeason);
+            UiMap.ApplyMatches(Shell.Home, dash.Matches);
             Shell.Home.Status = "";
-            var matches = await Data.MatchesAsync(Data.SelfProfileId, null, null, null, _life.Token);
-            UiMap.ApplyMatches(Shell.Home, matches);
+            Shell.Home.Notice = Data.StatsNotice ?? "";
         }
-        catch (Exception ex) { Shell.Home.Status = ex.Message; }
+        catch (Exception ex) { Note(ex, text => Shell.Home.Notice = text, text => Shell.Home.Status = text); }
         Shell.Home.Refresh();
     }
 
@@ -417,7 +417,11 @@ public sealed class AppSession : IDisposable
             UiMap.ApplyBoard(Shell.Boards, page, dist);
             Shell.Boards.Refresh();
         }
-        catch (Exception ex) { AppLog.Write(ex.Message); }
+        catch (Exception ex)
+        {
+            AppLog.Write(ex.Message);
+            Note(ex, text => Shell.Boards.Notice = text, _ => { });
+        }
     }
 
     async Task ShowLiveAsync()
@@ -441,7 +445,11 @@ public sealed class AppSession : IDisposable
                 _store.SaveRoster(Data.SelfProfileId, UiMap.RosterFrom(match, match.MatchId, ""));
             Shell.Live.Refresh();
         }
-        catch (Exception ex) { AppLog.Write(ex.Message); }
+        catch (Exception ex)
+        {
+            AppLog.Write(ex.Message);
+            Note(ex, text => Shell.Live.Status = text, _ => { });
+        }
     }
 
     async Task OpenPlayerAsync(string? id)
@@ -490,7 +498,7 @@ public sealed class AppSession : IDisposable
             Shell.Profile.AltEmpty = "No other platforms or previous names on this profile.";
             if (Data.SelfProfileId is null) Data.SetSelf(id);
         }
-        catch (Exception ex) { Shell.Profile.BanText = ex.Message; }
+        catch (Exception ex) { Note(ex, text => Shell.Profile.Notice = text, text => Shell.Profile.BanText = text); }
         Shell.Profile.Refresh();
     }
 
@@ -1315,6 +1323,17 @@ public sealed class AppSession : IDisposable
         Overlay.Close();
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
+    }
+
+    static void Note(Exception ex, Action<string> notice, Action<string> hard)
+    {
+        if (ex is ApiException api && api.Status == 429)
+        {
+            var seconds = Math.Max(1, (int)Math.Ceiling((api.RetryAfter ?? TimeSpan.FromSeconds(15)).TotalSeconds));
+            notice("Rate limited by stats.cc — showing cached data (retry in " + seconds + "s)");
+            return;
+        }
+        hard(ex.Message);
     }
 
     static void OpenUbisoftAccount()

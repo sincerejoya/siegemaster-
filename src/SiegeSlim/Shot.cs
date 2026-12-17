@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.12",
-            LatestVersion = "0.1.12",
+            Version = "0.1.13",
+            LatestVersion = "0.1.13",
             ReleaseNotes = "Official Ranked 2.0 emblems. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.12. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            UpdateStatus = "You're on 0.1.13. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,7 +77,7 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.12",
+            Version = "0.1.13",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
 
@@ -126,6 +126,9 @@ public static class Shot
         Save(Page(history, "boards", history.Boards), Path.Combine(directory, "leaderboards-ranks.png"));
         history.Profile.Tab = "Home";
         Save(Page(history, "profile", history.Profile), Path.Combine(directory, "profile-graph.png"));
+        history.Home.Tab = "Operators";
+        history.Home.Notice = "Rate limited by stats.cc — showing cached data (retry in 20s)";
+        Save(Page(history, "home", history.Home), Path.Combine(directory, "home-operators.png"));
     }
 
     static MainWindow Page(ShellModel shell, string nav, object page)

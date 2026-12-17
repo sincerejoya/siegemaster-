@@ -90,6 +90,7 @@ public sealed class HomeModel : UiObject
     public string Map { get; set; } = "All maps";
     public string Tab { get; set; } = "Overview";
     public string Status { get; set; } = "";
+    public string Notice { get; set; } = "";
     public bool ShowOverview => Tab is "Overview" or "";
     public bool ShowMatches => Tab == "Matches";
     public bool ShowOperators => Tab == "Operators";
@@ -156,6 +157,7 @@ public sealed class BoardModel : UiObject
     public string Stat { get; set; } = "RP";
     public string Platform { get; set; } = "PC";
     public string PageLabel { get; set; } = "1  2  3  …  100";
+    public string Notice { get; set; } = "";
     public List<RankBarVm> Bars { get; set; } = [];
     public List<BoardRow> Rows { get; set; } = [];
 }
@@ -284,6 +286,7 @@ public sealed class ProfileModel : UiObject
     public string OperatorEmpty { get; set; } = "No operator stats on this profile.";
     public string MapEmpty { get; set; } = "No map stats on this profile.";
     public string MatchEmpty { get; set; } = "No matches stored for this profile yet.";
+    public string Notice { get; set; } = "";
     public string AltEmpty { get; set; } = "No other platforms or previous names on this profile.";
     public string TabNote => Tab switch
     {

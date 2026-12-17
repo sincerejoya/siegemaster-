@@ -44,6 +44,7 @@
       <Button Classes="nav" Content="Maps" Command="{Binding TabCommand}" CommandParameter="Maps" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Maps}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Maps}"/>
       <Button Classes="nav" Content="Alts" Command="{Binding TabCommand}" CommandParameter="Alts" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Alts}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Alts}"/>
     </StackPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" Foreground="{DynamicResource Skin.Accent}" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <TextBlock DockPanel.Dock="Top" Text="{Binding TabNote}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <Panel>
       <Grid ColumnDefinitions="320,*" IsVisible="{Binding ShowHome}">
