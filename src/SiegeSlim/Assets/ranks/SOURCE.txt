@@ -1,7 +1,13 @@
-The Copper through Champion emblems are the 500×500 transparent Ranked 2.0 PNGs
-published on Ubisoft's Rainbow Six Siege static CDN (staticctf.akamaized.net).
-Rainbow Six and these images are trademarks and copyright of Ubisoft
-Entertainment. They are bundled so rank badges render offline.
+Copper through Diamond, Unranked, and the single Champion crest used as reference
+are the 500×500 transparent Ranked 2.0 PNGs from Ubisoft's static CDN
+(staticctf.akamaized.net).
 
-stats.cc and the Rainbow Six Wiki do not publish a Legend emblem. legend.png
-is the local crest used when a profile is tagged Legend.
+Champion V–I are the Ranked 3.0 division emblems published by stats.cc at
+https://static.stats.cc/siege/ranks/v7-champion-{v,iv,iii,ii,i}-small.webp
+(240×240 WebP). They are scaled to 500×500 PNG for the badge. Ubisoft's CDN
+and the Rainbow Six Wiki do not currently host those division files.
+
+Legend V–I are not published on Ubisoft's CDN, stats.cc, the wiki, or
+Liquipedia. Each one is the matching Champion division recolored gold, so the
+Roman numeral or star stays the official shape. Rainbow Six and the official
+emblems are trademarks and copyright of Ubisoft Entertainment.
