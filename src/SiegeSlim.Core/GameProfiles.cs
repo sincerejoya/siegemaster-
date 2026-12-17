@@ -66,4 +66,24 @@ public static class GameProfiles
         var full = Path.GetFullPath(candidate);
         return full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
     }
+
+    public static string ButtonLabel(string? displayName, string? profileId)
+    {
+        if (!string.IsNullOrWhiteSpace(displayName)) return displayName.Trim();
+        if (Guid.TryParse(profileId, out var id))
+            return id.ToString("D")[..8] + "…";
+        return "Account";
+    }
+
+    public static bool TryUsername(string? raw, out string name)
+    {
+        name = raw?.Trim() ?? "";
+        if (name.Length is < 2 or > 24 || name.Contains('@')) return false;
+        foreach (var c in name)
+        {
+            if (char.IsLetterOrDigit(c) || c is '.' or '_' or '-') continue;
+            return false;
+        }
+        return true;
+    }
 }

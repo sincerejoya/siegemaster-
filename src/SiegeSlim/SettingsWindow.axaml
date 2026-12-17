@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SiegeSlim.SettingsWindow"
         Title="SiegeMaster Settings"
+        Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="1100" Height="720"
         Background="#101114"
         WindowStartupLocation="CenterScreen">
@@ -9,7 +10,7 @@
     <Border Background="#141518" BorderBrush="#2a2c33" BorderThickness="0,0,1,0" Padding="16,18">
       <StackPanel Spacing="4">
         <TextBlock Text="ACCOUNT" Classes="muted" Margin="8,4,0,6" FontSize="11"/>
-        <Button Classes="nav" Content="My Account" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+        <Button Classes="nav" Content="Stats key" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
         <Button Classes="nav" Content="Linked Accounts" Command="{Binding ShowSectionCommand}" CommandParameter="Linked" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Linked}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Linked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
         <TextBlock Text="APP" Classes="muted" Margin="8,16,0,6" FontSize="11"/>
         <Button Classes="nav" Content="General" Command="{Binding ShowSectionCommand}" CommandParameter="General" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=General}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=General}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
@@ -98,19 +99,27 @@
         </Border>
       </StackPanel>
       <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowAccount}">
-        <TextBlock Text="My Account" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="{Binding AccountStatus}" Classes="muted" TextWrapping="Wrap"/>
-        <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
-        <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="chip" Content="Sign in" Command="{Binding SignInCommand}"/>
-          <TextBox Watermark="2FA code" Text="{Binding TwoFactor}" Width="120"/>
-          <Button Classes="chip" Content="Confirm 2FA" Command="{Binding TwoFactorCommand}"/>
-          <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
-        </StackPanel>
+        <TextBlock Text="Stats key" FontSize="22" FontWeight="SemiBold"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Paste the API key from developers.stats.cc. Home, leaderboards, profiles, and matches use this key. It stays on this PC."/>
         <TextBox Watermark="stats.cc API key" PasswordChar="•" Text="{Binding ApiKey}"/>
         <Button Classes="chip" Content="Save key on this PC" Command="{Binding SaveAccountCommand}" HorizontalAlignment="Left"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="The stats.cc key is an API key from developers.stats.cc. Home, leaderboards, profiles, and ban badges are loaded from stats.cc. Ubisoft sign-in is a separate session used for presence and name search. The Windows build stores the key and that session with DPAPI. The password is not written down."/>
+        <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Choose your Siege profile or Ubisoft username from the Account button in the top bar. Stats, profiles, and matches work without a Ubisoft password. The Windows build stores the key with DPAPI. The password is not written down."/>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Optional (for live Ubisoft presence only)" FontWeight="SemiBold" Foreground="#e0c48a" TextWrapping="Wrap"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Sign in only if you want live Ubisoft presence. Stats, profiles, and matches work without a Ubisoft password."/>
+            <Button Classes="chip" Content="account.ubisoft.com" Command="{Binding OpenUbisoftCommand}" HorizontalAlignment="Left"/>
+            <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
+            <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="chip" Content="Sign in" Command="{Binding SignInCommand}"/>
+              <TextBox Watermark="2FA code" Text="{Binding TwoFactor}" Width="120"/>
+              <Button Classes="chip" Content="Confirm 2FA" Command="{Binding TwoFactorCommand}"/>
+              <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
       <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowLinked}">
         <TextBlock Text="Linked accounts" FontSize="22" FontWeight="SemiBold"/>

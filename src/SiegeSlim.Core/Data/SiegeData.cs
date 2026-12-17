@@ -6,6 +6,7 @@ public interface ISiegeData
 {
     bool HasStatsKey { get; }
     string? AccountName { get; }
+    string? UbisoftName { get; }
     string? SelfProfileId { get; }
     AppPreferences Preferences { get; }
     event Action? AccountChanged;
@@ -32,7 +33,9 @@ public interface ISiegeData
     Task CompleteTwoFactorAsync(string code, CancellationToken ct);
     Task SignOutAsync();
     void SetApiKey(string? key);
+    void SetDisplayName(string? name);
     void SetSelf(string profileId);
+    Task<PlayerHeader?> LookupPcUsernameAsync(string username, CancellationToken ct);
     void SavePreferences();
     IReadOnlyList<ProgressPoint> LocalHistory(string profileId);
     string Hotkey { get; set; }
@@ -77,7 +80,8 @@ public sealed class SiegeData : ISiegeData
     public void SavePreferences() => Preferences.Save(_store);
 
     public bool HasStatsKey => !string.IsNullOrWhiteSpace(_secrets.Load().StatsCcApiKey);
-    public string? AccountName => _session.Name ?? _secrets.Load().UbiName;
+    public string? UbisoftName => _session.Name ?? Blank(_secrets.Load().UbiName);
+    public string? AccountName => UbisoftName ?? Blank(_store.Get("display-name"));
     public string? SelfProfileId => _store.Get("self") ?? _session.ProfileId;
     public bool NeedsTwoFactor => _pendingTwoFactor is not null;
     public event Action? AccountChanged;
@@ -105,6 +109,20 @@ public sealed class SiegeData : ISiegeData
         _secrets.Save(blob);
         _cache.Clear();
         AccountChanged?.Invoke();
+    }
+
+    public void SetDisplayName(string? name)
+    {
+        _store.Set("display-name", string.IsNullOrWhiteSpace(name) ? null : name.Trim());
+        AccountChanged?.Invoke();
+    }
+
+    public async Task<PlayerHeader?> LookupPcUsernameAsync(string username, CancellationToken ct)
+    {
+        if (!HasStatsKey || string.IsNullOrWhiteSpace(username)) return null;
+        var json = await _stats.ProfileByNameAsync("pc", username.Trim(), ct).ConfigureAwait(false);
+        var header = StatsParser.PlayerFromProfileJson(json, await CatalogAsync(ct).ConfigureAwait(false));
+        return string.IsNullOrWhiteSpace(header.ProfileId) ? null : header;
     }
 
     public void SetSelf(string profileId)
@@ -610,8 +628,9 @@ public sealed class SiegeData : ISiegeData
     void RequireKey()
     {
         if (!HasStatsKey)
-            throw new ApiException("Add a stats.cc API key in the account menu. Ubisoft login alone cannot load this view.", 401, "missing_key");
+            throw new ApiException("Paste a stats.cc API key with the gear next to Account. A Ubisoft password is not required.", 401, "missing_key");
     }
 
     static string? Empty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+    static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

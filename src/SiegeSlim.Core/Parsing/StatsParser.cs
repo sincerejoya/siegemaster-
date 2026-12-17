@@ -118,6 +118,13 @@ public static class StatsParser
         },
     ];
 
+    public static PlayerHeader PlayerFromProfileJson(string json, GameCatalog? cat)
+    {
+        var root = JsonRead.ParseObj(json);
+        var body = root["profile"] as JsonObject ?? root["data"] as JsonObject ?? root;
+        return Player(body, cat);
+    }
+
     public static PlayerHeader Player(JsonObject o, GameCatalog? cat, string? avatarUrl = null)
     {
         var id = JsonRead.Str(o, "id") ?? JsonRead.Str(o, "profile_id") ?? "";

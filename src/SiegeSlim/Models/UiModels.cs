@@ -4,9 +4,44 @@ using SiegeSlim.Core;
 
 namespace SiegeSlim.Models;
 
+public sealed class AccountPickVm
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "Siege profile on this PC";
+    public string Detail { get; set; } = "";
+    public bool Selected { get; set; }
+    public string Mark => Selected ? "●" : "○";
+    public string MarkColor => Selected ? "#e0c48a" : "#6d6f78";
+}
+
+public sealed class AccountSetupModel : UiObject
+{
+    public bool Open { get; set; }
+    public string Username { get; set; } = "";
+    public string Status { get; set; } = "Stats, profiles, and matches work without a Ubisoft password.";
+    public string PresenceStatus { get; set; } = "Not signed in. Live presence is off.";
+    public string ProfilesRoot { get; set; } = "";
+    public string EmptyDetected { get; set; } = "No Rainbow Six profile folders were found under Documents\\My Games\\Rainbow Six - Siege.";
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string TwoFactor { get; set; } = "";
+    public List<AccountPickVm> Detected { get; set; } = [];
+    public bool HasDetected => Detected.Count > 0;
+    public bool NoDetected => Detected.Count == 0;
+    public ICommand ToggleCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CloseCommand { get; set; } = RelayCommand.Noop;
+    public ICommand PickCommand { get; set; } = RelayCommand.Noop;
+    public ICommand UseUsernameCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
+    public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SignOutCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;
+}
+
 public sealed class ShellModel : UiObject
 {
-    public string AccountName { get; set; } = "jumpmaster-";
+    public string AccountName { get; set; } = "Account";
+    public AccountSetupModel Setup { get; } = new();
     public string Nav { get; set; } = "home";
     public object? Current { get; set; }
     public bool ExitRequested { get; set; }
@@ -378,6 +413,7 @@ public sealed class SettingsModel : UiObject
     public ICommand ZipLogsCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;
 
     public bool ShowAccount => Section == "Account";
     public bool ShowLinked => Section == "Linked";

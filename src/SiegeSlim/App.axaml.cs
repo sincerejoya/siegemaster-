@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 
 namespace SiegeSlim;
 
@@ -23,13 +24,14 @@ public partial class App : Application
             var tray = new Avalonia.Controls.TrayIcon
             {
                 ToolTipText = "SiegeMaster",
+                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SiegeSlim/Assets/siegemaster.ico"))),
                 Command = session.Shell.ShowHomeCommand,
             };
             var menu = new Avalonia.Controls.NativeMenu();
             var show = new Avalonia.Controls.NativeMenuItem("Show");
             show.Click += (_, _) => { window.Show(); window.Activate(); };
             var settings = new Avalonia.Controls.NativeMenuItem("Settings");
-            settings.Click += (_, _) => session.OpenSettings();
+            settings.Click += (_, _) => session.OpenSettings("General");
             var exit = new Avalonia.Controls.NativeMenuItem("Exit");
             exit.Click += (_, _) => session.Exit();
             menu.Add(show);

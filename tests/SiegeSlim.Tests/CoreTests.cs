@@ -165,6 +165,9 @@ public class ParserTests
         Assert.True(player.Bans.ReputationListed);
         Assert.Contains("reputation.gg/players/Nordwind/", player.Bans.ReputationProfileUrl);
         Assert.Equal(1.43, player.Ranked!.Kd);
+        var wrapped = StatsParser.PlayerFromProfileJson("""{"profile":{"id":"abc","username":"jumpmaster-"}}""", null);
+        Assert.Equal("abc", wrapped.ProfileId);
+        Assert.Equal("jumpmaster-", wrapped.Username);
     }
 
     [Fact]
@@ -218,6 +221,13 @@ public class GameProfileTests
             Assert.NotEmpty(Directory.GetFiles(targetDir, "GameSettings.ini.bak-*"));
             Assert.True(GameProfiles.IsInsideRoot(root, targetDir));
             Assert.False(GameProfiles.IsInsideRoot(root, Path.GetTempPath()));
+            Assert.Equal("jumpmaster-", GameProfiles.ButtonLabel(" jumpmaster- ", null));
+            Assert.Equal("Account", GameProfiles.ButtonLabel("  ", null));
+            Assert.Equal("11111111…", GameProfiles.ButtonLabel(null, "11111111-1111-1111-1111-111111111111"));
+            Assert.True(GameProfiles.TryUsername("mira.k", out var username));
+            Assert.Equal("mira.k", username);
+            Assert.False(GameProfiles.TryUsername("a", out _));
+            Assert.False(GameProfiles.TryUsername("me@ubi.com", out _));
         }
         finally
         {

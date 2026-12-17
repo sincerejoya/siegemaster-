@@ -1,4 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using SiegeSlim.Models;
 
 namespace SiegeSlim;
 
@@ -14,7 +19,7 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
-            if (DataContext is Models.ShellModel shell && !shell.ExitRequested)
+            if (DataContext is ShellModel shell && !shell.ExitRequested)
             {
                 e.Cancel = true;
                 Hide();
@@ -22,9 +27,72 @@ public partial class MainWindow : Window
         };
     }
 
-    void SearchKey(object? sender, Avalonia.Input.KeyEventArgs e)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        if (e.Key != Avalonia.Input.Key.Enter || DataContext is not Models.ShellModel shell) return;
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty) SyncMaxGlyph();
+    }
+
+    void ChromeSized(object? sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Height > 1)
+            ExtendClientAreaTitleBarHeightHint = e.NewSize.Height;
+    }
+
+    void ChromePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsInteractive(e.Source)) return;
+        if (e.ClickCount >= 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            e.Handled = true;
+            return;
+        }
+        BeginMoveDrag(e);
+    }
+
+    void ScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source != sender || DataContext is not ShellModel shell) return;
+        shell.Setup.Open = false;
+        shell.Setup.Refresh();
+    }
+
+    void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    void ToggleMax(object? sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    void CloseWindow(object? sender, RoutedEventArgs e) => Close();
+
+    void SyncMaxGlyph()
+    {
+        if (MaxGlyph is null || RestoreGlyph is null) return;
+        var maxed = WindowState == WindowState.Maximized;
+        MaxGlyph.IsVisible = !maxed;
+        RestoreGlyph.IsVisible = maxed;
+    }
+
+    void SearchKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not ShellModel shell) return;
         shell.SearchCommand.Execute((sender as TextBox)?.Text);
+    }
+
+    void UsernameKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not ShellModel shell) return;
+        shell.Setup.UseUsernameCommand.Execute(null);
+    }
+
+    static bool IsInteractive(object? source)
+    {
+        var visual = source as Visual;
+        while (visual is not null)
+        {
+            if (visual is Button or TextBox) return true;
+            visual = visual.GetVisualParent();
+        }
+        return false;
     }
 }

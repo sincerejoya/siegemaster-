@@ -3,6 +3,7 @@
         xmlns:v="using:SiegeSlim.Views"
         x:Class="SiegeSlim.OverlayWindow"
         Title="SiegeMaster scoreboard"
+        Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="1280" Height="760"
         Background="#E8101114"
         WindowStartupLocation="CenterScreen"

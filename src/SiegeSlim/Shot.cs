@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.1",
-            LatestVersion = "0.1.1",
-            ReleaseNotes = "Windows scoreboard OCR and profile lists. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.1. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            Version = "0.1.2",
+            LatestVersion = "0.1.2",
+            ReleaseNotes = "Integrated title bar and account setup without a Ubisoft password. Install Setup.exe to receive later deltas.",
+            UpdateStatus = "You're on 0.1.2. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -49,6 +49,39 @@ public static class Shot
 
         var overlay = new OverlayWindow { DataContext = shell.Live };
         Save(overlay, Path.Combine(directory, "overlay.png"));
+
+        shell.AccountName = "Account";
+        shell.Setup.Open = true;
+        shell.Setup.ProfilesRoot = """C:\Users\me\Documents\My Games\Rainbow Six - Siege""";
+        shell.Setup.Status = "Pick a profile or type your Ubisoft username. No password needed for stats.";
+        shell.Setup.PresenceStatus = "Not signed in. Live presence stays off until you choose this.";
+        shell.Setup.Detected =
+        [
+            new AccountPickVm
+            {
+                Id = "11111111-1111-1111-1111-111111111111",
+                Title = "Siege profile on this PC",
+                Detail = "11111111-1111-1111-1111-111111111111",
+                Selected = true,
+            },
+            new AccountPickVm
+            {
+                Id = "22222222-2222-2222-2222-222222222222",
+                Title = "Siege profile on this PC",
+                Detail = "22222222-2222-2222-2222-222222222222",
+            },
+        ];
+        Save(Page(shell, "home", shell.Home), Path.Combine(directory, "topbar-account.png"));
+        shell.Setup.Open = false;
+        shell.AccountName = "jumpmaster-";
+
+        var accountSettings = new SettingsModel
+        {
+            Section = "Account",
+            AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
+            Version = "0.1.2",
+        };
+        Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
     }
 
     static MainWindow Page(ShellModel shell, string nav, object page)

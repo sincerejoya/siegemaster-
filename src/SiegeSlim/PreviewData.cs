@@ -12,6 +12,7 @@ public static class PreviewData
         FillBoards(shell.Boards);
         FillProfile(shell.Profile);
         FillLive(shell.Live);
+        shell.AccountName = "jumpmaster-";
         shell.Rollbacks.Rows =
         [
             new RollbackRow

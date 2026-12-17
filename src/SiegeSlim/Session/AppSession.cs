@@ -44,9 +44,16 @@ public sealed class AppSession : IDisposable
         {
             var sample = PreviewData.Shell();
             CopySample(sample);
-            Shell.Home.Status = "Sample layout. Add a stats.cc API key in Settings to load your own stats.";
+            Shell.Home.Status = "Sample layout. Use Account to pick your Siege profile, and the gear to paste a stats.cc API key.";
         }
-        Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+        PublishAccountLabel();
+        RefreshDetected();
+        if (string.IsNullOrWhiteSpace(Data.AccountName))
+        {
+            Shell.Setup.Open = true;
+            Shell.Setup.Status = "Pick the Siege profile on this PC, or type your Ubisoft username.";
+            Shell.Setup.Refresh();
+        }
         ApplyRuntime();
         _updateTimer = new Timer(_ => _ = _updates.QuietCheckAsync(), null, TimeSpan.FromHours(4), TimeSpan.FromHours(4));
         _ = _updates.ResumeOrCheckAsync();
@@ -71,7 +78,25 @@ public sealed class AppSession : IDisposable
         Shell.ShowProfileCommand = new RelayCommand(_ => _ = OpenPlayerAsync(Data.SelfProfileId));
         Shell.ShowLiveCommand = new RelayCommand(_ => _ = ShowLiveAsync());
         Shell.ShowRollbacksCommand = new RelayCommand(_ => ShowRollbacks());
-        Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings());
+        Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
+        Shell.Setup.ToggleCommand = new RelayCommand(_ => ToggleAccount());
+        Shell.Setup.CloseCommand = new RelayCommand(_ => { Shell.Setup.Open = false; Shell.Setup.Refresh(); });
+        Shell.Setup.PickCommand = new RelayCommand(p => ChooseLocal(p as string));
+        Shell.Setup.UseUsernameCommand = new RelayCommand(_ => _ = UseUsernameAsync());
+        Shell.Setup.SignInCommand = new RelayCommand(_ =>
+        {
+            Settings.Email = Shell.Setup.Email;
+            Settings.Password = Shell.Setup.Password;
+            _ = SignInAsync();
+        });
+        Shell.Setup.TwoFactorCommand = new RelayCommand(_ =>
+        {
+            Settings.TwoFactor = Shell.Setup.TwoFactor;
+            _ = TwoFactorAsync();
+        });
+        Shell.Setup.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
+        Shell.Setup.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
+        Settings.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Shell.SearchCommand = new RelayCommand(p => _ = SearchAsync(p as string));
         Shell.OpenPlayerCommand = new RelayCommand(p => _ = OpenPlayerAsync(p as string));
         Shell.Profile.OpenLinkCommand = new RelayCommand(_ => OpenHttps(Shell.Profile.ReputationUrl));
@@ -105,7 +130,6 @@ public sealed class AppSession : IDisposable
 
     void CopySample(ShellModel sample)
     {
-        Shell.AccountName = sample.AccountName;
         Shell.Home.Season = sample.Home.Season;
         Shell.Home.Playlist = sample.Home.Playlist;
         Shell.Home.Map = sample.Home.Map;
@@ -213,7 +237,10 @@ public sealed class AppSession : IDisposable
         if (p.HistoryImported)
             Settings.HistoryStatus = "History was imported. Running it again skips matches already stored.";
         Settings.Email = p.StreamerMode ? "" : _store.Get("email-display") ?? "";
-        Settings.AccountStatus = Data.AccountName is null ? "Not signed in." : "Signed in as " + Data.AccountName;
+        Settings.AccountStatus = Data.UbisoftName is null
+            ? "Optional. Stats, profiles, and matches work without a Ubisoft password."
+            : "Signed in as " + Data.UbisoftName + ". This session is only for live presence.";
+        Shell.Setup.PresenceStatus = Settings.AccountStatus;
         Settings.ApiKey = "";
     }
 
@@ -709,12 +736,23 @@ public sealed class AppSession : IDisposable
         {
             await Data.SignInAsync(Settings.Email, Settings.Password, _life.Token);
             Settings.Password = "";
-            Settings.AccountStatus = Data.NeedsTwoFactor ? "Enter the 2FA code." : "Signed in as " + (Data.AccountName ?? "your account");
-            Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+            Shell.Setup.Password = "";
+            Settings.AccountStatus = Data.NeedsTwoFactor
+                ? "Enter the 2FA code."
+                : "Signed in as " + (Data.UbisoftName ?? "your account") + ". This session is only for live presence.";
+            Shell.Setup.PresenceStatus = Settings.AccountStatus;
+            if (!Data.NeedsTwoFactor) PublishAccountLabel();
             Settings.Refresh();
+            Shell.Setup.Refresh();
             Shell.Refresh();
         }
-        catch (Exception ex) { Settings.AccountStatus = ex.Message; Settings.Refresh(); }
+        catch (Exception ex)
+        {
+            Settings.AccountStatus = ex.Message;
+            Shell.Setup.PresenceStatus = ex.Message;
+            Settings.Refresh();
+            Shell.Setup.Refresh();
+        }
     }
 
     async Task TwoFactorAsync()
@@ -723,18 +761,137 @@ public sealed class AppSession : IDisposable
         {
             await Data.CompleteTwoFactorAsync(Settings.TwoFactor, _life.Token);
             Settings.TwoFactor = "";
-            Settings.AccountStatus = "Signed in as " + Data.AccountName;
-            Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+            Shell.Setup.TwoFactor = "";
+            Settings.AccountStatus = "Signed in as " + Data.UbisoftName + ". This session is only for live presence.";
+            Shell.Setup.PresenceStatus = Settings.AccountStatus;
+            PublishAccountLabel();
             Settings.Refresh();
+            Shell.Setup.Refresh();
         }
-        catch (Exception ex) { Settings.AccountStatus = ex.Message; Settings.Refresh(); }
+        catch (Exception ex)
+        {
+            Settings.AccountStatus = ex.Message;
+            Shell.Setup.PresenceStatus = ex.Message;
+            Settings.Refresh();
+            Shell.Setup.Refresh();
+        }
     }
 
     async Task SignOutAsync()
     {
         await Data.SignOutAsync();
-        Settings.AccountStatus = "Signed out. The stats.cc key, if you saved one, is still stored.";
+        Settings.AccountStatus = "Signed out. Stats still use the profile you picked. The stats.cc key stays on this PC.";
+        Shell.Setup.PresenceStatus = Settings.AccountStatus;
+        PublishAccountLabel();
         Settings.Refresh();
+        Shell.Setup.Refresh();
+    }
+
+    void ToggleAccount()
+    {
+        Shell.Setup.Open = !Shell.Setup.Open;
+        if (Shell.Setup.Open)
+        {
+            Shell.Setup.Email = Settings.Email;
+            Shell.Setup.Password = "";
+            Shell.Setup.PresenceStatus = Settings.AccountStatus;
+            RefreshDetected();
+        }
+        Shell.Setup.Refresh();
+    }
+
+    void PublishAccountLabel()
+    {
+        Shell.AccountName = GameProfiles.ButtonLabel(Data.AccountName, Data.SelfProfileId);
+        Shell.Refresh();
+    }
+
+    void RefreshDetected()
+    {
+        var root = string.IsNullOrWhiteSpace(Settings.ProfilesRoot) ? GameProfiles.DefaultRoot() : Settings.ProfilesRoot;
+        Settings.ProfilesRoot = root;
+        Shell.Setup.ProfilesRoot = root;
+        var selected = Data.SelfProfileId;
+        Shell.Setup.Detected = GameProfiles.Discover(root)
+            .Select(p => new AccountPickVm
+            {
+                Id = p.Id,
+                Title = p.HasIni ? "Siege profile on this PC" : "Siege profile folder",
+                Detail = p.Id,
+                Selected = string.Equals(p.Id, selected, StringComparison.OrdinalIgnoreCase),
+            })
+            .ToList();
+        Shell.Setup.EmptyDetected = "No profile folders in " + root + ". Each local Siege account is a UUID folder. Type your Ubisoft username if the game lives somewhere else.";
+        Shell.Setup.Refresh();
+    }
+
+    void ChooseLocal(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || !Guid.TryParse(id, out var guid)) return;
+        var profileId = guid.ToString();
+        var current = Data.AccountName;
+        var keepName = !string.IsNullOrWhiteSpace(current) && current != "Account" && !current.EndsWith('…');
+        Data.SetSelf(profileId);
+        if (!keepName) Data.SetDisplayName(GameProfiles.ButtonLabel(null, profileId));
+        PublishAccountLabel();
+        Shell.Setup.Status = "Using this Siege profile. Stats, profiles, and matches work without a Ubisoft password.";
+        RefreshDetected();
+        if (Data.HasStatsKey) _ = ShowHomeAsync();
+    }
+
+    async Task UseUsernameAsync()
+    {
+        var raw = Shell.Setup.Username.Trim();
+        if (Guid.TryParse(raw, out _))
+        {
+            ChooseLocal(raw);
+            Shell.Setup.Username = "";
+            Shell.Setup.Refresh();
+            return;
+        }
+        if (raw.Contains('@'))
+        {
+            Shell.Setup.Status = "Type the Ubisoft username, not an email or password. Stats work without a Ubisoft password.";
+            Shell.Setup.Refresh();
+            return;
+        }
+        if (!GameProfiles.TryUsername(raw, out var name))
+        {
+            Shell.Setup.Status = "Type the Ubisoft username (letters, numbers, dot, dash, or underscore).";
+            Shell.Setup.Refresh();
+            return;
+        }
+        Data.SetDisplayName(name);
+        PublishAccountLabel();
+        Shell.Setup.Username = "";
+        if (!Data.HasStatsKey)
+        {
+            Shell.Setup.Status = "Saved " + name + ". Open the gear and paste a stats.cc API key to load stats. No Ubisoft password needed.";
+            Shell.Setup.Refresh();
+            return;
+        }
+        try
+        {
+            var header = await Data.LookupPcUsernameAsync(name, _life.Token);
+            if (header is null)
+            {
+                Shell.Setup.Status = "Saved " + name + ", but stats.cc did not return that PC profile yet.";
+            }
+            else
+            {
+                Data.SetSelf(header.ProfileId);
+                Data.SetDisplayName(header.Username);
+                PublishAccountLabel();
+                Shell.Setup.Status = "Using " + header.Username + ". Stats load with the stats.cc key. A Ubisoft password is not required.";
+                RefreshDetected();
+                _ = ShowHomeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Shell.Setup.Status = ex.Message;
+        }
+        Shell.Setup.Refresh();
     }
 
     void SaveKey()
@@ -883,8 +1040,19 @@ public sealed class AppSession : IDisposable
         if (!Overlay.IsVisible) Overlay.Show();
     }
 
-    public void OpenSettings()
+    public void OpenSettings(string? section = null)
     {
+        if (!string.IsNullOrEmpty(section))
+        {
+            Settings.Section = section;
+            Settings.Refresh();
+        }
+        if (_settings is not null)
+        {
+            _settings.Show();
+            _settings.Activate();
+            return;
+        }
         var window = new SettingsWindow { DataContext = Settings };
         window.KeyDown += (_, e) =>
         {
@@ -924,6 +1092,15 @@ public sealed class AppSession : IDisposable
         Overlay.Close();
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
+    }
+
+    static void OpenUbisoftAccount()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://account.ubisoft.com") { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
     }
 
     static void OpenHttps(string? url)
