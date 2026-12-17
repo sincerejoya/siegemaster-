@@ -42,6 +42,7 @@ public interface ISiegeData
     string Hotkey { get; set; }
     double OverlayOpacity { get; set; }
     bool NeedsTwoFactor { get; }
+    string? StatsNotice { get; }
 }
 
 public sealed class SiegeData : ISiegeData
@@ -85,6 +86,7 @@ public sealed class SiegeData : ISiegeData
     public string? AccountName => UbisoftName ?? Blank(_store.Get("display-name"));
     public string? SelfProfileId => _store.Get("self") ?? _session.ProfileId;
     public bool NeedsTwoFactor => _pendingTwoFactor is not null;
+    public string? StatsNotice => _stats.Notice;
     public event Action? AccountChanged;
 
     public string Hotkey
@@ -265,7 +267,7 @@ public sealed class SiegeData : ISiegeData
         var header = StatsParser.Player(root, cat);
         var past = await SummarySafe(profileId, null, DateTimeOffset.UtcNow.AddDays(-7), DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
         var sessions = await SessionsAsync(profileId, "ranked", ct).ConfigureAwait(false);
-        var ops = await OperatorsAsync(profileId, cat.CurrentSeason, "ranked", null, ct).ConfigureAwait(false);
+        var ops = await OperatorsAsync(profileId, null, null, null, ct).ConfigureAwait(false);
         if (SelfProfileId is not null && profileId == SelfProfileId)
             _store.Remember(profileId, header);
         var modes = new List<ModeRate>();
@@ -319,6 +321,7 @@ public sealed class SiegeData : ISiegeData
             }).ToList(),
             TopOperators = ops.Take(4).ToList(),
             TopMaps = maps.Take(4).ToList(),
+            Matches = matches.ToList(),
         };
     }
 
@@ -400,8 +403,7 @@ public sealed class SiegeData : ISiegeData
     {
         if (!HasStatsKey) return null;
         var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var listJson = await _stats.MatchesAsync(profileId, null, null, null, 1, ct).ConfigureAwait(false);
-        var list = StatsParser.Matches(listJson, cat);
+        var list = (await MatchesAsync(profileId, null, null, null, ct).ConfigureAwait(false)).Take(1).ToList();
         if (list.Count == 0) return null;
         var matchJson = await _cache.GetOrAddAsync("match:" + list[0].Id, TimeSpan.FromMinutes(10),
             t => _stats.MatchAsync(list[0].Id, t), ct).ConfigureAwait(false);
@@ -530,6 +532,7 @@ public sealed class SiegeData : ISiegeData
     {
         RequireKey();
         _cache.Clear();
+        _stats.Invalidate();
         return _stats.UpdateAsync(profileId, ct);
     }
 

@@ -191,6 +191,7 @@ public sealed class HomeDashboard
     public List<ChartPoint> KdTrend { get; init; } = [];
     public List<OperatorStat> TopOperators { get; init; } = [];
     public List<MapStat> TopMaps { get; init; } = [];
+    public List<MatchListItem> Matches { get; init; } = [];
 }
 
 public sealed class ModeRate

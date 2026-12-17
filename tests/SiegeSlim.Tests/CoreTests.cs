@@ -1,3 +1,4 @@
+using System.Net;
 using SiegeSlim.Core;
 using Xunit;
 
@@ -896,6 +897,99 @@ public class ProfileGraphTests
         Assert.Contains("Δ", ProfileGraph.Readout(week, "rp"));
         Assert.Contains("High Stakes", ProfileGraph.SeasonChoices(samples));
         Assert.Contains("All Seasons", ProfileGraph.SeasonChoices(samples));
+    }
+}
+
+public class StatsCacheTests
+{
+    sealed class SlowHandler : HttpMessageHandler
+    {
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Calls);
+            await Task.Delay(40, cancellationToken);
+            return Json("""{"shared":true}""");
+        }
+    }
+
+    sealed class CountingHandler : HttpMessageHandler
+    {
+        readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
+        public int Calls { get; private set; }
+        public CountingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) => _respond = respond;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(_respond(request));
+        }
+    }
+
+    static HttpResponseMessage Json(string body, HttpStatusCode code = HttpStatusCode.OK, TimeSpan? retry = null)
+    {
+        var response = new HttpResponseMessage(code) { Content = new StringContent(body) };
+        if (retry is not null) response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(retry.Value);
+        return response;
+    }
+
+    [Fact]
+    public async Task Repeated_browses_reuse_the_cache()
+    {
+        var handler = new CountingHandler(_ => Json("""{"ok":true}"""));
+        using var client = new StatsCcClient(() => "key", handler) { };
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        for (var i = 0; i < 20; i++)
+        {
+            await client.GetConfigAsync(CancellationToken.None);
+            await client.ProfileAsync("profile-1", CancellationToken.None);
+            await client.MatchesAsync("profile-1", null, null, null, 20, CancellationToken.None);
+            await client.OperatorsAsync("profile-1", null, null, null, CancellationToken.None);
+            await client.MapsAsync("profile-1", null, null, CancellationToken.None);
+        }
+        Assert.Equal(5, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Concurrent_reads_share_one_request()
+    {
+        var handler = new SlowHandler();
+        using var client = new StatsCcClient(() => "key", handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var first = client.ProfileAsync("same", CancellationToken.None);
+        var second = client.ProfileAsync("same", CancellationToken.None);
+        await Task.WhenAll(first, second);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task A_429_serves_stale_data_and_then_stops()
+    {
+        var calls = 0;
+        var handler = new CountingHandler(_ =>
+        {
+            calls++;
+            return calls == 1
+                ? Json("""{"players":[]}""")
+                : Json("""{"message":"Too many requests"}""", HttpStatusCode.TooManyRequests, TimeSpan.FromSeconds(20));
+        });
+        var dir = Path.Combine(Path.GetTempPath(), "siege-cache-" + Guid.NewGuid().ToString("N"));
+        using var client = new StatsCcClient(() => "key", handler, dir);
+        var now = DateTimeOffset.UtcNow;
+        client.Cache.Clock = () => now;
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var first = await client.ProfileAsync("p", CancellationToken.None);
+        now = now.AddHours(1);
+        var second = await client.ProfileAsync("p", CancellationToken.None);
+        var third = await client.ProfileAsync("p", CancellationToken.None);
+        Assert.Equal(first, second);
+        Assert.Equal(first, third);
+        Assert.Equal(2, handler.Calls);
+        Assert.Contains("retry in 20s", client.Notice);
+        Directory.Delete(dir, true);
     }
 }
 

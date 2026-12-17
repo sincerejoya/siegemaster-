@@ -10,14 +10,21 @@ public sealed class StatsCcClient : IDisposable
     readonly HttpClient _http;
     readonly Func<string?> _apiKey;
 
-    public StatsCcClient(Func<string?> apiKey, HttpMessageHandler? handler = null)
+    public StatsCache Cache { get; }
+
+    public StatsCcClient(Func<string?> apiKey, HttpMessageHandler? handler = null, string? cacheDirectory = null)
     {
         _apiKey = apiKey;
+        Cache = new StatsCache(cacheDirectory);
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.12");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.13");
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
+
+    public string? Notice => Cache.Notice;
+
+    public void Invalidate() => Cache.Invalidate();
 
     public Task<string> GetConfigAsync(CancellationToken ct) => SendAsync(HttpMethod.Get, "/v2/config", null, ct);
     public Task<string> SearchAsync(string query, CancellationToken ct) =>
@@ -90,7 +97,24 @@ public sealed class StatsCcClient : IDisposable
         return parts.Count == 0 ? "" : "?" + string.Join('&', parts);
     }
 
+    static TimeSpan TtlFor(string path)
+    {
+        if (path.Contains("/config", StringComparison.Ordinal)) return TimeSpan.FromHours(12);
+        if (path.Contains("/leaderboards", StringComparison.Ordinal)) return TimeSpan.FromMinutes(10);
+        if (path.Contains("/distributions", StringComparison.Ordinal)) return TimeSpan.FromMinutes(15);
+        if (path.Contains("/matches", StringComparison.Ordinal)) return TimeSpan.FromMinutes(10);
+        return TimeSpan.FromMinutes(15);
+    }
+
     async Task<string> SendAsync(HttpMethod method, string path, string? body, CancellationToken ct)
+    {
+        if (method == HttpMethod.Get)
+            return await Cache.GetAsync(path, TtlFor(path), token => SendOnce(method, path, null, token), ct).ConfigureAwait(false);
+        await Cache.PaceAsync(ct).ConfigureAwait(false);
+        return await SendOnce(method, path, body, ct).ConfigureAwait(false);
+    }
+
+    async Task<string> SendOnce(HttpMethod method, string path, string? body, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(method, BaseUrl + path);
         var key = _apiKey();
