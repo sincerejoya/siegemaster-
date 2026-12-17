@@ -27,6 +27,7 @@
             <Button Classes="chip" Content="Update"/>
             <TextBlock Text="{Binding BanText}" Foreground="{Binding BanColor, Converter={StaticResource Hex}}" VerticalAlignment="Center"/>
             <Button Classes="player" Content="View on reputation.gg" Command="{Binding OpenLinkCommand}" VerticalAlignment="Center"/>
+            <Button Classes="player" Content="stats.cc" Command="{Binding OpenStatsCommand}" VerticalAlignment="Center" ToolTip.Tip="Open this profile on stats.cc"/>
           </StackPanel>
         </StackPanel>
       </Grid>

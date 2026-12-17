@@ -15,3 +15,16 @@ public static class ReputationLinks
         return $"https://reputation.gg/players/{name}/{profileId}";
     }
 }
+
+/// <summary>Public stats.cc profile pages. The app only opens these in the browser.</summary>
+public static class StatsCcLinks
+{
+    public static string Profile(string? username, string? profileId)
+    {
+        var name = Uri.EscapeDataString((username ?? "").Trim());
+        if (name.Length == 0) return "https://stats.cc/siege";
+        if (string.IsNullOrWhiteSpace(profileId))
+            return "https://stats.cc/siege/" + name;
+        return "https://stats.cc/siege/" + name + "/" + Uri.EscapeDataString(profileId.Trim());
+    }
+}

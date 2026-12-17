@@ -101,6 +101,8 @@ public sealed class AppSession : IDisposable
         Shell.SearchCommand = new RelayCommand(p => _ = SearchAsync(p as string));
         Shell.OpenPlayerCommand = new RelayCommand(p => _ = OpenPlayerAsync(p as string));
         Shell.Profile.OpenLinkCommand = new RelayCommand(_ => OpenHttps(Shell.Profile.ReputationUrl));
+        Shell.Profile.OpenStatsCommand = new RelayCommand(_ => OpenStats(StatsCcLinks.Profile(Shell.Profile.Name, Shell.Profile.ProfileId)));
+        Shell.OpenStatsCommand = new RelayCommand(p => OpenStats(p as string));
         Shell.Live.PasteCommand = new RelayCommand(_ => _ = PasteAsync());
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
         Settings.Edited = SaveSettings;
@@ -449,6 +451,7 @@ public sealed class AppSession : IDisposable
                 ProfileId = h.Player.ProfileId,
                 Url = AvatarUrls.ForProfile(h.Player.UserId) ?? AvatarUrls.ForProfile(h.Player.ProfileId) ?? "",
                 Detail = h.Player.PlatformLabel + "  " + (h.Player.Flex?.Name ?? ""),
+                StatsUrl = StatsCcLinks.Profile(h.Player.Username, h.Player.ProfileId),
             }).ToList();
         }
         catch (Exception ex)
@@ -1170,6 +1173,18 @@ public sealed class AppSession : IDisposable
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://account.ubisoft.com") { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
+    }
+
+    static void OpenStats(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+        if (!uri.Host.Equals("stats.cc", StringComparison.OrdinalIgnoreCase)) return;
+        if (!uri.AbsolutePath.StartsWith("/siege/", StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
         }
         catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
     }

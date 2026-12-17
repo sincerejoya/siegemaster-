@@ -123,6 +123,16 @@ public class ReputationTests
         var url = ReputationLinks.Profile("jumpmaster-", "f67508fb-fd32-414e-8c8c-e1dff7b2eb92");
         Assert.Equal("https://reputation.gg/players/jumpmaster-/f67508fb-fd32-414e-8c8c-e1dff7b2eb92", url);
     }
+
+    [Fact]
+    public void Stats_cc_link_uses_the_id_when_it_is_known()
+    {
+        Assert.Equal(
+            "https://stats.cc/siege/jumpmaster-/f67508fb-fd32-414e-8c8c-e1dff7b2eb92",
+            StatsCcLinks.Profile("jumpmaster-", "f67508fb-fd32-414e-8c8c-e1dff7b2eb92"));
+        Assert.Equal("https://stats.cc/siege/jumpmaster-", StatsCcLinks.Profile("jumpmaster-", "  "));
+        Assert.Equal("https://stats.cc/siege", StatsCcLinks.Profile("  ", null));
+    }
 }
 
 public class PresenceTests

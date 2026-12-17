@@ -62,6 +62,7 @@ public sealed class ShellModel : UiObject
     public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
     public ICommand SearchCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
     public string UpdateNotice { get; set; } = "";
     public bool UpdateNoticeVisible { get; set; }
     public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
@@ -74,6 +75,7 @@ public sealed class SearchRow
     public string ProfileId { get; set; } = "";
     public string Url { get; set; } = "";
     public string Detail { get; set; } = "";
+    public string StatsUrl { get; set; } = "";
 }
 
 public sealed class HomeModel : UiObject
@@ -199,6 +201,7 @@ public sealed class ProfileModel : UiObject
     public string BanColor { get; set; } = "#3dcc7a";
     public string ReputationUrl { get; set; } = "";
     public ICommand OpenLinkCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
     public List<ModeRow> Modes { get; set; } = [];
     public List<ChartPoint> Sessions { get; set; } = [];
     public string WeekMatches { get; set; } = "";
