@@ -201,7 +201,7 @@
       </ScrollViewer>
       <ScrollViewer IsVisible="{Binding ShowMaps}">
         <StackPanel>
-        <Grid ColumnDefinitions="36,*,80,70,60" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="96,*,80,70,60" Margin="0,0,0,8">
           <TextBlock Grid.Column="1" Text="Map" Classes="muted"/>
           <TextBlock Grid.Column="2" Text="Matches" Classes="muted"/>
           <TextBlock Grid.Column="3" Text="WR" Classes="muted"/>
@@ -210,8 +210,8 @@
         <ItemsControl ItemsSource="{Binding Maps}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Grid ColumnDefinitions="36,*,80,70,60" Margin="0,4">
-                <c:MapThumb Map="{Binding Name}" Width="32" Height="20"/>
+              <Grid ColumnDefinitions="96,*,80,70,60" Margin="0,4">
+                <c:MapThumb Map="{Binding Name}" Width="88" Height="50"/>
                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="2" Text="{Binding Matches}" Classes="muted" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="3" Text="{Binding WinRate}" VerticalAlignment="Center"/>

@@ -1,0 +1,4 @@
+Map thumbnails are 320×180 crops of the exterior or key-art images published on
+Ubisoft's Rainbow Six Siege map pages (staticctf.ubisoft.com). Rainbow Six and
+these images are trademarks and copyright of Ubisoft Entertainment. They are
+bundled only as small thumbnails for this companion app.

@@ -285,6 +285,7 @@ public sealed class ModeRow
 public sealed class LiveModel : UiObject
 {
     public string Playlist { get; set; } = "Quick Match";
+    public string Map { get; set; } = "";
     public string Tab { get; set; } = "Career";
     public string Status { get; set; } = "Sample roster — paste a scoreboard or scan the desktop when a match is on screen.";
     public string PasteText { get; set; } = "";

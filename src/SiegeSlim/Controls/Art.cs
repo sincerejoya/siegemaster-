@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using SiegeSlim.Core;
 
 namespace SiegeSlim.Controls;
 
@@ -190,28 +191,62 @@ public class MapThumb : Control
     public static readonly StyledProperty<string?> MapProperty =
         AvaloniaProperty.Register<MapThumb, string?>(nameof(Map));
 
+    static readonly Dictionary<string, Bitmap?> Images = new(StringComparer.OrdinalIgnoreCase);
+
     public string? Map { get => GetValue(MapProperty); set => SetValue(MapProperty, value); }
     static MapThumb() => AffectsRender<MapThumb>(MapProperty);
 
     public override void Render(DrawingContext context)
     {
+        var dest = new Rect(0, 0, Bounds.Width, Bounds.Height);
+        if (dest.Width < 2 || dest.Height < 2) return;
+        using var clip = context.PushClip(new RoundedRect(dest, 4));
+        var bitmap = ImageFor(Map);
+        if (bitmap is not null)
+        {
+            context.DrawImage(bitmap, Cover(bitmap.PixelSize, dest), dest);
+            return;
+        }
         var name = Map ?? "";
         var (top, bottom) = Palette(name);
-        var rect = new Rect(Bounds.Size);
         context.FillRectangle(new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops = { new GradientStop(top, 0), new GradientStop(bottom, 1) },
-        }, rect, 4);
-        var hash = Math.Abs(name.GetHashCode());
-        var ink = new SolidColorBrush(Color.FromArgb(90, 255, 255, 255));
-        for (var i = 0; i < 3; i++)
+        }, dest);
+    }
+
+    static Bitmap? ImageFor(string? name)
+    {
+        var key = MapThumbnails.Key(name);
+        if (key is null) return null;
+        if (Images.TryGetValue(key, out var cached)) return cached;
+        Bitmap? loaded = null;
+        var uri = new Uri("avares://SiegeSlim/Assets/maps/" + key + ".jpg");
+        if (AssetLoader.Exists(uri))
         {
-            var x = 6 + (hash >> (i * 3) & 7) * (Bounds.Width / 14);
-            var bh = 8 + (hash >> (i + 2) & 7) * 2;
-            context.FillRectangle(ink, new Rect(x, Bounds.Height - bh - 4, 7, bh), 1);
+            using var stream = AssetLoader.Open(uri);
+            loaded = new Bitmap(stream);
         }
+        Images[key] = loaded;
+        return loaded;
+    }
+
+    static Rect Cover(PixelSize pixels, Rect dest)
+    {
+        double bw = pixels.Width;
+        double bh = pixels.Height;
+        if (bw < 1 || bh < 1) return new Rect(0, 0, 1, 1);
+        var destRatio = dest.Width / dest.Height;
+        var srcRatio = bw / bh;
+        if (srcRatio > destRatio)
+        {
+            var width = bh * destRatio;
+            return new Rect((bw - width) / 2, 0, width, bh);
+        }
+        var height = bw / destRatio;
+        return new Rect(0, (bh - height) / 2, bw, height);
     }
 
     static (Color Top, Color Bottom) Palette(string name)

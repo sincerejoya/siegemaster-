@@ -63,6 +63,8 @@
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
       <Button Classes="navon" Content="Career"/>
       <Button Classes="nav" Content="Scoreboard"/>
+      <c:MapThumb Map="{Binding Map}" Width="160" Height="90"/>
+      <TextBlock Text="{Binding Map}" VerticalAlignment="Center" FontWeight="SemiBold"/>
       <Button Classes="chip" Content="{Binding Playlist}"/>
       <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"/>
       <TextBox Text="{Binding PasteText}" Watermark="Paste names" Width="160"/>

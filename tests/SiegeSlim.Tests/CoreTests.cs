@@ -653,3 +653,39 @@ public class UbiLoginTests
         }
     }
 }
+
+public class MapThumbnailTests
+{
+    [Theory]
+    [InlineData("Bank", "bank")]
+    [InlineData("Border", "border")]
+    [InlineData("Chalet", "chalet")]
+    [InlineData("Clubhouse", "clubhouse")]
+    [InlineData("club-house", "clubhouse")]
+    [InlineData("Coastline", "coastline")]
+    [InlineData("Consulate", "consulate")]
+    [InlineData("Emerald Plains", "emerald")]
+    [InlineData("Favela", "favela")]
+    [InlineData("Fortress", "fortress")]
+    [InlineData("Hereford Base", "hereford")]
+    [InlineData("House", "house")]
+    [InlineData("Kafe Dostoyevsky", "kafe")]
+    [InlineData("Kanal", "kanal")]
+    [InlineData("Lair", "lair")]
+    [InlineData("Nighthaven Labs", "nighthaven")]
+    [InlineData("Oregon", "oregon")]
+    [InlineData("Outback", "outback")]
+    [InlineData("Presidential Plane", "plane")]
+    [InlineData("Skyscraper", "skyscraper")]
+    [InlineData("Stadium Bravo", "stadium")]
+    [InlineData("Theme Park", "themepark")]
+    [InlineData("Tower", "tower")]
+    [InlineData("Villa", "villa")]
+    [InlineData("Yacht", "yacht")]
+    public void Every_listed_map_has_a_thumbnail_key(string name, string key) =>
+        Assert.Equal(key, MapThumbnails.Key(name));
+
+    [Fact]
+    public void Unknown_map_has_no_thumbnail() =>
+        Assert.Null(MapThumbnails.Key("Bartlett U."));
+}

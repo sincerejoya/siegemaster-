@@ -189,6 +189,7 @@ public sealed class AppSession : IDisposable
         Shell.Profile.MapEmpty = sample.Profile.MapEmpty;
         Shell.Profile.AltEmpty = sample.Profile.AltEmpty;
         Shell.Live.Playlist = sample.Live.Playlist;
+        Shell.Live.Map = sample.Live.Map;
         Shell.Live.Status = sample.Live.Status;
         Shell.Live.TeamA = sample.Live.TeamA;
         Shell.Live.TeamB = sample.Live.TeamB;

@@ -87,8 +87,8 @@
           <ItemsControl ItemsSource="{Binding Maps}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="36,*,50,50,50" Margin="0,4">
-                  <c:MapThumb Grid.Column="0" Map="{Binding Name}" Width="32" Height="20"/>
+                <Grid ColumnDefinitions="120,*,50,50,50" Margin="0,4">
+                  <c:MapThumb Grid.Column="0" Map="{Binding Name}" Width="112" Height="63"/>
                   <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Matches}" HorizontalAlignment="Right" Classes="muted"/>
                   <TextBlock Grid.Column="3" Text="{Binding WinRate}" HorizontalAlignment="Right"/>
@@ -105,8 +105,8 @@
       <ItemsControl ItemsSource="{Binding MatchRows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Grid ColumnDefinitions="36,140,*,80,60,70" Margin="0,4">
-              <c:MapThumb Map="{Binding Map}" Width="32" Height="20"/>
+            <Grid ColumnDefinitions="96,140,*,80,60,70" Margin="0,4">
+              <c:MapThumb Map="{Binding Map}" Width="88" Height="50"/>
               <TextBlock Grid.Column="1" Text="{Binding When}" Classes="muted" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="{Binding Map}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="3" Text="{Binding Playlist}" Classes="muted" VerticalAlignment="Center"/>
@@ -136,8 +136,8 @@
       <ItemsControl ItemsSource="{Binding Maps}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Grid ColumnDefinitions="36,*,70,70,60" Margin="0,4">
-              <c:MapThumb Map="{Binding Name}" Width="32" Height="20"/>
+            <Grid ColumnDefinitions="96,*,70,70,60" Margin="0,4">
+              <c:MapThumb Map="{Binding Name}" Width="88" Height="50"/>
               <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="{Binding Matches}" Classes="muted" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="3" Text="{Binding WinRate}" VerticalAlignment="Center"/>

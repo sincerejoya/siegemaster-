@@ -187,6 +187,7 @@ public static class PreviewData
             Player("?", "?", "#8b8d93", "?", "#8b8d93", "?", "?", "?", "?", "?", "?", "?", "?", "?", "#8b8d93", ""),
             Player("pulse", "Bronze I", "#c4895a", "Copper I", "#b15a3c", "40", "70", "41%", "0.72", "0.55", "33%", "Fuze, Amaru", "Pulse, Castle", "Silver", "#c5c8ce", ""),
         ];
+        live.Map = "Bank";
         live.AvgA = "Avg  KD 1.18   WR 50%   HS 45%";
         live.AvgB = "Avg  KD 1.08   WR 50%   HS 43%";
         live.Rounds =

@@ -10,7 +10,7 @@
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>SiegeSlim</RootNamespace>
     <AssemblyName>SiegeSlim</AssemblyName>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <ApplicationIcon>Assets\siegemaster.ico</ApplicationIcon>
     <Product>SiegeMaster</Product>
     <AssemblyTitle>SiegeMaster</AssemblyTitle>
@@ -29,6 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\operators\*.png" />
+    <AvaloniaResource Include="Assets\maps\*.jpg" />
     <AvaloniaResource Include="Assets\siegemaster.ico" />
     <AvaloniaResource Include="Assets\siegemaster.png" />
     <AssemblyMetadata Include="UpdateRepository" Value="$(DefaultUpdateRepository)" />

@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.5",
-            LatestVersion = "0.1.5",
-            ReleaseNotes = "Ubisoft sign-in explains that it is only for live match presence and name lookups. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.5. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            Version = "0.1.6",
+            LatestVersion = "0.1.6",
+            ReleaseNotes = "Real Siege map thumbnails on Home, profile, match history, and live match. Install Setup.exe to receive later deltas.",
+            UpdateStatus = "You're on 0.1.6. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -77,7 +77,7 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.5",
+            Version = "0.1.6",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
     }

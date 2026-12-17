@@ -181,6 +181,7 @@ public static class UiMap
     {
         model.Status = match.StatusText;
         model.Playlist = string.IsNullOrWhiteSpace(match.Playlist) ? model.Playlist : match.Playlist;
+        model.Map = string.IsNullOrWhiteSpace(match.Map) ? model.Map : match.Map;
         model.TeamA = match.TeamA.Select(Row).ToList();
         model.TeamB = match.TeamB.Select(Row).ToList();
         model.AvgA = "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm;
