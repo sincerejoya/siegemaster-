@@ -10,6 +10,8 @@ public readonly record struct RankMark(string File, int? Place)
 /// </summary>
 public static class RankEmblems
 {
+    public static IReadOnlyList<string> Files { get; } = BuildFiles();
+
     public static RankMark Parse(string? rank)
     {
         if (string.IsNullOrWhiteSpace(rank) || rank is "?" or "—") return RankMark.Unranked;
@@ -42,6 +44,19 @@ public static class RankEmblems
         if (lower.Contains("bronze")) return "bronze";
         if (lower.Contains("copper")) return "copper";
         return null;
+    }
+
+    static string[] BuildFiles()
+    {
+        var files = new List<string> { "unranked" };
+        foreach (var tier in new[] { "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond" })
+        {
+            for (var division = 5; division >= 1; division--)
+                files.Add(tier + "-" + division);
+        }
+        files.Add("champion");
+        files.Add("legend");
+        return files.ToArray();
     }
 
     static int DivisionOf(string lower)

@@ -693,6 +693,49 @@ public class RankEmblemTests
         Assert.Equal("champion", mark.File);
         Assert.Equal(place, mark.Place);
     }
+
+    [Fact]
+    public void Every_tier_resolves_to_a_bundled_transparent_png()
+    {
+        var labels = new[]
+        {
+            "Unranked", "Copper V", "Copper IV", "Copper III", "Copper II", "Copper I",
+            "Bronze V", "Bronze IV", "Bronze III", "Bronze II", "Bronze I",
+            "Silver V", "Silver IV", "Silver III", "Silver II", "Silver I",
+            "Gold V", "Gold IV", "Gold III", "Gold II", "Gold I",
+            "Platinum V", "Platinum IV", "Platinum III", "Platinum II", "Platinum I",
+            "Emerald V", "Emerald IV", "Emerald III", "Emerald II", "Emerald I",
+            "Diamond V", "Diamond IV", "Diamond III", "Diamond II", "Diamond I",
+            "Champion", "Legend",
+        };
+        Assert.Equal(labels.Length, RankEmblems.Files.Count);
+        var dir = RankDirectory();
+        foreach (var label in labels)
+        {
+            var file = RankEmblems.Parse(label).File;
+            Assert.Contains(file, RankEmblems.Files);
+            var path = Path.Combine(dir, file + ".png");
+            var bytes = File.ReadAllBytes(path);
+            Assert.True(bytes.Length > 1500, file);
+            Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, bytes[..4]);
+            var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4));
+            var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4));
+            Assert.True(width >= 128 && height >= 128 && width == height, file);
+            Assert.Equal(6, bytes[25]);
+        }
+    }
+
+    static string RankDirectory()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "SiegeSlim", "Assets", "ranks");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Assets/ranks");
+    }
 }
 
 public class SkinMathTests
