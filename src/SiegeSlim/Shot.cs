@@ -35,10 +35,10 @@ public static class Shot
             Section = "Advanced",
             HistoryFolder = """C:\Users\me\Documents\stats.cc-matches-backup""",
             HistoryStatus = "Imported 490 matches for 3 accounts. Skipped 0 unreadable files. 0 duplicates. Nothing was uploaded.",
-            Version = "0.1.2",
-            LatestVersion = "0.1.2",
-            ReleaseNotes = "Integrated title bar and account setup without a Ubisoft password. Install Setup.exe to receive later deltas.",
-            UpdateStatus = "You're on 0.1.2. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
+            Version = "0.1.3",
+            LatestVersion = "0.1.3",
+            ReleaseNotes = "Account names replace raw profile ids, and Ubisoft sign-in reports the real error. Install Setup.exe to receive later deltas.",
+            UpdateStatus = "You're on 0.1.3. No newer stable release. Update & restart runs from an installed copy, and it waits while RainbowSix.exe is open.",
             CanApplyUpdate = false,
         };
         Save(new SettingsWindow { DataContext = advanced }, Path.Combine(directory, "settings-advanced.png"));
@@ -60,15 +60,13 @@ public static class Shot
             new AccountPickVm
             {
                 Id = "11111111-1111-1111-1111-111111111111",
-                Title = "Siege profile on this PC",
-                Detail = "11111111-1111-1111-1111-111111111111",
+                Title = "jumpmaster-",
                 Selected = true,
             },
             new AccountPickVm
             {
                 Id = "22222222-2222-2222-2222-222222222222",
-                Title = "Siege profile on this PC",
-                Detail = "22222222-2222-2222-2222-222222222222",
+                Title = "bleedchan",
             },
         ];
         Save(Page(shell, "home", shell.Home), Path.Combine(directory, "topbar-account.png"));
@@ -79,7 +77,7 @@ public static class Shot
         {
             Section = "Account",
             AccountStatus = "Optional. Stats, profiles, and matches work without a Ubisoft password.",
-            Version = "0.1.2",
+            Version = "0.1.3",
         };
         Save(new SettingsWindow { DataContext = accountSettings }, Path.Combine(directory, "settings-account.png"));
     }

@@ -1,8 +1,29 @@
+using System.ComponentModel;
 using Avalonia.Controls;
+using SiegeSlim.Models;
 
 namespace SiegeSlim;
 
 public partial class SettingsWindow : Window
 {
-    public SettingsWindow() => InitializeComponent();
+    SettingsModel? _settings;
+
+    public SettingsWindow()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (_settings is not null) _settings.PropertyChanged -= SettingsChanged;
+            _settings = DataContext as SettingsModel;
+            if (_settings is not null) _settings.PropertyChanged += SettingsChanged;
+        };
+    }
+
+    void SettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_settings?.TwoFactorNeeded != true) return;
+        _settings.TwoFactorNeeded = false;
+        SettingsTwoFactor.BringIntoView();
+        SettingsTwoFactor.Focus();
+    }
 }

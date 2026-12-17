@@ -122,8 +122,8 @@
                       <Grid ColumnDefinitions="22,*">
                         <TextBlock Text="{Binding Mark}" Foreground="{Binding MarkColor, Converter={StaticResource Hex}}" VerticalAlignment="Center" FontSize="14"/>
                         <StackPanel Grid.Column="1" Spacing="1">
-                          <TextBlock Text="{Binding Title}"/>
-                          <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11"/>
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                          <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11" IsVisible="{Binding HasDetail}"/>
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -148,7 +148,7 @@
                     <Button Classes="chip" Content="Sign out" Command="{Binding Setup.SignOutCommand}"/>
                   </StackPanel>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBox Watermark="2FA code" Text="{Binding Setup.TwoFactor}"/>
+                    <TextBox x:Name="AccountTwoFactor" Watermark="6-digit code" Text="{Binding Setup.TwoFactor}"/>
                     <Button Grid.Column="1" Classes="chip" Content="Confirm 2FA" Margin="8,0,0,0" Command="{Binding Setup.TwoFactorCommand}"/>
                   </Grid>
                   <TextBlock Text="{Binding Setup.PresenceStatus}" Classes="muted" TextWrapping="Wrap"/>

@@ -510,3 +510,146 @@ public class StatsCcHistoryTests
         """;
     }
 }
+
+public class ProfileNameTests
+{
+    const string Jump = "da282ee4-f1d0-4525-946e-99b1cf4811ee";
+    const string Bleed = "c9261399-d33d-463a-866b-bd61e488a62b";
+
+    [Fact]
+    public void Unknown_profile_hides_the_full_id()
+    {
+        Assert.Equal("Unknown profile (da28…11ee)", ProfileNames.UnknownLabel(Jump));
+        Assert.Equal("jumpmaster-", ProfileNames.Display(Jump, "jumpmaster-"));
+        Assert.Equal("Unknown profile (da28…11ee)", ProfileNames.Display(Jump, "not a name"));
+    }
+
+    [Fact]
+    public void First_known_name_wins_and_stats_cc_json_maps_both_players()
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Assert.True(ProfileNames.Add(names, Jump, "jumpmaster-"));
+        Assert.False(ProfileNames.Add(names, Jump, "bleedchan"));
+        Assert.Equal("jumpmaster-", names[Jump]);
+
+        ProfileNames.CollectStatsCcJson($$"""
+        {
+          "localProfile": { "id": "{{Jump}}", "username": "other" },
+          "players": [ { "profileId": "{{Bleed}}", "username": "bleedchan" } ]
+        }
+        """, names);
+        Assert.Equal("jumpmaster-", names[Jump]);
+        Assert.Equal("bleedchan", names[Bleed]);
+    }
+
+    [Fact]
+    public void Local_files_map_ids_to_names_and_the_cache_remembers_them()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "siege-names-" + Guid.NewGuid().ToString("N"));
+        var stats = Path.Combine(root, "stats");
+        var launcher = Path.Combine(root, "launcher");
+        Directory.CreateDirectory(stats);
+        Directory.CreateDirectory(launcher);
+        File.WriteAllText(Path.Combine(stats, "match.json"), $$"""
+        { "localProfile": { "id": "{{Jump}}", "username": "jumpmaster-" } }
+        """);
+        File.WriteAllText(Path.Combine(launcher, "users.dat"),
+            "{\"userId\":\"" + Bleed + "\",\"nameOnPlatform\":\"bleedchan\"}");
+        var db = Path.Combine(root, "siege.db");
+        try
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            ProfileNames.CollectStatsCcFolder(stats, names);
+            ProfileNames.CollectLauncher(launcher, names);
+            Assert.Equal("jumpmaster-", names[Jump]);
+            Assert.Equal("bleedchan", names[Bleed]);
+
+            using var store = new LocalStore(db);
+            ProfileNames.Save(store, names);
+            var loaded = ProfileNames.Load(store);
+            Assert.Equal("jumpmaster-", loaded[Jump]);
+            Assert.Equal("bleedchan", loaded[Bleed]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Users_dat_pairs_a_guid_with_the_following_name()
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        ProfileNames.CollectText(Jump + " jumpmaster-", names, loose: true);
+        Assert.Equal("jumpmaster-", names[Jump]);
+    }
+}
+
+public class UbiLoginTests
+{
+    [Fact]
+    public void Failure_messages_do_not_ask_for_a_code()
+    {
+        Assert.Equal("Ubisoft rejected that email or password.",
+            UbiClient.LoginFailureMessage(401, """{"message":"Invalid credentials","errorCode":1100}"""));
+        Assert.Equal("Ubisoft rejected the sign-in: Malformed request",
+            UbiClient.LoginFailureMessage(400, """{"message":"Malformed request","errorCode":10}"""));
+        var captcha = UbiClient.LoginFailureMessage(403, """{"message":"Captcha required","errorCode":1200}""");
+        Assert.Contains("captcha", captcha, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("2FA", captcha);
+        var refused = UbiClient.LoginFailureMessage(403, """{"message":"Forbidden","errorCode":1}""");
+        Assert.Equal("Ubisoft refused the login: Forbidden", refused);
+        Assert.DoesNotContain("2FA", refused);
+        Assert.Contains("rate limited", UbiClient.LoginFailureMessage(429, ""), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Step_one_with_a_ticket_and_no_session_asks_for_the_code()
+    {
+        var handler = new RecordingHandler(_ => JsonResponse("""
+            {"ticket":null,"twoFactorAuthenticationTicket":"abc-ticket","sessionId":null}
+            """));
+        using var client = new UbiClient(handler);
+        var session = await client.LoginAsync("player@example.com", "secret", CancellationToken.None);
+        Assert.True(session.NeedsTwoFactor);
+        Assert.Null(session.Ticket);
+        Assert.Equal("abc-ticket", session.TwoFactorTicket);
+        var auth = handler.Requests[0].Headers.GetValues("Authorization").Single();
+        Assert.StartsWith("Basic ", auth);
+        Assert.Equal("uplay", handler.Requests[0].Headers.GetValues("Ubi-RequestedPlatformType").Single());
+        Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
+    }
+
+    [Fact]
+    public async Task Step_two_sends_the_ticket_and_the_code()
+    {
+        var handler = new RecordingHandler(_ => JsonResponse("""
+            {"ticket":"session-ticket","sessionId":"sid","userId":"uid","nameOnPlatform":"jumpmaster-"}
+            """));
+        using var client = new UbiClient(handler);
+        var session = await client.CompleteTwoFactorAsync("abc-ticket", "123456", CancellationToken.None);
+        Assert.False(session.NeedsTwoFactor);
+        Assert.Equal("jumpmaster-", session.Name);
+        Assert.Equal("ubi_2fa_v1 t=abc-ticket", handler.Requests[0].Headers.GetValues("Authorization").Single());
+        Assert.Equal("123456", handler.Requests[0].Headers.GetValues("Ubi-2faCode").Single());
+    }
+
+    static HttpResponseMessage JsonResponse(string json) =>
+        new(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+
+    sealed class RecordingHandler : HttpMessageHandler
+    {
+        readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
+        public List<HttpRequestMessage> Requests { get; } = [];
+        public RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) => _respond = respond;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var copy = new HttpRequestMessage(request.Method, request.RequestUri);
+            foreach (var header in request.Headers)
+                copy.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            Requests.Add(copy);
+            return Task.FromResult(_respond(request));
+        }
+    }
+}

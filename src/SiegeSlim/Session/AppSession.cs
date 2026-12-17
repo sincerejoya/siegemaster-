@@ -28,6 +28,7 @@ public sealed class AppSession : IDisposable
     int _historyOffered;
     Window? _settings;
     int _rollbackBusy;
+    int _namePass;
 
     AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
     {
@@ -737,11 +738,14 @@ public sealed class AppSession : IDisposable
             await Data.SignInAsync(Settings.Email, Settings.Password, _life.Token);
             Settings.Password = "";
             Shell.Setup.Password = "";
-            Settings.AccountStatus = Data.NeedsTwoFactor
-                ? "Enter the 2FA code."
+            var needsCode = Data.NeedsTwoFactor;
+            Settings.TwoFactorNeeded = needsCode;
+            Shell.Setup.TwoFactorNeeded = needsCode;
+            Settings.AccountStatus = needsCode
+                ? "2FA code required — enter the 6-digit code from your authenticator app or email."
                 : "Signed in as " + (Data.UbisoftName ?? "your account") + ". This session is only for live presence.";
             Shell.Setup.PresenceStatus = Settings.AccountStatus;
-            if (!Data.NeedsTwoFactor) PublishAccountLabel();
+            if (!needsCode) PublishAccountLabel();
             Settings.Refresh();
             Shell.Setup.Refresh();
             Shell.Refresh();
@@ -811,30 +815,96 @@ public sealed class AppSession : IDisposable
         var root = string.IsNullOrWhiteSpace(Settings.ProfilesRoot) ? GameProfiles.DefaultRoot() : Settings.ProfilesRoot;
         Settings.ProfilesRoot = root;
         Shell.Setup.ProfilesRoot = root;
+        var profiles = GameProfiles.Discover(root);
+        var names = ProfileNames.Load(_store);
+        var cached = names.Count;
+        ProfileNames.CollectPlayers(_store.AllPlayers(), names);
+        if (names.Count != cached) ProfileNames.Save(_store, names);
+        ShowDetected(profiles, names);
+        var pass = ++_namePass;
+        var ids = profiles.Select(p => p.Id).ToList();
+        _ = EnrichNamesAsync(ids, names, pass);
+    }
+
+    void ShowDetected(IReadOnlyList<LocalGameProfile> profiles, IReadOnlyDictionary<string, string> names)
+    {
         var selected = Data.SelfProfileId;
-        Shell.Setup.Detected = GameProfiles.Discover(root)
-            .Select(p => new AccountPickVm
+        Shell.Setup.Detected = profiles
+            .Select(p =>
             {
-                Id = p.Id,
-                Title = p.HasIni ? "Siege profile on this PC" : "Siege profile folder",
-                Detail = p.Id,
-                Selected = string.Equals(p.Id, selected, StringComparison.OrdinalIgnoreCase),
+                names.TryGetValue(p.Id, out var username);
+                return new AccountPickVm
+                {
+                    Id = p.Id,
+                    Title = ProfileNames.Display(p.Id, username),
+                    Detail = "",
+                    Selected = string.Equals(p.Id, selected, StringComparison.OrdinalIgnoreCase),
+                };
             })
             .ToList();
-        Shell.Setup.EmptyDetected = "No profile folders in " + root + ". Each local Siege account is a UUID folder. Type your Ubisoft username if the game lives somewhere else.";
+        Shell.Setup.EmptyDetected = "No profile folders in " + Shell.Setup.ProfilesRoot + ". Each local Siege account is a UUID folder. Type your Ubisoft username if the game lives somewhere else.";
         Shell.Setup.Refresh();
     }
+
+    async Task EnrichNamesAsync(List<string> ids, Dictionary<string, string> names, int pass)
+    {
+        var found = new Dictionary<string, string>(names, StringComparer.OrdinalIgnoreCase);
+        var wanted = ids.Where(id => !found.ContainsKey(id)).ToList();
+        if (wanted.Count > 0)
+        {
+            await Task.Run(() =>
+            {
+                ProfileNames.CollectStatsCcFolder(StatsCcHistory.OriginalFolder(), found, wanted);
+                ProfileNames.CollectLauncher(ProfileNames.LauncherRoot(), found, wanted);
+            }).ConfigureAwait(false);
+        }
+        foreach (var id in ids)
+        {
+            if (pass != _namePass || found.ContainsKey(id)) continue;
+            try
+            {
+                var live = await Data.LookupProfileNameAsync(id, _life.Token).ConfigureAwait(false);
+                if (live is not null) ProfileNames.Add(found, id, live);
+            }
+            catch (Exception) { /* a missing name stays as the short fallback */ }
+        }
+        if (pass != _namePass) return;
+        var learned = found.Count > names.Count;
+        if (learned) ProfileNames.Save(_store, found);
+        Ui(() =>
+        {
+            if (pass != _namePass) return;
+            if (learned)
+            {
+                var selected = ProfileNames.Canonical(Data.SelfProfileId);
+                if (selected is not null && found.TryGetValue(selected, out var selectedName) && ShouldReplaceLabel(Data.AccountName))
+                    Data.SetDisplayName(selectedName);
+                var root = string.IsNullOrWhiteSpace(Settings.ProfilesRoot) ? GameProfiles.DefaultRoot() : Settings.ProfilesRoot;
+                ShowDetected(GameProfiles.Discover(root), found);
+                PublishAccountLabel();
+            }
+        });
+    }
+
+    static bool ShouldReplaceLabel(string? current) =>
+        string.IsNullOrWhiteSpace(current)
+        || current == "Account"
+        || current.EndsWith('…')
+        || current.StartsWith("Unknown profile", StringComparison.Ordinal);
 
     void ChooseLocal(string? id)
     {
         if (string.IsNullOrWhiteSpace(id) || !Guid.TryParse(id, out var guid)) return;
         var profileId = guid.ToString();
-        var current = Data.AccountName;
-        var keepName = !string.IsNullOrWhiteSpace(current) && current != "Account" && !current.EndsWith('…');
+        var row = Shell.Setup.Detected.FirstOrDefault(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+        var known = row is not null && !row.Title.StartsWith("Unknown profile", StringComparison.Ordinal) ? row.Title : null;
         Data.SetSelf(profileId);
-        if (!keepName) Data.SetDisplayName(GameProfiles.ButtonLabel(null, profileId));
+        if (known is not null) Data.SetDisplayName(known);
+        else if (ShouldReplaceLabel(Data.AccountName)) Data.SetDisplayName(ProfileNames.UnknownLabel(profileId));
         PublishAccountLabel();
-        Shell.Setup.Status = "Using this Siege profile. Stats, profiles, and matches work without a Ubisoft password.";
+        Shell.Setup.Status = known is null
+            ? "Using this Siege profile. The username is not in the local files yet."
+            : "Using " + known + ". Stats, profiles, and matches work without a Ubisoft password.";
         RefreshDetected();
         if (Data.HasStatsKey) _ = ShowHomeAsync();
     }

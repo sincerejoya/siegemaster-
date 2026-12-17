@@ -36,6 +36,7 @@ public interface ISiegeData
     void SetDisplayName(string? name);
     void SetSelf(string profileId);
     Task<PlayerHeader?> LookupPcUsernameAsync(string username, CancellationToken ct);
+    Task<string?> LookupProfileNameAsync(string profileId, CancellationToken ct);
     void SavePreferences();
     IReadOnlyList<ProgressPoint> LocalHistory(string profileId);
     string Hotkey { get; set; }
@@ -123,6 +124,28 @@ public sealed class SiegeData : ISiegeData
         var json = await _stats.ProfileByNameAsync("pc", username.Trim(), ct).ConfigureAwait(false);
         var header = StatsParser.PlayerFromProfileJson(json, await CatalogAsync(ct).ConfigureAwait(false));
         return string.IsNullOrWhiteSpace(header.ProfileId) ? null : header;
+    }
+
+    public async Task<string?> LookupProfileNameAsync(string profileId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(profileId)) return null;
+        if (HasStatsKey)
+        {
+            try
+            {
+                var json = await _stats.ProfileAsync(profileId, ct).ConfigureAwait(false);
+                var header = StatsParser.PlayerFromProfileJson(json, null);
+                if (ProfileNames.IsAccountName(header.Username)) return header.Username.Trim();
+            }
+            catch (ApiException) { /* try the signed-in Ubisoft session next */ }
+        }
+        if (_session.Ticket is null) return null;
+        try
+        {
+            var header = await _ubi.LookupProfileAsync(_session, profileId, ct).ConfigureAwait(false);
+            return header is not null && ProfileNames.IsAccountName(header.Username) ? header.Username.Trim() : null;
+        }
+        catch (ApiException) { return null; }
     }
 
     public void SetSelf(string profileId)

@@ -21,7 +21,7 @@ public sealed class UbiClient : IDisposable
     {
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.2");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.3");
     }
 
     public Task<UbiSession> LoginAsync(string email, string password, CancellationToken ct)
@@ -31,7 +31,7 @@ public sealed class UbiClient : IDisposable
     }
 
     public Task<UbiSession> CompleteTwoFactorAsync(string twoFactorTicket, string code, CancellationToken ct) =>
-        SessionAsync(MainAppId, "Ubi_2fa_v1 t=" + twoFactorTicket, code.Trim(), ct);
+        SessionAsync(MainAppId, "ubi_2fa_v1 t=" + twoFactorTicket, code.Trim(), ct);
 
     public Task<UbiSession> RememberAsync(string rememberTicket, CancellationToken ct) =>
         SessionAsync(MainAppId, "ubi_v1 t=" + rememberTicket, null, ct);
@@ -102,11 +102,34 @@ public sealed class UbiClient : IDisposable
         var first = profiles?.FirstOrDefault() as JsonObject;
         if (first is null) return null;
         var id = JsonRead.Str(first, "profileId") ?? "";
+        return await HeaderFrom(session, first, id, JsonRead.Str(first, "nameOnPlatform") ?? name, ct).ConfigureAwait(false);
+    }
+
+    public async Task<PlayerHeader?> LookupProfileAsync(UbiSession session, string profileId, CancellationToken ct)
+    {
+        var raw = await GetAsync(session, "/v3/profiles?profileIds=" + Uri.EscapeDataString(profileId), ct).ConfigureAwait(false);
+        var profiles = raw["profiles"] as JsonArray;
+        var first = profiles?.FirstOrDefault() as JsonObject;
+        if (first is null) return null;
+        var id = JsonRead.Str(first, "profileId") ?? profileId;
+        var username = JsonRead.Str(first, "nameOnPlatform");
+        if (!ProfileNames.IsAccountName(username)) return null;
+        return new PlayerHeader
+        {
+            ProfileId = id,
+            UserId = JsonRead.Str(first, "userId") ?? id,
+            Username = username!.Trim(),
+            Platform = "pc",
+        };
+    }
+
+    async Task<PlayerHeader?> HeaderFrom(UbiSession session, JsonObject first, string id, string? username, CancellationToken ct)
+    {
         var header = new PlayerHeader
         {
             ProfileId = id,
             UserId = JsonRead.Str(first, "userId") ?? id,
-            Username = JsonRead.Str(first, "nameOnPlatform") ?? name,
+            Username = username ?? "",
             Platform = "pc",
             Bans = new BanInfo { ReputationProfileUrl = ReputationLinks.Profile(JsonRead.Str(first, "nameOnPlatform"), id) },
         };
@@ -195,12 +218,12 @@ public sealed class UbiClient : IDisposable
         req.Headers.TryAddWithoutValidation("Authorization", authorization);
         req.Headers.TryAddWithoutValidation("Ubi-RequestedPlatformType", "uplay");
         if (!string.IsNullOrEmpty(twoFactorCode))
-            req.Headers.TryAddWithoutValidation("ubi-2facode", twoFactorCode);
+            req.Headers.TryAddWithoutValidation("Ubi-2faCode", twoFactorCode);
         req.Content = new StringContent("{\"rememberMe\":true}", Encoding.UTF8, "application/json");
         using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
-            throw new ApiException(FriendlyLogin(res.StatusCode, text), (int)res.StatusCode);
+            throw new ApiException(LoginFailureMessage((int)res.StatusCode, text), (int)res.StatusCode);
         var o = JsonNode.Parse(text) as JsonObject ?? throw new ApiException("Empty Ubisoft session.", 500);
         var session = new UbiSession
         {
@@ -241,12 +264,48 @@ public sealed class UbiClient : IDisposable
             req.Headers.TryAddWithoutValidation("Ubi-SessionId", session.SessionId);
     }
 
-    static string FriendlyLogin(System.Net.HttpStatusCode status, string body)
+    public static string LoginFailureMessage(int status, string body)
     {
-        if ((int)status == 401) return "Ubisoft rejected that email or password.";
-        if ((int)status == 403) return "Ubisoft refused the login. If the account has 2FA, enter the code after the first step.";
-        if (body.Contains("twoFactor", StringComparison.OrdinalIgnoreCase)) return "This account needs a 2FA code.";
-        return "Ubisoft login failed (" + (int)status + ").";
+        var (code, message) = ReadError(body);
+        var blob = ((message ?? "") + " " + (body.Length > 800 ? body[..800] : body)).ToLowerInvariant();
+        var readable = Readable(message);
+        if (status == 429 || blob.Contains("rate limit") || blob.Contains("too many"))
+            return "Ubisoft rate limited this sign-in. Wait a few minutes and try again.";
+        if (blob.Contains("captcha") || blob.Contains("recaptcha") || blob.Contains("challenge")
+            || blob.Contains("bot") || blob.Contains("suspicious"))
+            return "Ubisoft's captcha blocked this sign-in. Open account.ubisoft.com and sign in there. This app cannot complete that check.";
+        if (status == 401 || blob.Contains("credential") || blob.Contains("password") || blob.Contains("invalid email"))
+            return "Ubisoft rejected that email or password.";
+        if (status == 400)
+            return readable is null ? "Ubisoft rejected that email or password." : "Ubisoft rejected the sign-in: " + readable;
+        if (status == 403)
+            return readable is null ? "Ubisoft refused the login." : "Ubisoft refused the login: " + readable;
+        if (readable is not null)
+            return "Ubisoft login failed (" + status + (code is null ? "" : ", " + code) + "): " + readable;
+        return "Ubisoft login failed (" + status + ").";
+    }
+
+    static (int? Code, string? Message) ReadError(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith('<')) return (null, null);
+        try
+        {
+            if (JsonNode.Parse(body) is not JsonObject o) return (null, null);
+            var message = JsonRead.Str(o, "message") ?? JsonRead.Str(o, "errorMessage") ?? JsonRead.Str(o, "error");
+            int? code = o["errorCode"] is null ? null : JsonRead.Int(o, "errorCode");
+            return (code, message);
+        }
+        catch (System.Text.Json.JsonException) { return (null, null); }
+        catch (FormatException) { return (null, null); }
+    }
+
+    static string? Readable(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return null;
+        var text = message.Trim().Replace('\r', ' ').Replace('\n', ' ');
+        if (text.Length > 180) text = text[..180].Trim() + "…";
+        if (text.Contains('<') || text.Contains("twoFactorAuthenticationTicket", StringComparison.OrdinalIgnoreCase)) return null;
+        return text;
     }
 
     public void Dispose() => _http.Dispose();

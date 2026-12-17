@@ -10,6 +10,7 @@ public sealed class AccountPickVm
     public string Title { get; set; } = "Siege profile on this PC";
     public string Detail { get; set; } = "";
     public bool Selected { get; set; }
+    public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
     public string Mark => Selected ? "●" : "○";
     public string MarkColor => Selected ? "#e0c48a" : "#6d6f78";
 }
@@ -25,6 +26,7 @@ public sealed class AccountSetupModel : UiObject
     public string Email { get; set; } = "";
     public string Password { get; set; } = "";
     public string TwoFactor { get; set; } = "";
+    public bool TwoFactorNeeded { get; set; }
     public List<AccountPickVm> Detected { get; set; } = [];
     public bool HasDetected => Detected.Count > 0;
     public bool NoDetected => Detected.Count == 0;
@@ -360,6 +362,7 @@ public sealed class SettingsModel : UiObject
     public string Email { get; set; } = "";
     public string Password { get; set; } = "";
     public string TwoFactor { get; set; } = "";
+    public bool TwoFactorNeeded { get; set; }
     public string ApiKey { get; set; } = "";
     public string AccountStatus { get; set; } = "Not signed in.";
     public bool StartWithWindows { get; set; }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -9,9 +10,12 @@ namespace SiegeSlim;
 
 public partial class MainWindow : Window
 {
+    AccountSetupModel? _setup;
+
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => WatchSetup();
         Opened += async (_, _) =>
         {
             if (AppSession.Current is { } session)
@@ -77,6 +81,21 @@ public partial class MainWindow : Window
     {
         if (e.Key != Key.Enter || DataContext is not ShellModel shell) return;
         shell.SearchCommand.Execute((sender as TextBox)?.Text);
+    }
+
+    void WatchSetup()
+    {
+        if (_setup is not null) _setup.PropertyChanged -= SetupChanged;
+        _setup = (DataContext as ShellModel)?.Setup;
+        if (_setup is not null) _setup.PropertyChanged += SetupChanged;
+    }
+
+    void SetupChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_setup?.TwoFactorNeeded != true) return;
+        _setup.TwoFactorNeeded = false;
+        AccountTwoFactor.BringIntoView();
+        AccountTwoFactor.Focus();
     }
 
     void UsernameKey(object? sender, KeyEventArgs e)
