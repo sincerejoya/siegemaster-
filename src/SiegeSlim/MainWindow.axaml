@@ -138,8 +138,8 @@
               <TextBlock Text="{Binding Setup.Status}" TextWrapping="Wrap"/>
               <Border Background="#141518" CornerRadius="8" Padding="12">
                 <StackPanel Spacing="10">
-                  <TextBlock Text="Optional (for live Ubisoft presence only)" FontWeight="SemiBold" Foreground="#e0c48a" TextWrapping="Wrap"/>
-                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Sign in only if you want live Ubisoft presence. Stats, profiles, and matches work without a Ubisoft password."/>
+                  <TextBlock Text="Optional" FontWeight="SemiBold" Foreground="#e0c48a"/>
+                  <TextBlock TextWrapping="Wrap" Text="Only needed for live match presence (automatically detecting when you're in a Ranked match and which round you're on) and direct Ubisoft name-to-ID lookups. Stats, profiles, match history, and reputation.gg bans all work without signing into Ubisoft."/>
                   <Button Classes="chip" Content="account.ubisoft.com" HorizontalAlignment="Left" Command="{Binding Setup.OpenUbisoftCommand}"/>
                   <TextBox Watermark="Ubisoft email" Text="{Binding Setup.Email}"/>
                   <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Setup.Password}"/>
