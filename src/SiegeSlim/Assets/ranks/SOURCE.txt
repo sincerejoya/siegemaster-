@@ -1,0 +1,7 @@
+The Copper through Champion emblems are the 500×500 transparent Ranked 2.0 PNGs
+published on Ubisoft's Rainbow Six Siege static CDN (staticctf.akamaized.net).
+Rainbow Six and these images are trademarks and copyright of Ubisoft
+Entertainment. They are bundled so rank badges render offline.
+
+stats.cc and the Rainbow Six Wiki do not publish a Legend emblem. legend.png
+is the local crest used when a profile is tagged Legend.
