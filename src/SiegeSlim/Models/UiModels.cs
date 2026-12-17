@@ -1,0 +1,403 @@
+using System.Windows.Input;
+using SiegeSlim;
+using SiegeSlim.Core;
+
+namespace SiegeSlim.Models;
+
+public sealed class ShellModel : UiObject
+{
+    public string AccountName { get; set; } = "jumpmaster-";
+    public string Nav { get; set; } = "home";
+    public object? Current { get; set; }
+    public bool ExitRequested { get; set; }
+    public HomeModel Home { get; } = new();
+    public BoardModel Boards { get; } = new();
+    public ProfileModel Profile { get; } = new();
+    public LiveModel Live { get; } = new();
+    public RollbackPageModel Rollbacks { get; } = new();
+    public List<SearchRow> SearchHits { get; set; } = [];
+    public bool HasSearch => SearchHits.Count > 0;
+    public ICommand ShowHomeCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowBoardsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowProfileCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowLiveCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowRollbacksCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SearchCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
+    public string UpdateNotice { get; set; } = "";
+    public bool UpdateNoticeVisible { get; set; }
+    public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
+    public ICommand DismissUpdateCommand { get; set; } = RelayCommand.Noop;
+}
+
+public sealed class SearchRow
+{
+    public string Name { get; set; } = "";
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Detail { get; set; } = "";
+}
+
+public sealed class HomeModel : UiObject
+{
+    public string Season { get; set; } = "High Stakes";
+    public string Playlist { get; set; } = "All playlists";
+    public string Map { get; set; } = "All maps";
+    public string Tab { get; set; } = "Overview";
+    public string Status { get; set; } = "";
+    public bool ShowOverview => Tab is "Overview" or "";
+    public bool ShowMatches => Tab == "Matches";
+    public bool ShowOperators => Tab == "Operators";
+    public bool ShowMaps => Tab == "Maps";
+    public List<MatchRow> MatchRows { get; set; } = [];
+    public string MatchesPlayed { get; set; } = "68";
+    public string MatchesCompare { get; set; } = "↑ 12% vs last season";
+    public bool MatchesUp { get; set; } = true;
+    public string WinRate { get; set; } = "59.09%";
+    public string WinCompare { get; set; } = "↑ 4.2% vs last season";
+    public bool WinUp { get; set; } = true;
+    public string Kd { get; set; } = "1.43";
+    public string KdCompare { get; set; } = "↑ 0.11 vs last season";
+    public bool KdUp { get; set; } = true;
+    public string Damage { get; set; } = "—";
+    public string DamageCompare { get; set; } = "Not in the stats feed";
+    public bool DamageUp { get; set; } = true;
+    public List<ChartPoint> MatchesTrend { get; set; } = [];
+    public List<ChartPoint> KdTrend { get; set; } = [];
+    public List<OpRow> Operators { get; set; } = [];
+    public List<MapRow> Maps { get; set; } = [];
+    public ICommand TabCommand { get; }
+
+    public HomeModel()
+    {
+        TabCommand = new RelayCommand(p =>
+        {
+            Tab = p as string ?? "Overview";
+            Refresh();
+        });
+    }
+}
+
+public sealed class MatchRow
+{
+    public string When { get; set; } = "";
+    public string Map { get; set; } = "";
+    public string Playlist { get; set; } = "";
+    public string Score { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string Outcome { get; set; } = "";
+}
+
+public sealed class OpRow
+{
+    public string Name { get; set; } = "";
+    public string Side { get; set; } = "";
+    public string Rounds { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Kd { get; set; } = "";
+}
+
+public sealed class MapRow
+{
+    public string Name { get; set; } = "";
+    public string Matches { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Kd { get; set; } = "";
+}
+
+public sealed class BoardModel : UiObject
+{
+    public string Board { get; set; } = "Ranked Flex";
+    public string Stat { get; set; } = "RP";
+    public string Platform { get; set; } = "PC";
+    public string PageLabel { get; set; } = "1  2  3  …  100";
+    public List<RankBarVm> Bars { get; set; } = [];
+    public List<BoardRow> Rows { get; set; } = [];
+}
+
+public sealed class RankBarVm
+{
+    public double Height { get; set; }
+    public string Color { get; set; } = "#8b8d93";
+    public string Label { get; set; } = "";
+    public string RankName { get; set; } = "";
+}
+
+public sealed class BoardRow
+{
+    public string Delta { get; set; } = "•";
+    public string DeltaColor { get; set; } = "#8b8d93";
+    public string Rank { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Initial { get; set; } = "";
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Platform { get; set; } = "PC";
+    public string Level { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string Rp { get; set; } = "";
+    public string Badge { get; set; } = "";
+    public string BadgeColor { get; set; } = "#e0b84a";
+}
+
+public sealed class ProfileModel : UiObject
+{
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Level { get; set; } = "";
+    public string LastPlayed { get; set; } = "";
+    public string Platform { get; set; } = "PC";
+    public string RankName { get; set; } = "";
+    public string RankColor { get; set; } = "#e0b84a";
+    public string Rp { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Headshot { get; set; } = "";
+    public string TopOps { get; set; } = "";
+    public List<OpRow> TopOperators { get; set; } = [];
+    public string BanText { get; set; } = "";
+    public string BanColor { get; set; } = "#3dcc7a";
+    public string ReputationUrl { get; set; } = "";
+    public ICommand OpenLinkCommand { get; set; } = RelayCommand.Noop;
+    public List<ModeRow> Modes { get; set; } = [];
+    public List<ChartPoint> Sessions { get; set; } = [];
+    public string WeekMatches { get; set; } = "";
+    public string WeekStreak { get; set; } = "";
+    public string WeekRp { get; set; } = "";
+    public string WeekWr { get; set; } = "";
+    public string WeekKd { get; set; } = "";
+    public string WeekKpm { get; set; } = "";
+    public string Tab { get; set; } = "Home";
+    public bool ShowHome => Tab is "Home" or "";
+    public bool ShowSeasons => Tab == "Seasons";
+    public bool ShowEncounters => Tab == "Encounters";
+    public bool ShowOperators => Tab == "Operators";
+    public bool ShowMaps => Tab == "Maps";
+    public bool ShowAlts => Tab == "Alts";
+    public string SeasonEmpty { get; set; } = "No season records on this profile.";
+    public string OperatorEmpty { get; set; } = "No operator stats on this profile.";
+    public string MapEmpty { get; set; } = "No map stats on this profile.";
+    public string AltEmpty { get; set; } = "No other platforms or previous names on this profile.";
+    public string TabNote => Tab switch
+    {
+        "Encounters" => "Players from matches stored on this PC, including imported stats.cc history.",
+        "Seasons" => Seasons.Count == 0 ? SeasonEmpty : "",
+        "Operators" => Operators.Count == 0 ? OperatorEmpty : "",
+        "Maps" => Maps.Count == 0 ? MapEmpty : "",
+        "Alts" => Alts.Count == 0 ? AltEmpty : "",
+        _ => "",
+    };
+    public List<SeasonVm> Seasons { get; set; } = [];
+    public List<MetVm> Encounters { get; set; } = [];
+    public List<OpRow> Operators { get; set; } = [];
+    public List<MapRow> Maps { get; set; } = [];
+    public List<AltVm> Alts { get; set; } = [];
+    public ICommand TabCommand { get; }
+
+    public ProfileModel()
+    {
+        TabCommand = new RelayCommand(p =>
+        {
+            Tab = p as string ?? "Home";
+            Refresh();
+        });
+    }
+}
+
+public sealed class SeasonVm
+{
+    public string Name { get; set; } = "";
+    public string Flex { get; set; } = "—";
+    public string FlexColor { get; set; } = "#8b8d93";
+    public string FlexRp { get; set; } = "";
+    public string Solo { get; set; } = "—";
+    public string SoloColor { get; set; } = "#8b8d93";
+    public string SoloRp { get; set; } = "";
+}
+
+public sealed class MetVm
+{
+    public string Name { get; set; } = "";
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Matches { get; set; } = "";
+    public string Last { get; set; } = "";
+    public string Map { get; set; } = "";
+}
+
+public sealed class AltVm
+{
+    public string Name { get; set; } = "";
+    public string Platform { get; set; } = "";
+    public string Detail { get; set; } = "";
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+}
+
+public sealed class ModeRow
+{
+    public string Mode { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Matches { get; set; } = "";
+}
+
+public sealed class LiveModel : UiObject
+{
+    public string Playlist { get; set; } = "Quick Match";
+    public string Tab { get; set; } = "Career";
+    public string Status { get; set; } = "Sample roster — paste a scoreboard or scan the desktop when a match is on screen.";
+    public string PasteText { get; set; } = "";
+    public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ScanCommand { get; set; } = RelayCommand.Noop;
+    public List<LivePlayer> TeamA { get; set; } = [];
+    public List<LivePlayer> TeamB { get; set; } = [];
+    public string AvgA { get; set; } = "";
+    public string AvgB { get; set; } = "";
+    public List<RoundMarkVm> Rounds { get; set; } = [];
+}
+
+public sealed class LivePlayer
+{
+    public string Name { get; set; } = "";
+    public string ProfileId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Flex { get; set; } = "";
+    public string FlexColor { get; set; } = "#8b8d93";
+    public string Solo { get; set; } = "";
+    public string SoloColor { get; set; } = "#8b8d93";
+    public string Level { get; set; } = "";
+    public string Matches { get; set; } = "";
+    public string WinRate { get; set; } = "";
+    public string Kd { get; set; } = "";
+    public string Kpm { get; set; } = "";
+    public string Hs { get; set; } = "";
+    public string Atk { get; set; } = "";
+    public string Def { get; set; } = "";
+    public string Max { get; set; } = "";
+    public string MaxColor { get; set; } = "#8b8d93";
+    public string Ban { get; set; } = "";
+    public bool Hidden { get; set; }
+}
+
+public sealed class RoundMarkVm
+{
+    public string Text { get; set; } = "";
+    public string Color { get; set; } = "#3dcc7a";
+}
+
+public sealed class RollbackPageModel : UiObject
+{
+    public string Note { get; set; } = "Ubisoft does not publish a rollback feed. SiegeMaster infers one when ranked RP or the win/loss record changes without a new match, or when a stored match disappears. Ban checks use stats.cc. reputation.gg is not queried.";
+    public List<RollbackRow> Rows { get; set; } = [];
+}
+
+public sealed class RollbackRow
+{
+    public string When { get; set; } = "";
+    public string Certainty { get; set; } = "Unknown";
+    public string CertaintyColor { get; set; } = "#9a9aa3";
+    public string Headline { get; set; } = "";
+    public string Detail { get; set; } = "";
+    public string? ProfileId { get; set; }
+}
+
+public sealed class ProfilePick
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+}
+
+public sealed class SettingsModel : UiObject
+{
+    public string Section { get; set; } = "General";
+    public string Version { get; set; } = "0.1.0";
+    public string Zoom { get; set; } = "1.00";
+    public string MainHotkey { get; set; } = "Alt+X";
+    public string ScoreboardHotkey { get; set; } = "`";
+    public string ScoreboardMode { get; set; } = "Hold";
+    public bool ScoreboardHold { get; set; } = true;
+    public bool ScoreboardEnabled { get; set; } = true;
+    public string ProfilesRoot { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string TwoFactor { get; set; } = "";
+    public string ApiKey { get; set; } = "";
+    public string AccountStatus { get; set; } = "Not signed in.";
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimized { get; set; }
+    public bool OpenOverlayOnGameLaunch { get; set; }
+    public bool StreamerMode { get; set; }
+    public bool RollbackAlerts { get; set; } = true;
+    public bool OpponentBanAlerts { get; set; }
+    public bool AutoShowOnMatch { get; set; }
+    public bool SwapToLiveOnMatch { get; set; } = true;
+    public string UppercaseNames { get; set; } = "hover";
+    public bool DiscordEnabled { get; set; }
+    public string DiscordApplicationId { get; set; } = "";
+    public bool DiscordShowQueue { get; set; } = true;
+    public bool DiscordShowRank { get; set; } = true;
+    public bool DiscordShowScore { get; set; } = true;
+    public bool DiscordShowMap { get; set; } = true;
+    public string UpdateRepository { get; set; } = "";
+    public string UpdateFeedUrl { get; set; } = "";
+    public string UpdateToken { get; set; } = "";
+    public string UpdateTokenHint { get; set; } = "Optional. A public repository does not need a token.";
+    public string LatestVersion { get; set; } = "—";
+    public string ReleaseNotes { get; set; } = "—";
+    public bool BetaChannel { get; set; }
+    public bool CanApplyUpdate { get; set; }
+    public string UpdateStatus { get; set; } = "No feed is set. A packaged build uses the GitHub repository it was built from.";
+    public string HistoryFolder { get; set; } = "";
+    public string HistoryStatus { get; set; } = "Match files stay on this PC. Nothing is uploaded.";
+    public string IniText { get; set; } = "";
+    public string NewProfileId { get; set; } = "";
+    public string LogStatus { get; set; } = "";
+    public bool ConfirmDelete { get; set; }
+    public List<ProfilePick> Profiles { get; set; } = [];
+    public string? SelectedProfileId { get; set; }
+    public Action? Edited { get; set; }
+    public ICommand ShowSectionCommand { get; }
+    public ICommand SaveAccountCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
+    public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SignOutCommand { get; set; } = RelayCommand.Noop;
+    public ICommand DetectProfilesCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CopyIniCommand { get; set; } = RelayCommand.Noop;
+    public ICommand AddProfileCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RemoveProfileCommand { get; set; } = RelayCommand.Noop;
+    public ICommand DeleteProfileCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ViewIniCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CheckUpdateCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ImportHistoryCommand { get; set; } = RelayCommand.Noop;
+    public ICommand BrowseHistoryCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ZipLogsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
+
+    public bool ShowAccount => Section == "Account";
+    public bool ShowLinked => Section == "Linked";
+    public bool ShowGeneral => Section == "General";
+    public bool ShowHotkeys => Section == "Hotkeys";
+    public bool ShowProfiles => Section == "Profiles";
+    public bool ShowScoreboard => Section == "Scoreboard";
+    public bool ShowDamage => Section == "Damage";
+    public bool ShowDefuser => Section == "Defuser";
+    public bool ShowDiscord => Section == "Discord";
+    public bool ShowAdvanced => Section == "Advanced";
+
+    public SettingsModel()
+    {
+        ShowSectionCommand = new RelayCommand(p =>
+        {
+            Section = p as string ?? "General";
+            Refresh();
+        });
+    }
+
+    public void Touch() => Edited?.Invoke();
+}

@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:SiegeSlim.Views"
+        x:Class="SiegeSlim.OverlayWindow"
+        Title="SiegeMaster scoreboard"
+        Width="1280" Height="760"
+        Background="#E8101114"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        ShowInTaskbar="False"
+        SystemDecorations="BorderOnly">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#18191d" Padding="14,10" BorderBrush="#2a2c33" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="SCOREBOARD" Foreground="#e0c48a" FontWeight="Bold" VerticalAlignment="Center"/>
+          <TextBlock Text="Alt+X toggles this window" Classes="muted" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Text="Separate window · not drawn inside the game" Classes="muted" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+    <v:LiveMatchView Margin="12"/>
+  </DockPanel>
+</Window>

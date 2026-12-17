@@ -1,0 +1,957 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using SiegeSlim.Core;
+using SiegeSlim.Models;
+
+namespace SiegeSlim;
+
+public sealed class AppSession : IDisposable
+{
+    public static AppSession? Current { get; private set; }
+    public ShellModel Shell { get; } = new();
+    public SettingsModel Settings { get; } = new();
+    public ISiegeData Data { get; }
+    public OverlayWindow Overlay { get; }
+    public MainWindow? Main { get; set; }
+    readonly LocalStore _store;
+    readonly ISecretStore _secrets;
+    readonly AppUpdates _updates;
+    readonly HotkeyService _hotkeys = new();
+    readonly ProcessWatch _watch = new();
+    readonly IScoreboardOcr _ocr;
+    readonly DiscordLink _discord = new();
+    readonly CancellationTokenSource _life = new();
+    Timer? _rollback;
+    Timer? _presence;
+    Timer? _updateTimer;
+    bool _overlayHeld;
+    int _historyOffered;
+    Window? _settings;
+    int _rollbackBusy;
+
+    AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
+    {
+        Data = data;
+        _store = store;
+        _secrets = secrets;
+        _updates = new AppUpdates(data, secrets, () => _life.Token);
+        _updates.Changed += PublishUpdate;
+        _ocr = OcrFactory.Create();
+        Overlay = new OverlayWindow { DataContext = Shell.Live };
+        Wire();
+        LoadSettings();
+        if (!Data.HasStatsKey)
+        {
+            var sample = PreviewData.Shell();
+            CopySample(sample);
+            Shell.Home.Status = "Sample layout. Add a stats.cc API key in Settings to load your own stats.";
+        }
+        Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+        ApplyRuntime();
+        _updateTimer = new Timer(_ => _ = _updates.QuietCheckAsync(), null, TimeSpan.FromHours(4), TimeSpan.FromHours(4));
+        _ = _updates.ResumeOrCheckAsync();
+        _ = LoadLiveAsync();
+        if (Data.HasStatsKey && Data.SelfProfileId is not null) _ = ShowHomeAsync();
+    }
+
+    public static AppSession Create()
+    {
+        var store = new LocalStore(LocalStore.DefaultDbPath());
+        var secrets = new DpapiSecretStore(ImageCache.LocalDir());
+        var data = new SiegeData(new StatsCcClient(() => secrets.Load().StatsCcApiKey), new UbiClient(), store, secrets);
+        var session = new AppSession(data, store, secrets);
+        Current = session;
+        return session;
+    }
+
+    void Wire()
+    {
+        Shell.ShowHomeCommand = new RelayCommand(_ => _ = ShowHomeAsync());
+        Shell.ShowBoardsCommand = new RelayCommand(_ => _ = ShowBoardsAsync());
+        Shell.ShowProfileCommand = new RelayCommand(_ => _ = OpenPlayerAsync(Data.SelfProfileId));
+        Shell.ShowLiveCommand = new RelayCommand(_ => _ = ShowLiveAsync());
+        Shell.ShowRollbacksCommand = new RelayCommand(_ => ShowRollbacks());
+        Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings());
+        Shell.SearchCommand = new RelayCommand(p => _ = SearchAsync(p as string));
+        Shell.OpenPlayerCommand = new RelayCommand(p => _ = OpenPlayerAsync(p as string));
+        Shell.Profile.OpenLinkCommand = new RelayCommand(_ => OpenHttps(Shell.Profile.ReputationUrl));
+        Shell.Live.PasteCommand = new RelayCommand(_ => _ = PasteAsync());
+        Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
+        Settings.Edited = SaveSettings;
+        Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
+        Settings.TwoFactorCommand = new RelayCommand(_ => _ = TwoFactorAsync());
+        Settings.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
+        Settings.SaveAccountCommand = new RelayCommand(_ => SaveKey());
+        Settings.DetectProfilesCommand = new RelayCommand(_ => ReloadProfiles());
+        Settings.ViewIniCommand = new RelayCommand(_ => ViewIni());
+        Settings.CopyIniCommand = new RelayCommand(_ => CopyIni());
+        Settings.AddProfileCommand = new RelayCommand(_ => AddProfile());
+        Settings.RemoveProfileCommand = new RelayCommand(_ => RemoveProfile(false));
+        Settings.DeleteProfileCommand = new RelayCommand(_ => RemoveProfile(true));
+        Settings.CheckUpdateCommand = new RelayCommand(_ => _ = CheckUpdateAsync());
+        Settings.ApplyUpdateCommand = new RelayCommand(_ => _ = _updates.ApplyAsync());
+        Shell.ApplyUpdateCommand = Settings.ApplyUpdateCommand;
+        Shell.DismissUpdateCommand = new RelayCommand(_ => _updates.Dismiss());
+        Settings.ImportHistoryCommand = new RelayCommand(_ => _ = ImportFromSettingsAsync());
+        Settings.BrowseHistoryCommand = new RelayCommand(_ => _ = BrowseHistoryAsync());
+        Settings.ZipLogsCommand = new RelayCommand(_ => ZipLogs());
+        Settings.RecordMainCommand = new RelayCommand(_ => Settings.Section = "record-main");
+        Settings.RecordScoreCommand = new RelayCommand(_ => Settings.Section = "record-score");
+        _hotkeys.MainPressed += () => Ui(() => ToggleMain());
+        _hotkeys.ScoreboardPressed += () => Ui(() => ToggleOverlay());
+        _hotkeys.ScoreboardHeld += down => Ui(() => HoldOverlay(down));
+        _watch.Changed += running => Ui(() => { if (running && Data.Preferences.OpenOverlayOnGameLaunch) ShowOverlay(); });
+    }
+
+    void CopySample(ShellModel sample)
+    {
+        Shell.AccountName = sample.AccountName;
+        Shell.Home.Season = sample.Home.Season;
+        Shell.Home.Playlist = sample.Home.Playlist;
+        Shell.Home.Map = sample.Home.Map;
+        Shell.Home.MatchesPlayed = sample.Home.MatchesPlayed;
+        Shell.Home.MatchesCompare = sample.Home.MatchesCompare;
+        Shell.Home.MatchesUp = sample.Home.MatchesUp;
+        Shell.Home.WinRate = sample.Home.WinRate;
+        Shell.Home.WinCompare = sample.Home.WinCompare;
+        Shell.Home.WinUp = sample.Home.WinUp;
+        Shell.Home.Kd = sample.Home.Kd;
+        Shell.Home.KdCompare = sample.Home.KdCompare;
+        Shell.Home.KdUp = sample.Home.KdUp;
+        Shell.Home.Damage = sample.Home.Damage;
+        Shell.Home.DamageCompare = sample.Home.DamageCompare;
+        Shell.Home.MatchesTrend = sample.Home.MatchesTrend;
+        Shell.Home.KdTrend = sample.Home.KdTrend;
+        Shell.Home.Operators = sample.Home.Operators;
+        Shell.Home.Maps = sample.Home.Maps;
+        Shell.Boards.Board = sample.Boards.Board;
+        Shell.Boards.Stat = sample.Boards.Stat;
+        Shell.Boards.Platform = sample.Boards.Platform;
+        Shell.Boards.PageLabel = sample.Boards.PageLabel;
+        Shell.Boards.Bars = sample.Boards.Bars;
+        Shell.Boards.Rows = sample.Boards.Rows;
+        Shell.Profile.Name = sample.Profile.Name;
+        Shell.Profile.Level = sample.Profile.Level;
+        Shell.Profile.LastPlayed = sample.Profile.LastPlayed;
+        Shell.Profile.Platform = sample.Profile.Platform;
+        Shell.Profile.RankName = sample.Profile.RankName;
+        Shell.Profile.RankColor = sample.Profile.RankColor;
+        Shell.Profile.Rp = sample.Profile.Rp;
+        Shell.Profile.Kd = sample.Profile.Kd;
+        Shell.Profile.WinRate = sample.Profile.WinRate;
+        Shell.Profile.Headshot = sample.Profile.Headshot;
+        Shell.Profile.TopOps = sample.Profile.TopOps;
+        Shell.Profile.BanText = sample.Profile.BanText;
+        Shell.Profile.BanColor = sample.Profile.BanColor;
+        Shell.Profile.ReputationUrl = sample.Profile.ReputationUrl;
+        Shell.Profile.Url = sample.Profile.Url;
+        Shell.Profile.TopOperators = sample.Profile.TopOperators;
+        Shell.Profile.Modes = sample.Profile.Modes;
+        Shell.Profile.Sessions = sample.Profile.Sessions;
+        Shell.Profile.WeekMatches = sample.Profile.WeekMatches;
+        Shell.Profile.WeekStreak = sample.Profile.WeekStreak;
+        Shell.Profile.WeekRp = sample.Profile.WeekRp;
+        Shell.Profile.WeekWr = sample.Profile.WeekWr;
+        Shell.Profile.WeekKd = sample.Profile.WeekKd;
+        Shell.Profile.WeekKpm = sample.Profile.WeekKpm;
+        Shell.Profile.Seasons = sample.Profile.Seasons;
+        Shell.Profile.Encounters = sample.Profile.Encounters;
+        Shell.Profile.Operators = sample.Profile.Operators;
+        Shell.Profile.Maps = sample.Profile.Maps;
+        Shell.Profile.Alts = sample.Profile.Alts;
+        Shell.Profile.SeasonEmpty = sample.Profile.SeasonEmpty;
+        Shell.Profile.OperatorEmpty = sample.Profile.OperatorEmpty;
+        Shell.Profile.MapEmpty = sample.Profile.MapEmpty;
+        Shell.Profile.AltEmpty = sample.Profile.AltEmpty;
+        Shell.Live.Playlist = sample.Live.Playlist;
+        Shell.Live.Status = sample.Live.Status;
+        Shell.Live.TeamA = sample.Live.TeamA;
+        Shell.Live.TeamB = sample.Live.TeamB;
+        Shell.Live.AvgA = sample.Live.AvgA;
+        Shell.Live.AvgB = sample.Live.AvgB;
+        Shell.Live.Rounds = sample.Live.Rounds;
+        Shell.Rollbacks.Rows = sample.Rollbacks.Rows;
+        Shell.Nav = "home";
+        Shell.Current = Shell.Home;
+    }
+
+    public void LoadSettings()
+    {
+        var p = Data.Preferences;
+        Settings.Zoom = p.OverlayZoom.ToString("0.00");
+        Settings.MainHotkey = p.MainHotkey;
+        Settings.ScoreboardHotkey = p.ScoreboardHotkey;
+        Settings.ScoreboardHold = p.ScoreboardHold;
+        Settings.ScoreboardMode = p.ScoreboardHold ? "Hold" : "Toggle";
+        Settings.ScoreboardEnabled = p.ScoreboardEnabled;
+        Settings.ProfilesRoot = string.IsNullOrWhiteSpace(p.ProfilesRoot) ? GameProfiles.DefaultRoot() : p.ProfilesRoot;
+        Settings.StartWithWindows = p.StartWithWindows;
+        Settings.StartMinimized = p.StartMinimized;
+        Settings.OpenOverlayOnGameLaunch = p.OpenOverlayOnGameLaunch;
+        Settings.StreamerMode = p.StreamerMode;
+        Settings.RollbackAlerts = p.RollbackAlerts;
+        Settings.OpponentBanAlerts = p.OpponentBanAlerts;
+        Settings.AutoShowOnMatch = p.AutoShowOnMatch;
+        Settings.SwapToLiveOnMatch = p.SwapToLiveOnMatch;
+        Settings.UppercaseNames = p.UppercaseNames;
+        Settings.DiscordEnabled = p.DiscordEnabled;
+        Settings.DiscordApplicationId = p.DiscordApplicationId;
+        Settings.DiscordShowQueue = p.DiscordShowQueue;
+        Settings.DiscordShowRank = p.DiscordShowRank;
+        Settings.DiscordShowScore = p.DiscordShowScore;
+        Settings.DiscordShowMap = p.DiscordShowMap;
+        Settings.UpdateRepository = p.UpdateRepository;
+        Settings.UpdateFeedUrl = p.UpdateFeedUrl;
+        Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
+        Settings.Version = AppUpdates.AssemblyVersion;
+        Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
+            ? "A token is saved for this Windows user."
+            : "Optional. A public repository does not need a token. A private one needs read access to releases. It stays on this PC.";
+        Settings.HistoryFolder = string.IsNullOrWhiteSpace(p.HistoryImportFolder)
+            ? StatsCcHistory.BackupFolder()
+            : p.HistoryImportFolder;
+        if (p.HistoryImported)
+            Settings.HistoryStatus = "History was imported. Running it again skips matches already stored.";
+        Settings.Email = p.StreamerMode ? "" : _store.Get("email-display") ?? "";
+        Settings.AccountStatus = Data.AccountName is null ? "Not signed in." : "Signed in as " + Data.AccountName;
+        Settings.ApiKey = "";
+    }
+
+    void SaveSettings()
+    {
+        var p = Data.Preferences;
+        if (double.TryParse(Settings.Zoom, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var zoom))
+            p.OverlayZoom = Math.Clamp(zoom, 0.8, 1.6);
+        p.MainHotkey = Settings.MainHotkey;
+        p.ScoreboardHotkey = Settings.ScoreboardHotkey;
+        p.ScoreboardHold = Settings.ScoreboardHold;
+        p.ScoreboardEnabled = Settings.ScoreboardEnabled;
+        p.ProfilesRoot = Settings.ProfilesRoot;
+        p.StartWithWindows = Settings.StartWithWindows;
+        p.StartMinimized = Settings.StartMinimized;
+        p.OpenOverlayOnGameLaunch = Settings.OpenOverlayOnGameLaunch;
+        p.StreamerMode = Settings.StreamerMode;
+        p.RollbackAlerts = Settings.RollbackAlerts;
+        p.OpponentBanAlerts = Settings.OpponentBanAlerts;
+        p.AutoShowOnMatch = Settings.AutoShowOnMatch;
+        p.SwapToLiveOnMatch = Settings.SwapToLiveOnMatch;
+        p.UppercaseNames = Settings.UppercaseNames;
+        p.DiscordEnabled = Settings.DiscordEnabled;
+        p.DiscordApplicationId = Settings.DiscordApplicationId.Trim();
+        p.DiscordShowQueue = Settings.DiscordShowQueue;
+        p.DiscordShowRank = Settings.DiscordShowRank;
+        p.DiscordShowScore = Settings.DiscordShowScore;
+        p.DiscordShowMap = Settings.DiscordShowMap;
+        p.UpdateRepository = Settings.UpdateRepository.Trim();
+        p.UpdateFeedUrl = Settings.UpdateFeedUrl.Trim();
+        p.UpdateChannel = Settings.BetaChannel ? "beta" : "stable";
+        if (!string.IsNullOrWhiteSpace(Settings.UpdateToken))
+        {
+            var blob = _secrets.Load();
+            blob.UpdateToken = Settings.UpdateToken.Trim();
+            _secrets.Save(blob);
+            Settings.UpdateToken = "";
+            Settings.UpdateTokenHint = "A token is saved for this Windows user.";
+        }
+        p.HistoryImportFolder = Settings.HistoryFolder.Trim();
+        Data.SavePreferences();
+        ApplyRuntime();
+    }
+
+    void ApplyRuntime()
+    {
+        var p = Data.Preferences;
+        _hotkeys.Apply(p);
+        _watch.Apply(p.OpenOverlayOnGameLaunch);
+        StartupRegistration.Apply(p.StartWithWindows);
+        Overlay.Opacity = Math.Clamp(Data.OverlayOpacity, 0.55, 1);
+        var minutes = 15;
+        _rollback?.Dispose();
+        if (p.RollbackAlerts || p.OpponentBanAlerts)
+        {
+            _rollback = new Timer(_ => _ = RollbackPollAsync(), null, TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(minutes));
+        }
+        var wantPresence = p.DiscordEnabled || p.AutoShowOnMatch || p.SwapToLiveOnMatch;
+        _presence?.Dispose();
+        _presence = wantPresence ? new Timer(_ => _ = PresenceAsync(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(75)) : null;
+    }
+
+    async Task ShowHomeAsync()
+    {
+        Shell.Nav = "home";
+        Shell.Current = Shell.Home;
+        Shell.Refresh();
+        if (!Data.HasStatsKey || Data.SelfProfileId is null)
+        {
+            Shell.Home.Status = Data.HasStatsKey
+                ? "Search for your account and open it once so SiegeMaster knows which profile is yours."
+                : "Sample layout. Add a stats.cc API key in Settings to load your own stats.";
+            Shell.Home.Refresh();
+            return;
+        }
+        try
+        {
+            var dash = await Data.HomeAsync(Data.SelfProfileId, null, null, null, _life.Token);
+            UiMap.ApplyHome(Shell.Home, dash, dash.PreviousSeason);
+            Shell.Home.Status = "";
+            var matches = await Data.MatchesAsync(Data.SelfProfileId, null, null, null, _life.Token);
+            UiMap.ApplyMatches(Shell.Home, matches);
+        }
+        catch (Exception ex) { Shell.Home.Status = ex.Message; }
+        Shell.Home.Refresh();
+    }
+
+    async Task ShowBoardsAsync()
+    {
+        Shell.Nav = "boards";
+        Shell.Current = Shell.Boards;
+        Shell.Refresh();
+        if (!Data.HasStatsKey) return;
+        try
+        {
+            var cat = await Data.CatalogAsync(_life.Token);
+            var board = cat.Boards.FirstOrDefault();
+            if (board is null) return;
+            var page = await Data.LeaderboardAsync(board.Id, board.Stats.FirstOrDefault()?.Slug ?? "rp", "pc", 1, _life.Token);
+            var dist = await Data.DistributionAsync(cat.CurrentSeason, "pc", board.Playlist, _life.Token);
+            UiMap.ApplyBoard(Shell.Boards, page, dist);
+            Shell.Boards.Refresh();
+        }
+        catch (Exception ex) { AppLog.Write(ex.Message); }
+    }
+
+    async Task ShowLiveAsync()
+    {
+        Shell.Nav = "live";
+        Shell.Current = Shell.Live;
+        Shell.Refresh();
+        await LoadLiveAsync();
+    }
+
+    async Task LoadLiveAsync()
+    {
+        if (!Data.HasStatsKey || Data.SelfProfileId is null) return;
+        try
+        {
+            var match = await Data.LatestMatchAsync(Data.SelfProfileId, _life.Token);
+            if (match is null) return;
+            match.Source = "api";
+            UiMap.ApplyLive(Shell.Live, match);
+            if (!string.IsNullOrEmpty(match.MatchId))
+                _store.SaveRoster(Data.SelfProfileId, UiMap.RosterFrom(match, match.MatchId, ""));
+            Shell.Live.Refresh();
+        }
+        catch (Exception ex) { AppLog.Write(ex.Message); }
+    }
+
+    async Task OpenPlayerAsync(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        Shell.SearchHits = [];
+        Shell.Nav = "profile";
+        Shell.Current = Shell.Profile;
+        Shell.Profile.Tab = "Home";
+        Shell.Profile.ProfileId = id;
+        UiMap.ApplyMet(Shell.Profile, LocalEncounters.FromRosters(id, _store.Rosters(id)));
+        Shell.Refresh();
+        if (!Data.HasStatsKey)
+        {
+            Shell.Profile.BanText = "A stats.cc API key is required for the full profile.";
+            Shell.Profile.Seasons = [];
+            Shell.Profile.Operators = [];
+            Shell.Profile.Maps = [];
+            Shell.Profile.Alts = [];
+            const string need = "A stats.cc API key is required for this list. Encounters still come from matches stored on this PC.";
+            Shell.Profile.SeasonEmpty = Shell.Profile.OperatorEmpty = Shell.Profile.MapEmpty = Shell.Profile.AltEmpty = need;
+            Shell.Profile.Refresh();
+            return;
+        }
+        try
+        {
+            var page = await Data.ProfileAsync(id, _life.Token);
+            UiMap.ApplyProfile(Shell.Profile, page);
+            UiMap.ApplyAlts(Shell.Profile, page);
+            UiMap.ApplySeasons(Shell.Profile, await Data.SeasonsAsync(id, _life.Token));
+            UiMap.ApplyOperatorList(Shell.Profile, await Data.OperatorsAsync(id, null, null, null, _life.Token));
+            UiMap.ApplyMapList(Shell.Profile, await Data.MapsAsync(id, null, null, _life.Token));
+            Shell.Profile.SeasonEmpty = "No season records on this profile.";
+            Shell.Profile.OperatorEmpty = "No operator stats on this profile.";
+            Shell.Profile.MapEmpty = "No map stats on this profile.";
+            Shell.Profile.AltEmpty = "No other platforms or previous names on this profile.";
+            if (Data.SelfProfileId is null) Data.SetSelf(id);
+        }
+        catch (Exception ex) { Shell.Profile.BanText = ex.Message; }
+        Shell.Profile.Refresh();
+    }
+
+    void ShowRollbacks()
+    {
+        Shell.Nav = "rollbacks";
+        Shell.Current = Shell.Rollbacks;
+        var id = Data.SelfProfileId;
+        if (id is not null)
+        {
+            Shell.Rollbacks.Rows = _store.Rollbacks(id).Select(row => new RollbackRow
+            {
+                When = row.At.ToLocalTime().ToString("MMM d HH:mm"),
+                Certainty = row.Finding.Certainty.ToString(),
+                CertaintyColor = row.Finding.Certainty switch
+                {
+                    AttributionCertainty.Confirmed => "#3dcc7a",
+                    AttributionCertainty.Likely => "#e0c48a",
+                    _ => "#9a9aa3",
+                },
+                Headline = row.Finding.Headline,
+                Detail = row.Finding.Detail,
+                ProfileId = row.Finding.PlayerId,
+            }).ToList();
+        }
+        Shell.Refresh();
+    }
+
+    async Task SearchAsync(string? text)
+    {
+        try
+        {
+            var hits = await Data.SearchAsync(text ?? "", _life.Token);
+            Shell.SearchHits = hits.Take(8).Select(h => new SearchRow
+            {
+                Name = h.Player.Username,
+                ProfileId = h.Player.ProfileId,
+                Url = AvatarUrls.ForProfile(h.Player.UserId) ?? AvatarUrls.ForProfile(h.Player.ProfileId) ?? "",
+                Detail = h.Player.PlatformLabel + "  " + (h.Player.Flex?.Name ?? ""),
+            }).ToList();
+        }
+        catch (Exception ex)
+        {
+            Shell.SearchHits = [];
+            Shell.Home.Status = ex.Message;
+        }
+        Shell.Refresh();
+    }
+
+    async Task PasteAsync()
+    {
+        var names = ScoreboardText.ParsePasted(Shell.Live.PasteText);
+        if (names.Count == 0)
+        {
+            Shell.Live.Status = "Paste up to ten names, one per line.";
+            Shell.Live.Refresh();
+            return;
+        }
+        await FillNames(names, "manual");
+    }
+
+    async Task ScanAsync()
+    {
+        if (!DesktopCapture.Supported || !_ocr.Available)
+        {
+            Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build. Paste names in the box until then.";
+            Shell.Live.Refresh();
+            return;
+        }
+        byte[]? png;
+        try { png = DesktopCapture.CaptureScoreboardPng(); }
+        catch (Exception ex)
+        {
+            AppLog.Write("Capture: " + ex.Message);
+            png = null;
+        }
+        if (png is null)
+        {
+            Shell.Live.Status = "Could not capture the desktop. Paste the names instead.";
+            Shell.Live.Refresh();
+            return;
+        }
+        string text;
+        try { text = await _ocr.ReadAsync(png, _life.Token); }
+        catch (Exception ex)
+        {
+            AppLog.Write("OCR: " + ex.Message);
+            Shell.Live.Status = "Windows OCR could not read that capture. Paste the names instead.";
+            Shell.Live.Refresh();
+            return;
+        }
+        var names = ScoreboardText.ExtractNames(text);
+        if (names.Count == 0)
+        {
+            Shell.Live.Status = "OCR did not find player names in the scoreboard region. Paste them instead. The capture reads the desktop, not the game.";
+            Shell.Live.Refresh();
+            return;
+        }
+        await FillNames(names, "ocr");
+    }
+
+    async Task FillNames(IReadOnlyList<string> names, string source)
+    {
+        try
+        {
+            var match = await Data.LookupNamesAsync(names, source, _life.Token);
+            UiMap.ApplyLive(Shell.Live, match);
+            var self = Data.SelfProfileId ?? "local";
+            _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
+        }
+        catch (Exception ex) { Shell.Live.Status = ex.Message; }
+        Shell.Live.Refresh();
+    }
+
+    public async Task OfferHistoryImport()
+    {
+        if (Interlocked.Exchange(ref _historyOffered, 1) == 1 || Main is null) return;
+        var prefs = Data.Preferences;
+        if (prefs.HistoryImported || prefs.HistoryImportDismissed) return;
+        var folder = StatsCcHistory.FolderWithFiles(string.IsNullOrWhiteSpace(prefs.HistoryImportFolder) ? null : prefs.HistoryImportFolder);
+        if (folder is null) return;
+        var count = StatsCcHistory.CountFiles(folder);
+        if (count == 0) return;
+        try
+        {
+            HistoryImportWindow? prompt = null;
+            prompt = new HistoryImportWindow(ImportHistoryAsync, () => PickFolderAsync(prompt));
+            prompt.Prepare(folder, count);
+            await prompt.ShowDialog(Main);
+            if (!Data.Preferences.HistoryImported)
+            {
+                Data.Preferences.HistoryImportDismissed = true;
+                Data.SavePreferences();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("History prompt: " + ex.Message);
+        }
+    }
+
+    async Task ImportFromSettingsAsync()
+    {
+        var folder = Settings.HistoryFolder.Trim();
+        Data.Preferences.HistoryImportFolder = folder;
+        Data.SavePreferences();
+        var result = await ImportHistoryAsync(folder);
+        Settings.HistoryStatus = result.Summary();
+        Settings.Refresh();
+    }
+
+    async Task BrowseHistoryAsync()
+    {
+        var picked = await PickFolderAsync(_settings is { IsVisible: true } ? _settings : Main);
+        if (string.IsNullOrWhiteSpace(picked)) return;
+        Settings.HistoryFolder = picked;
+        Data.Preferences.HistoryImportFolder = picked;
+        Data.SavePreferences();
+        Settings.Refresh();
+    }
+
+    async Task<HistoryImportResult> ImportHistoryAsync(string folder)
+    {
+        HistoryImportResult result;
+        try
+        {
+            result = await Task.Run(() => StatsCcHistory.ImportFolder(folder, _store)).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("History import failed: " + ex.Message);
+            result = new HistoryImportResult { Folder = folder };
+        }
+        if (result.Imported > 0 || result.Duplicates > 0)
+        {
+            Data.Preferences.HistoryImported = true;
+            Data.Preferences.HistoryImportFolder = folder;
+            Data.SavePreferences();
+        }
+        Ui(() =>
+        {
+            Settings.HistoryFolder = folder;
+            Settings.HistoryStatus = result.Summary();
+            if (result.Imported > 0) Shell.Home.Status = result.Summary();
+            Settings.Refresh();
+            Shell.Home.Refresh();
+        });
+        return result;
+    }
+
+    async Task<string?> PickFolderAsync(Window? owner)
+    {
+        if (owner?.StorageProvider is not { CanOpen: true } storage) return null;
+        var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "stats.cc match folder",
+            AllowMultiple = false,
+        });
+        return picked.Count == 0 ? null : picked[0].TryGetLocalPath();
+    }
+
+    async Task RollbackPollAsync()
+    {
+        if (Interlocked.Exchange(ref _rollbackBusy, 1) == 1) return;
+        try
+        {
+            var id = Data.SelfProfileId;
+            if (id is null || !Data.HasStatsKey) return;
+            if (!Data.Preferences.RollbackAlerts && !Data.Preferences.OpponentBanAlerts) return;
+            var header = await Data.HeaderAsync(id, _life.Token);
+            var recent = await Data.MatchesAsync(id, null, null, null, _life.Token);
+            foreach (var item in recent.Take(3))
+            {
+                var match = await Data.MatchAsync(item.Id, _life.Token);
+                if (match?.MatchId is null) continue;
+                match.Source = "api";
+                _store.SaveRoster(id, UiMap.RosterFrom(match, match.MatchId, item.ScoreFor + "-" + item.ScoreAgainst));
+            }
+            var current = RollbackDetect.FromStats(header, recent, DateTimeOffset.UtcNow);
+            var previous = _store.LatestSample(id);
+            _store.SaveSample(id, current);
+            if (previous is null || !Data.Preferences.RollbackAlerts) 
+            {
+                if (Data.Preferences.OpponentBanAlerts) await WatchOpponentsAsync(id);
+                return;
+            }
+            var signal = RollbackDetect.Compare(previous, current);
+            if (signal is null)
+            {
+                if (Data.Preferences.OpponentBanAlerts) await WatchOpponentsAsync(id);
+                return;
+            }
+            var rosters = _store.Rosters(id);
+            var focus = signal.MissingMatchIds.Count == 0 ? rosters : rosters.Where(r => signal.MissingMatchIds.Contains(r.MatchKey)).ToList();
+            var bans = await BansForAsync(focus);
+            var finding = RollbackExplain.Explain(signal, rosters, bans);
+            _store.AddRollback(id, DateTimeOffset.UtcNow, finding);
+            WinToast.Show("SiegeMaster", finding.Headline);
+            AppLog.Write(finding.Headline);
+            if (Data.Preferences.OpponentBanAlerts) await WatchOpponentsAsync(id);
+        }
+        catch (Exception ex) { AppLog.Write("Rollback poll: " + ex.Message); }
+        finally { Interlocked.Exchange(ref _rollbackBusy, 0); }
+    }
+
+    async Task<List<BanSnapshot>> BansForAsync(IReadOnlyList<StoredRoster> rosters)
+    {
+        var list = new List<BanSnapshot>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var player in rosters.SelectMany(r => r.Players).Where(p => !p.Self))
+        {
+            var key = player.ProfileId ?? player.Name;
+            if (!seen.Add(key) || string.IsNullOrWhiteSpace(player.ProfileId)) continue;
+            try
+            {
+                var header = await Data.HeaderAsync(player.ProfileId, _life.Token);
+                list.Add(new BanSnapshot
+                {
+                    ProfileId = header.ProfileId,
+                    Name = header.Username,
+                    UbisoftBanned = header.Bans.UbisoftActive,
+                    ReputationListed = header.Bans.ReputationListed,
+                });
+            }
+            catch (Exception) { /* one player should not stop the check */ }
+        }
+        return list;
+    }
+
+    async Task WatchOpponentsAsync(string self)
+    {
+        var players = _store.Rosters(self).SelectMany(r => r.Players)
+            .Where(p => !p.Self && !string.IsNullOrWhiteSpace(p.ProfileId))
+            .GroupBy(p => p.ProfileId!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .Where(p => !_store.OpponentFlagged(self, p.ProfileId!))
+            .Take(8);
+        foreach (var player in players)
+        {
+            try
+            {
+                var header = await Data.HeaderAsync(player.ProfileId!, _life.Token);
+                if (!header.Bans.UbisoftActive && !header.Bans.ReputationListed) continue;
+                _store.FlagOpponent(self, player.ProfileId!);
+                var text = "Past opponent " + header.Username + " is banned. No rollback on your RP was detected in this check.";
+                WinToast.Show("SiegeMaster", text);
+                _store.AddRollback(self, DateTimeOffset.UtcNow, new RollbackFinding
+                {
+                    Certainty = AttributionCertainty.Likely,
+                    Headline = text,
+                    Detail = "This is the optional past-opponent alert. It is not itself a ranked rollback. Ban status is from stats.cc.",
+                    PlayerId = header.ProfileId,
+                    PlayerName = header.Username,
+                });
+            }
+            catch (Exception) { /* keep going */ }
+        }
+    }
+
+    async Task PresenceAsync()
+    {
+        try
+        {
+            var snap = await Data.PresenceAsync(_life.Token);
+            var p = Data.Preferences;
+            if (p.AutoShowOnMatch && snap.Phase == "match") Ui(() => ShowOverlay());
+            if (p.SwapToLiveOnMatch && snap.Phase == "match") Ui(() => { Shell.Nav = "live"; Shell.Current = Shell.Live; Shell.Refresh(); });
+            if (!p.DiscordEnabled) return;
+            var details = snap.Phase switch
+            {
+                "queue" when p.DiscordShowQueue => "In queue",
+                "match" when p.DiscordShowScore => snap.Activity,
+                "menu" => "In menu",
+                _ => "Rainbow Six Siege",
+            };
+            var state = p.DiscordShowRank ? Shell.Profile.RankName : "";
+            if (p.DiscordShowMap && !string.IsNullOrWhiteSpace(snap.Activity)) state = snap.Activity;
+            _discord.Update(p, string.IsNullOrWhiteSpace(details) ? "SiegeMaster" : details, state);
+        }
+        catch (Exception ex) { AppLog.Write("Presence: " + ex.Message); }
+    }
+
+    async Task SignInAsync()
+    {
+        try
+        {
+            await Data.SignInAsync(Settings.Email, Settings.Password, _life.Token);
+            Settings.Password = "";
+            Settings.AccountStatus = Data.NeedsTwoFactor ? "Enter the 2FA code." : "Signed in as " + (Data.AccountName ?? "your account");
+            Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+            Settings.Refresh();
+            Shell.Refresh();
+        }
+        catch (Exception ex) { Settings.AccountStatus = ex.Message; Settings.Refresh(); }
+    }
+
+    async Task TwoFactorAsync()
+    {
+        try
+        {
+            await Data.CompleteTwoFactorAsync(Settings.TwoFactor, _life.Token);
+            Settings.TwoFactor = "";
+            Settings.AccountStatus = "Signed in as " + Data.AccountName;
+            Shell.AccountName = Data.AccountName ?? Shell.AccountName;
+            Settings.Refresh();
+        }
+        catch (Exception ex) { Settings.AccountStatus = ex.Message; Settings.Refresh(); }
+    }
+
+    async Task SignOutAsync()
+    {
+        await Data.SignOutAsync();
+        Settings.AccountStatus = "Signed out. The stats.cc key, if you saved one, is still stored.";
+        Settings.Refresh();
+    }
+
+    void SaveKey()
+    {
+        if (!string.IsNullOrWhiteSpace(Settings.ApiKey)) Data.SetApiKey(Settings.ApiKey);
+        Settings.ApiKey = "";
+        Settings.AccountStatus = Data.HasStatsKey ? "stats.cc key saved on this PC with Windows DPAPI." : "No stats.cc key saved.";
+        Settings.Refresh();
+    }
+
+    void ReloadProfiles()
+    {
+        var root = string.IsNullOrWhiteSpace(Settings.ProfilesRoot) ? GameProfiles.DefaultRoot() : Settings.ProfilesRoot;
+        Settings.ProfilesRoot = root;
+        var hidden = new HashSet<string>(Data.Preferences.HiddenProfileIds, StringComparer.OrdinalIgnoreCase);
+        var removed = new HashSet<string>(Data.Preferences.RemovedProfileIds, StringComparer.OrdinalIgnoreCase);
+        Settings.Profiles = GameProfiles.Discover(root)
+            .Where(p => !removed.Contains(p.Id))
+            .Select(p => new ProfilePick { Id = p.Id, Label = (hidden.Contains(p.Id) ? "Hidden  " : "") + p.Id })
+            .ToList();
+        Settings.Refresh();
+        SaveSettings();
+    }
+
+    void ViewIni()
+    {
+        var profile = Selected();
+        Settings.IniText = profile is null ? "Select a profile." : GameProfiles.ReadIni(profile.IniPath);
+        Settings.Refresh();
+    }
+
+    void CopyIni()
+    {
+        var profile = Selected();
+        if (profile is null || Settings.Profiles.Count < 2) return;
+        var target = Settings.Profiles.FirstOrDefault(p => p.Id != profile.Id);
+        if (target is null) return;
+        var root = Settings.ProfilesRoot;
+        var dest = Path.Combine(root, target.Id);
+        if (!GameProfiles.IsInsideRoot(root, dest)) return;
+        GameProfiles.CopyIni(profile.IniPath, dest);
+        Settings.AccountStatus = "Copied GameSettings.ini. A backup was written next to the target if it already existed.";
+        Settings.Refresh();
+    }
+
+    void AddProfile()
+    {
+        if (!Guid.TryParse(Settings.NewProfileId, out var id))
+        {
+            Settings.AccountStatus = "New profile folder must be the account UUID.";
+            Settings.Refresh();
+            return;
+        }
+        var root = Settings.ProfilesRoot;
+        var dest = Path.Combine(root, id.ToString());
+        if (!GameProfiles.IsInsideRoot(root, dest)) return;
+        var source = Selected();
+        Directory.CreateDirectory(dest);
+        if (source?.HasIni == true) GameProfiles.CopyIni(source.IniPath, dest);
+        Settings.NewProfileId = "";
+        ReloadProfiles();
+    }
+
+    void RemoveProfile(bool deleteFiles)
+    {
+        var profile = Selected();
+        if (profile is null) return;
+        if (deleteFiles)
+        {
+            if (!Settings.ConfirmDelete || !GameProfiles.IsInsideRoot(Settings.ProfilesRoot, profile.DirectoryPath))
+            {
+                Settings.AccountStatus = "Turn on the delete confirmation, and the folder must stay inside the Siege settings root.";
+                Settings.Refresh();
+                return;
+            }
+            Directory.Delete(profile.DirectoryPath, recursive: true);
+        }
+        Data.Preferences.RemovedProfileIds.Add(profile.Id);
+        Data.SavePreferences();
+        Settings.ConfirmDelete = false;
+        ReloadProfiles();
+    }
+
+    LocalGameProfile? Selected()
+    {
+        var id = Settings.SelectedProfileId ?? Settings.Profiles.FirstOrDefault()?.Id;
+        return GameProfiles.Discover(Settings.ProfilesRoot).FirstOrDefault(p => p.Id == id);
+    }
+
+    async Task CheckUpdateAsync()
+    {
+        SaveSettings();
+        await _updates.CheckAsync(quiet: false);
+    }
+
+    void PublishUpdate()
+    {
+        Ui(() =>
+        {
+            Shell.UpdateNotice = _updates.Notice;
+            Shell.UpdateNoticeVisible = _updates.NoticeVisible;
+            Settings.Version = _updates.Current;
+            Settings.LatestVersion = string.IsNullOrEmpty(_updates.Latest) ? "—" : _updates.Latest;
+            Settings.ReleaseNotes = string.IsNullOrEmpty(_updates.Notes) ? "—" : _updates.Notes;
+            Settings.UpdateStatus = _updates.Status;
+            Settings.CanApplyUpdate = _updates.CanApply;
+            Settings.UpdateTokenHint = _updates.TokenSaved
+                ? "A token is saved for this Windows user."
+                : "Optional. A public repository does not need a token. A private one needs read access to releases. It stays on this PC.";
+            Shell.Refresh();
+            Settings.Refresh();
+        });
+    }
+
+    void ZipLogs()
+    {
+        var dir = Path.Combine(ImageCache.LocalDir(), "logs");
+        Settings.LogStatus = "Saved " + AppLog.ZipTo(dir);
+        Settings.Refresh();
+    }
+
+    public void ToggleMain()
+    {
+        if (Main is null) return;
+        if (Main.IsVisible) Main.Hide();
+        else { Main.Show(); Main.Activate(); }
+    }
+
+    public void ToggleOverlay()
+    {
+        if (Overlay.IsVisible) Overlay.Hide();
+        else ShowOverlay();
+    }
+
+    void HoldOverlay(bool down)
+    {
+        _overlayHeld = down;
+        if (down) ShowOverlay();
+        else if (!Data.Preferences.ScoreboardHold || !_overlayHeld) Overlay.Hide();
+    }
+
+    void ShowOverlay()
+    {
+        Overlay.Topmost = true;
+        Overlay.ShowActivated = false;
+        if (!Overlay.IsVisible) Overlay.Show();
+    }
+
+    public void OpenSettings()
+    {
+        var window = new SettingsWindow { DataContext = Settings };
+        window.KeyDown += (_, e) =>
+        {
+            if (Settings.Section is not ("record-main" or "record-score")) return;
+            var mods = "";
+            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) mods += "Ctrl+";
+            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt)) mods += "Alt+";
+            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift)) mods += "Shift+";
+            var key = e.Key == Avalonia.Input.Key.OemTilde ? "`" : e.Key.ToString();
+            if (key is "LeftCtrl" or "RightCtrl" or "LeftAlt" or "RightAlt" or "LeftShift" or "RightShift") return;
+            var chord = mods + key;
+            if (!HotkeyChord.TryParse(chord.Replace("OemTilde", "`"), out var parsed)) return;
+            if (Settings.Section == "record-main") Settings.MainHotkey = parsed.Canonical;
+            else
+            {
+                Settings.ScoreboardHotkey = parsed.Canonical;
+                Settings.ScoreboardMode = Settings.ScoreboardHold ? "Hold" : "Toggle";
+            }
+            Settings.Section = Settings.Section == "record-main" ? "Hotkeys" : "Hotkeys";
+            SaveSettings();
+            Settings.Refresh();
+            e.Handled = true;
+        };
+        window.Closed += (_, _) =>
+        {
+            SaveSettings();
+            if (ReferenceEquals(_settings, window)) _settings = null;
+        };
+        _settings = window;
+        window.Show();
+    }
+
+    public void Exit()
+    {
+        _updates.ApplyOnExitIfReady();
+        Shell.ExitRequested = true;
+        Overlay.Close();
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+    }
+
+    static void OpenHttps(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+        if (!uri.Host.Equals("reputation.gg", StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
+    }
+
+    static void Ui(Action action)
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) action();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(action);
+    }
+
+    public void Dispose()
+    {
+        _life.Cancel();
+        _rollback?.Dispose();
+        _presence?.Dispose();
+        _updateTimer?.Dispose();
+        _hotkeys.Dispose();
+        _watch.Dispose();
+        _discord.Dispose();
+        _store.Dispose();
+    }
+}

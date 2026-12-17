@@ -1,0 +1,45 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+
+namespace SiegeSlim;
+
+public partial class App : Application
+{
+    public static bool HeadlessShots { get; set; }
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (!HeadlessShots && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var session = AppSession.Create();
+            var window = new MainWindow { DataContext = session.Shell };
+            session.Main = window;
+            desktop.MainWindow = window;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var tray = new Avalonia.Controls.TrayIcon
+            {
+                ToolTipText = "SiegeMaster",
+                Command = session.Shell.ShowHomeCommand,
+            };
+            var menu = new Avalonia.Controls.NativeMenu();
+            var show = new Avalonia.Controls.NativeMenuItem("Show");
+            show.Click += (_, _) => { window.Show(); window.Activate(); };
+            var settings = new Avalonia.Controls.NativeMenuItem("Settings");
+            settings.Click += (_, _) => session.OpenSettings();
+            var exit = new Avalonia.Controls.NativeMenuItem("Exit");
+            exit.Click += (_, _) => session.Exit();
+            menu.Add(show);
+            menu.Add(settings);
+            menu.Add(exit);
+            tray.Menu = menu;
+            var icons = new Avalonia.Controls.TrayIcons { tray };
+            Avalonia.Controls.TrayIcon.SetIcons(this, icons);
+            if (session.Data.Preferences.StartMinimized) window.Hide();
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}

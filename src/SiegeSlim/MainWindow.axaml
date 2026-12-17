@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:SiegeSlim.Models"
+        xmlns:v="using:SiegeSlim.Views"
+        xmlns:c="using:SiegeSlim.Controls"
+        x:Class="SiegeSlim.MainWindow"
+        Title="SiegeMaster"
+        Width="1280" Height="800"
+        Background="#101114"
+        WindowStartupLocation="CenterScreen">
+  <Window.DataTemplates>
+    <DataTemplate DataType="m:HomeModel">
+      <v:HomeView/>
+    </DataTemplate>
+    <DataTemplate DataType="m:BoardModel">
+      <v:LeaderboardsView/>
+    </DataTemplate>
+    <DataTemplate DataType="m:ProfileModel">
+      <v:ProfileView/>
+    </DataTemplate>
+    <DataTemplate DataType="m:LiveModel">
+      <v:LiveMatchView/>
+    </DataTemplate>
+    <DataTemplate DataType="m:RollbackPageModel">
+      <v:RollbacksView/>
+    </DataTemplate>
+  </Window.DataTemplates>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="nav" BorderBrush="#2a2c33" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock Text="SIEGEMASTER" FontWeight="Bold" Foreground="#e0c48a" Margin="8,0,16,0" VerticalAlignment="Center"/>
+          <Button Classes="nav" Content="Home" Command="{Binding ShowHomeCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=home}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=home}"/>
+          <Button Classes="nav" Content="Leaderboards" Command="{Binding ShowBoardsCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=boards}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=boards}"/>
+          <Button Classes="nav" Content="My Profile" Command="{Binding ShowProfileCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=profile}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=profile}"/>
+          <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
+          <Button Classes="nav" Content="Rollbacks" Command="{Binding ShowRollbacksCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=rollbacks}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=rollbacks}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBox x:Name="SearchBox" Watermark="Search a player" Width="280" KeyDown="SearchKey"/>
+          <ItemsControl ItemsSource="{Binding SearchHits}" IsVisible="{Binding HasSearch}" Background="#18191d" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="player" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
+                    <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="22" Height="22"/>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Button Grid.Column="2" Classes="chip" Command="{Binding ShowSettingsCommand}" Margin="0,0,8,0" Content="{Binding AccountName}"/>
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="#2a2418" BorderBrush="#e0c48a" BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
+        <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
+      </Grid>
+    </Border>
+    <ContentControl Content="{Binding Current}" Margin="16"/>
+  </DockPanel>
+</Window>

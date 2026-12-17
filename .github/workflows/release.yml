@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Read the tag
+        id: ver
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$tag" == *-beta.* ]]; then
+            echo "channel=beta" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish Windows build
+        run: >
+          dotnet publish src/SiegeSlim/SiegeSlim.csproj
+          -c Release
+          -f net8.0-windows10.0.19041.0
+          -r win-x64
+          --self-contained true
+          -o publish
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:DefaultUpdateRepository=sincerejoya/siegemaster-
+          -p:PublishSingleFile=false
+          -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Install Velopack
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Pack and publish the release
+        shell: pwsh
+        env:
+          VPK_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $vpk = Join-Path $env:USERPROFILE ".dotnet\tools\vpk.exe"
+          $channel = "${{ steps.ver.outputs.channel }}"
+          $version = "${{ steps.ver.outputs.version }}"
+          $repo = "https://github.com/sincerejoya/siegemaster-"
+          & $vpk download github --repoUrl $repo --channel $channel --token $env:VPK_TOKEN
+          if ($LASTEXITCODE -ne 0) { Write-Host "No earlier release on $channel. This pack is a full installer." }
+          $notes = git tag -l --format="%(contents)" "v$version"
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "SiegeMaster $version" }
+          Set-Content -Path notes.md -Value $notes
+          & $vpk pack --packId SiegeMaster --packVersion $version --packDir publish --mainExe SiegeSlim.exe --channel $channel --packTitle "SiegeMaster" --releaseNotes notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $upload = @(
+            "upload", "github",
+            "--repoUrl", $repo,
+            "--channel", $channel,
+            "--token", $env:VPK_TOKEN,
+            "--publish",
+            "--releaseName", "SiegeMaster $version",
+            "--tag", "v$version",
+            "--targetCommitish", "${{ github.sha }}"
+          )
+          if ($channel -eq "beta") { $upload += "--pre" }
+          & $vpk @upload
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

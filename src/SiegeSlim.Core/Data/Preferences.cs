@@ -1,0 +1,57 @@
+using System.Text.Json;
+
+namespace SiegeSlim.Core;
+
+public sealed class AppPreferences
+{
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimized { get; set; }
+    public bool OpenOverlayOnGameLaunch { get; set; }
+    public bool StreamerMode { get; set; }
+    public double OverlayZoom { get; set; } = 1;
+    public string MainHotkey { get; set; } = "Alt+X";
+    public string ScoreboardHotkey { get; set; } = "`";
+    public bool ScoreboardHold { get; set; } = true;
+    public bool ScoreboardEnabled { get; set; } = true;
+    public string UppercaseNames { get; set; } = "hover";
+    public string ScoreboardTab { get; set; } = "career";
+    public string ScoreboardPlaylist { get; set; } = "";
+    public bool AutoShowOnMatch { get; set; }
+    public bool SwapToLiveOnMatch { get; set; } = true;
+    public bool DiscordEnabled { get; set; }
+    public string DiscordApplicationId { get; set; } = "";
+    public bool DiscordShowQueue { get; set; } = true;
+    public bool DiscordShowRank { get; set; } = true;
+    public bool DiscordShowScore { get; set; } = true;
+    public bool DiscordShowMap { get; set; } = true;
+    public string ProfilesRoot { get; set; } = "";
+    public List<string> HiddenProfileIds { get; set; } = [];
+    public List<string> RemovedProfileIds { get; set; } = [];
+    public string UpdateRepository { get; set; } = "";
+    public string UpdateFeedUrl { get; set; } = "";
+    public string UpdateChannel { get; set; } = "stable";
+    public DateTimeOffset? UpdateCheckedAt { get; set; }
+    public bool UpdateApplyRequested { get; set; }
+    public bool HistoryImported { get; set; }
+    public bool HistoryImportDismissed { get; set; }
+    public string HistoryImportFolder { get; set; } = "";
+    public bool RollbackAlerts { get; set; } = true;
+    public bool OpponentBanAlerts { get; set; }
+
+    public static AppPreferences Load(LocalStore store)
+    {
+        var json = store.Get("preferences");
+        if (string.IsNullOrWhiteSpace(json)) return new AppPreferences();
+        try
+        {
+            return JsonSerializer.Deserialize<AppPreferences>(json) ?? new AppPreferences();
+        }
+        catch (JsonException)
+        {
+            return new AppPreferences();
+        }
+    }
+
+    public void Save(LocalStore store) =>
+        store.Set("preferences", JsonSerializer.Serialize(this));
+}

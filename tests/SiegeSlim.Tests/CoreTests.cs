@@ -1,0 +1,502 @@
+using SiegeSlim.Core;
+using Xunit;
+
+namespace SiegeSlim.Tests;
+
+public class HotkeyTests
+{
+    [Fact]
+    public void Default_main_hotkey_is_alt_x()
+    {
+        Assert.True(HotkeyChord.TryParse("Alt+X", out var chord));
+        Assert.Equal(HotkeyChord.Alt, chord.Mods);
+        Assert.Equal((uint)'X', chord.VirtualKey);
+        Assert.Equal("Alt+X", chord.Canonical);
+    }
+
+    [Fact]
+    public void Backtick_is_the_scoreboard_key()
+    {
+        Assert.True(HotkeyChord.TryParse("`", out var chord));
+        Assert.Equal(0xC0u, chord.VirtualKey);
+        Assert.Equal("`", chord.Canonical);
+    }
+}
+
+public class ScoreboardTextTests
+{
+    [Fact]
+    public void Paste_splits_names_and_drops_duplicates()
+    {
+        var names = ScoreboardText.ParsePasted("Alpha\nBravo, Alpha\n");
+        Assert.Equal(["Alpha", "Bravo"], names);
+    }
+
+    [Fact]
+    public void Ocr_keeps_player_names_and_drops_ui_words()
+    {
+        var text = "ROUND 3\nATTACK\njumpmaster-\n1.49\nGold\nfauc\nDEFENSE\nmajorGoose\n";
+        var names = ScoreboardText.ExtractNames(text);
+        Assert.Contains("jumpmaster-", names);
+        Assert.Contains("fauc", names);
+        Assert.Contains("majorGoose", names);
+        Assert.DoesNotContain("ATTACK", names);
+        Assert.DoesNotContain("Gold", names);
+    }
+
+    [Fact]
+    public void Fuzzy_match_accepts_a_close_spelling_and_rejects_a_tie()
+    {
+        var known = new List<(string Name, string? ProfileId)>
+        {
+            ("jumpmaster-", "11111111-1111-1111-1111-111111111111"),
+            ("mira.k", "22222222-2222-2222-2222-222222222222"),
+        };
+        Assert.True(ScoreboardText.TryMatch("jumpmasfer-", known, out var name, out var id, out var fuzzy));
+        Assert.Equal("jumpmaster-", name);
+        Assert.Equal("11111111-1111-1111-1111-111111111111", id);
+        Assert.True(fuzzy);
+
+        Assert.True(ScoreboardText.TryMatch("mira.k", known, out name, out id, out fuzzy));
+        Assert.Equal("mira.k", name);
+        Assert.False(fuzzy);
+
+        Assert.False(ScoreboardText.TryMatch("zzzzqq", known, out _, out _, out _));
+        var tied = new List<(string Name, string? ProfileId)> { ("ab", "1"), ("ac", "2") };
+        Assert.False(ScoreboardText.TryMatch("aa", tied, out _, out _, out _));
+    }
+
+    [Fact]
+    public void Ocr_keeps_at_most_ten_names()
+    {
+        var lines = Enumerable.Range(0, 12).Select(i => "player" + i);
+        var names = ScoreboardText.ExtractNames(string.Join('\n', lines));
+        Assert.Equal(10, names.Count);
+    }
+}
+
+public class LocalEncounterTests
+{
+    [Fact]
+    public void Encounters_count_stored_opponents_and_skip_the_owner()
+    {
+        const string owner = "11111111-1111-1111-1111-111111111111";
+        var rosters = new[]
+        {
+            new StoredRoster
+            {
+                PlayedAt = DateTimeOffset.Parse("2026-12-01T00:00:00Z"),
+                Map = "Bank",
+                Players =
+                [
+                    new RosterPlayer { ProfileId = owner, Name = "jumpmaster-", Self = true },
+                    new RosterPlayer { ProfileId = "22222222-2222-2222-2222-222222222222", Name = "mira.k" },
+                    new RosterPlayer { Name = "SincereJoya" },
+                ],
+            },
+            new StoredRoster
+            {
+                PlayedAt = DateTimeOffset.Parse("2026-12-16T00:00:00Z"),
+                Map = "Kanal",
+                Players =
+                [
+                    new RosterPlayer { ProfileId = owner, Name = "jumpmaster-" },
+                    new RosterPlayer { ProfileId = "22222222-2222-2222-2222-222222222222", Name = "mira.k" },
+                ],
+            },
+        };
+        var met = LocalEncounters.FromRosters(owner, rosters);
+        Assert.Equal(2, met.Count);
+        Assert.Equal("mira.k", met[0].Name);
+        Assert.Equal(2, met[0].Matches);
+        Assert.Equal("Kanal", met[0].LastMap);
+        Assert.Equal("SincereJoya", met[1].Name);
+        Assert.Equal(1, met[1].Matches);
+    }
+}
+
+public class ReputationTests
+{
+    [Fact]
+    public void Profile_link_uses_the_public_player_page()
+    {
+        var url = ReputationLinks.Profile("jumpmaster-", "f67508fb-fd32-414e-8c8c-e1dff7b2eb92");
+        Assert.Equal("https://reputation.gg/players/jumpmaster-/f67508fb-fd32-414e-8c8c-e1dff7b2eb92", url);
+    }
+}
+
+public class PresenceTests
+{
+    [Theory]
+    [InlineData("LOOKING FOR RANKED", "queue")]
+    [InlineData("QUICK MATCH - ROUND 3/4", "match")]
+    [InlineData("IN MENU", "menu")]
+    [InlineData("DEATHMATCH", "match")]
+    public void Classifies_activity_text(string text, string phase) =>
+        Assert.Equal(phase, PresenceText.Phase(text));
+}
+
+public class ParserTests
+{
+    const string Profile = """
+    {
+      "id": "f67508fb-fd32-414e-8c8c-e1dff7b2eb92",
+      "username": "Nordwind",
+      "platform": "pc",
+      "level": 412,
+      "hs": 48.1,
+      "is_cheating_banned": false,
+      "bans": [{"created_at": "2025-05-20T08:30:00Z", "expired_at": "2020-01-01T00:00:00Z", "reason": "old"}],
+      "external_bans": [{"provider": "reputation", "reason": "cheating", "source": "https://reputation.gg/reports/x/y"}],
+      "ranked_season_record": {"rank": "v7-gold-ii", "rank_points": 3612, "max_rank": "v7-platinum-iii", "max_rank_points": 4200, "season": "now"},
+      "ranked_solo_season_record": {"rank": "v7-silver-i", "rank_points": 2400, "max_rank": "v7-gold-i", "max_rank_points": 3000, "season": "now"},
+      "ranked_season_mode_record": {"matches": 14, "wins": 7, "losses": 7, "kills": 40, "deaths": 28, "kd": 1.43, "wr": 50, "hs": 49, "kpm": 0.8, "season": "now"}
+    }
+    """;
+
+    [Fact]
+    public void Profile_reads_ranks_and_reputation_ban()
+    {
+        var player = StatsParser.Player(JsonRead.ParseObj(Profile), null);
+        Assert.Equal("Gold II", player.Flex!.Name);
+        Assert.Equal(3612, player.Flex.Rp);
+        Assert.Equal("Silver I", player.Solo!.Name);
+        Assert.False(player.Bans.UbisoftActive);
+        Assert.True(player.Bans.ReputationListed);
+        Assert.Contains("reputation.gg/players/Nordwind/", player.Bans.ReputationProfileUrl);
+        Assert.Equal(1.43, player.Ranked!.Kd);
+    }
+
+    [Fact]
+    public void Match_splits_teams_and_marks_unknown()
+    {
+        const string json = """
+        {
+          "id": "m1", "map": "club-house", "playlist": "ranked",
+          "started_at": "2025-07-14T18:20:31Z", "ended_at": "2025-07-14T18:42:10Z",
+          "scores": [4, 2],
+          "profiles": [],
+          "player_summaries": [
+            {"profile_id": "p1", "username": "Alpha", "team": 0, "kills": 6, "deaths": 4, "hidden": false},
+            {"profile_id": "p2", "username": "Secret", "team": 1, "kills": 1, "deaths": 5, "hidden": true}
+          ],
+          "rounds": [{"winner": 0, "side": "attack"}]
+        }
+        """;
+        var match = StatsParser.FromMatch(json, null, "p1");
+        Assert.Equal("Alpha", match.TeamA[0].Name);
+        Assert.True(match.TeamA[0].IsSelf);
+        Assert.Equal("?", match.TeamB[0].Name);
+        Assert.True(match.TeamB[0].Unknown);
+        Assert.Equal("W", match.Rounds[0].Result);
+        Assert.Equal("ATK", match.Rounds[0].Side);
+        Assert.Equal("6", match.TeamA[0].Kills);
+    }
+}
+
+public class GameProfileTests
+{
+    [Fact]
+    public void Discover_reads_uuid_folders_and_copy_backs_up_the_target()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "siegeslim-test-" + Guid.NewGuid().ToString("N"));
+        var sourceId = Guid.NewGuid().ToString();
+        var targetId = Guid.NewGuid().ToString();
+        var sourceDir = Path.Combine(root, sourceId);
+        var targetDir = Path.Combine(root, targetId);
+        Directory.CreateDirectory(sourceDir);
+        Directory.CreateDirectory(targetDir);
+        File.WriteAllText(Path.Combine(sourceDir, "GameSettings.ini"), "[DISPLAY]\nBrightness=50\n");
+        File.WriteAllText(Path.Combine(targetDir, "GameSettings.ini"), "[DISPLAY]\nBrightness=10\n");
+        try
+        {
+            var found = GameProfiles.Discover(root);
+            Assert.Equal(2, found.Count);
+            Assert.Contains(found, p => p.Id == sourceId.ToLowerInvariant() && p.HasIni);
+            GameProfiles.CopyIni(Path.Combine(sourceDir, "GameSettings.ini"), targetDir);
+            Assert.Contains("Brightness=50", File.ReadAllText(Path.Combine(targetDir, "GameSettings.ini")));
+            Assert.NotEmpty(Directory.GetFiles(targetDir, "GameSettings.ini.bak-*"));
+            Assert.True(GameProfiles.IsInsideRoot(root, targetDir));
+            Assert.False(GameProfiles.IsInsideRoot(root, Path.GetTempPath()));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}
+
+public class RollbackTests
+{
+    static RankSample Sample(int? rp, int wins, int losses, int matches, params string[] ids) => new()
+    {
+        At = DateTimeOffset.Parse("2026-12-01T00:00:00Z"),
+        Rp = rp,
+        Wins = wins,
+        Losses = losses,
+        Matches = matches,
+        LatestMatchId = ids.FirstOrDefault(),
+        RecentMatchIds = [.. ids],
+    };
+
+    [Fact]
+    public void A_new_win_is_not_a_rollback()
+    {
+        var signal = RollbackDetect.Compare(Sample(3200, 10, 8, 18, "a"), Sample(3240, 11, 8, 19, "b", "a"));
+        Assert.Null(signal);
+    }
+
+    [Fact]
+    public void Rp_restored_without_a_new_match_is_a_rollback()
+    {
+        var signal = RollbackDetect.Compare(Sample(3200, 10, 8, 18, "a"), Sample(3275, 10, 8, 18, "a"));
+        Assert.NotNull(signal);
+        Assert.Equal(75, signal!.RpDelta);
+        Assert.Empty(signal.MissingMatchIds);
+    }
+
+    [Fact]
+    public void A_missing_match_and_a_reversed_loss_is_a_rollback()
+    {
+        var signal = RollbackDetect.Compare(Sample(3100, 10, 9, 19, "b", "a"), Sample(3148, 10, 8, 18, "a"));
+        Assert.NotNull(signal);
+        Assert.Contains("b", signal!.MissingMatchIds);
+        Assert.Equal(-1, signal.LossesDelta);
+        Assert.Equal(48, signal.RpDelta);
+    }
+
+    [Fact]
+    public void Confirmed_when_one_banned_player_is_on_a_complete_api_roster_that_disappeared()
+    {
+        var signal = RollbackDetect.Compare(Sample(3100, 10, 9, 19, "b"), Sample(3148, 10, 8, 18))!;
+        var roster = new StoredRoster
+        {
+            MatchKey = "b",
+            Map = "Bank",
+            Playlist = "Ranked",
+            Score = "7-5",
+            Source = "api",
+            Complete = true,
+            PlayedAt = DateTimeOffset.Parse("2026-12-12T18:00:00Z"),
+            Players = [new RosterPlayer { Name = "me", Self = true }, new RosterPlayer { Name = "mira.k", ProfileId = "p-mira" }],
+        };
+        var finding = RollbackExplain.Explain(signal, [roster], [new BanSnapshot { Name = "mira.k", ProfileId = "p-mira", UbisoftBanned = true }]);
+        Assert.Equal(AttributionCertainty.Confirmed, finding.Certainty);
+        Assert.Contains("mira.k", finding.Headline);
+        Assert.Contains("Bank", finding.Headline);
+        Assert.Equal("p-mira", finding.PlayerId);
+    }
+
+    [Fact]
+    public void Incomplete_roster_is_labeled_likely()
+    {
+        var signal = RollbackDetect.Compare(Sample(3100, 10, 9, 19, "b"), Sample(3148, 10, 8, 18))!;
+        var roster = new StoredRoster
+        {
+            MatchKey = "b",
+            Map = "Bank",
+            Source = "ocr",
+            Complete = false,
+            PlayedAt = DateTimeOffset.Parse("2026-12-12T18:00:00Z"),
+            Players = [new RosterPlayer { Name = "mira.k", ProfileId = "p-mira" }],
+        };
+        var finding = RollbackExplain.Explain(signal, [roster], [new BanSnapshot { Name = "mira.k", ProfileId = "p-mira", ReputationListed = true }]);
+        Assert.Equal(AttributionCertainty.Likely, finding.Certainty);
+        Assert.StartsWith("Likely", finding.Headline);
+    }
+
+    [Fact]
+    public void No_banned_account_stays_unknown()
+    {
+        var signal = RollbackDetect.Compare(Sample(3000, 4, 4, 8, "a"), Sample(3040, 4, 4, 8, "a"))!;
+        var finding = RollbackExplain.Explain(signal, [], []);
+        Assert.Equal(AttributionCertainty.Unknown, finding.Certainty);
+        Assert.Contains("No stored roster", finding.Headline);
+    }
+
+    [Fact]
+    public void Avatar_url_uses_the_profile_id()
+    {
+        var url = AvatarUrls.ForProfile("0b95544b-0228-49a7-b338-6d15cfbc3d6a");
+        Assert.Equal("https://ubisoft-avatars.akamaized.net/0b95544b-0228-49a7-b338-6d15cfbc3d6a/default_146_146.png", url);
+        Assert.Null(AvatarUrls.ForProfile("not-a-guid"));
+    }
+
+    [Fact]
+    public void Absence_of_a_reputation_entry_is_not_called_clean()
+    {
+        Assert.Equal("No active Ubisoft ban", BanLabels.Profile(new BanInfo()));
+        Assert.Equal("", BanLabels.Row(false, false));
+        Assert.Equal("Rep", BanLabels.Row(false, true));
+    }
+}
+
+public class HistoryTests
+{
+    [Fact]
+    public void Snapshots_are_stored_locally()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siegeslim-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(path);
+        store.Remember("p1", new PlayerHeader
+        {
+            ProfileId = "p1",
+            Username = "Me",
+            Level = 40,
+            Flex = new RankChip { Slug = "gold", Name = "Gold", Rp = 3000 },
+            Ranked = new RateLine { Kd = 1.2, Wr = 55, Matches = 10 },
+        });
+        var rows = store.History("p1");
+        Assert.Single(rows);
+        Assert.Equal(3000, rows[0].RankPoints);
+        Assert.Equal(1.2, rows[0].Kd);
+    }
+}
+
+public class StatsCcHistoryTests
+{
+    const string Jump = "11111111-1111-1111-1111-111111111111";
+    const string Bleed = "22222222-2222-2222-2222-222222222222";
+    const string Mira = "44444444-4444-4444-4444-444444444444";
+    const string Match = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1";
+
+    [Fact]
+    public void Old_username_stays_on_the_profile_id()
+    {
+        var parsed = StatsCcHistory.TryParse(Sample(Jump, "jumpmaster-", "SincereJoya", Match, team: 1), "ignored.json");
+        Assert.NotNull(parsed);
+        Assert.Equal(Jump, parsed!.OwnerId);
+        Assert.Equal("Bank", parsed.Roster.Map);
+        Assert.Equal("Ranked", parsed.Roster.Playlist);
+        Assert.Equal("7-4", parsed.Roster.Score);
+        Assert.Equal(Match, parsed.Roster.MatchKey);
+        Assert.Equal(new DateTimeOffset(2026, 12, 16, 22, 40, 34, 653, TimeSpan.Zero), parsed.Roster.PlayedAt);
+        var self = Assert.Single(parsed.Roster.Players, p => p.Self);
+        Assert.Equal(Jump, self.ProfileId);
+        Assert.Equal("SincereJoya", self.Name);
+        Assert.Equal(1, self.Team);
+        var enemy = Assert.Single(parsed.Roster.Players, p => !p.Self);
+        Assert.Equal(Mira, enemy.ProfileId);
+        Assert.Equal(0, enemy.Team);
+    }
+
+    [Fact]
+    public void Filename_supplies_the_date_and_match_id()
+    {
+        var json = """
+        {
+          "localProfile": { "id": "11111111-1111-1111-1111-111111111111", "username": "jumpmaster-" },
+          "match": { "map": { "name": { "value": "Club House" } }, "playlist": "ranked" },
+          "players": [ { "profileId": "11111111-1111-1111-1111-111111111111", "username": "jumpmaster-", "team": "0" } ]
+        }
+        """;
+        var parsed = StatsCcHistory.TryParse(json, "2026-03-27T01--02--03.000Z__bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2.json");
+        Assert.NotNull(parsed);
+        Assert.Equal("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2", parsed!.Roster.MatchKey);
+        Assert.Equal("Club House", parsed.Roster.Map);
+        Assert.Equal(new DateTimeOffset(2026, 3, 27, 1, 2, 3, TimeSpan.Zero), parsed.Roster.PlayedAt);
+    }
+
+    [Fact]
+    public void Malformed_empty_and_duplicate_files_are_skipped()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "siegeslim-hist-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var db = Path.Combine(dir, "siege.db");
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "2026-12-16T22--40--34.653Z__" + Match + ".json"), Sample(Jump, "jumpmaster-", "SincereJoya", Match, team: 1));
+            File.WriteAllText(Path.Combine(dir, "again.json"), Sample(Jump, "SincereJoya", "jumpmaster-", Match, team: 1, extra: false));
+            File.WriteAllText(Path.Combine(dir, "bleed.json"), Sample(Bleed, "bleedchan", "bleedchan", "cccccccc-cccc-cccc-cccc-ccccccccccc3", team: 0));
+            File.WriteAllText(Path.Combine(dir, "empty.json"), "");
+            File.WriteAllText(Path.Combine(dir, "broken.json"), "{");
+            File.WriteAllText(Path.Combine(dir, "nobody.json"), """{"status":"ended","localProfile":{"username":"jumpmaster-"}}""");
+            using (var store = new LocalStore(db))
+            {
+                var result = StatsCcHistory.ImportFolder(dir, store);
+                Assert.Equal(6, result.Files);
+                Assert.Equal(2, result.Imported);
+                Assert.Equal(1, result.Duplicates);
+                Assert.Equal(3, result.Skipped);
+                Assert.Equal(2, result.Accounts);
+                Assert.Contains("Nothing was uploaded", result.Summary());
+                var jump = store.Rosters(Jump);
+                Assert.Single(jump);
+                Assert.Equal("statscc", jump[0].Source);
+                Assert.Equal("SincereJoya", jump[0].Players.Single(p => p.Self).Name);
+                Assert.Single(store.Rosters(Bleed));
+                Assert.Empty(store.Rosters("SincereJoya"));
+                Assert.Empty(store.Rosters("jumpmaster-"));
+            }
+            using (var store = new LocalStore(db))
+            {
+                var again = StatsCcHistory.ImportFolder(dir, store);
+                Assert.Equal(0, again.Imported);
+                Assert.Equal(3, again.Duplicates);
+                Assert.Single(store.Rosters(Jump));
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Imported_roster_can_name_a_banned_opponent_without_calling_it_confirmed()
+    {
+        var roster = StatsCcHistory.TryParse(Sample(Jump, "jumpmaster-", "jumpmaster-", Match, team: 0, full: true), "x.json")!.Roster;
+        Assert.True(roster.Complete);
+        var signal = new RollbackSignal
+        {
+            RpDelta = 48,
+            MissingMatchIds = [Match],
+            Reason = "A ranked match disappeared from the recent history SiegeMaster had stored.",
+        };
+        var bans = new List<BanSnapshot> { new() { ProfileId = Mira, Name = "mira.k", UbisoftBanned = true } };
+        var finding = RollbackExplain.Explain(signal, [roster], bans);
+        Assert.Equal(AttributionCertainty.Likely, finding.Certainty);
+        Assert.Equal(Mira, finding.PlayerId);
+        Assert.Contains("mira.k", finding.Headline);
+    }
+
+    static string Sample(string owner, string profileName, string playerName, string match, int team, bool extra = true, bool full = false)
+    {
+        var players = new List<string>
+        {
+            $$"""{ "profileId": "{{owner}}", "username": "{{playerName}}", "team": {{team}} }""",
+        };
+        if (extra)
+            players.Add($$"""{ "profileId": "{{Mira}}", "username": "mira.k", "team": {{(team == 0 ? 1 : 0)}} }""");
+        if (full)
+        {
+            for (var i = 0; i < 8; i++)
+                players.Add($$"""{ "profileId": "55555555-5555-5555-5555-55555555555{{i}}", "username": "p{{i}}", "team": {{i % 2}} }""");
+        }
+        return $$"""
+        {
+          "status": "ended",
+          "localProfileId": "{{owner}}",
+          "localProfile": {
+            "id": "{{owner}}",
+            "username": "{{profileName}}",
+            "platform": "uplay",
+            "level": 200,
+            "username_history": ["SincereJoya", "{{profileName}}"]
+          },
+          "startedQueuingAt": "2026-12-16T22:30:00.000Z",
+          "match": {
+            "id": "{{match}}",
+            "map": "bank",
+            "playlist": "ranked",
+            "scores": [4, 7],
+            "ended_at": "2026-12-16T22:40:34.653Z"
+          },
+          "players": [ {{string.Join(", ", players)}} ],
+          "activeOperatorBans": [],
+          "overlayProfiles": {},
+          "squadIds": []
+        }
+        """;
+    }
+}

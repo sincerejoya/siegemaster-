@@ -1,0 +1,174 @@
+namespace SiegeSlim.Core;
+
+public static class ScoreboardText
+{
+    static readonly HashSet<string> Noise = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "attack", "attacker", "attackers", "defense", "defence", "defender", "defenders",
+        "atk", "def", "round", "rounds", "match", "point", "overtime", "preparation",
+        "ranked", "unranked", "casual", "quick", "standard", "arcade", "deathmatch",
+        "playlist", "scoreboard", "career", "operator", "operators", "kills", "deaths",
+        "assists", "ping", "team", "blue", "orange", "your", "enemy", "enemies",
+        "victory", "defeat", "draw", "mvp", "ace", "clutch", "plant", "defuse",
+        "reinforcement", "drone", "menu", "settings", "report", "mute", "vote",
+        "surrender", "friendly", "fire", "bomb", "secure", "hostage", "rank", "level",
+        "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion",
+        "flex", "solo", "duo", "kd", "kpm", "hs", "wr", "rp", "pc", "psn", "xbox",
+    };
+
+    public static IReadOnlyList<string> ParsePasted(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var parts = text.Split([',', '\n', '\r', '\t', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return Dedupe(parts.Select(Clean));
+    }
+
+    public static IReadOnlyList<string> ExtractNames(string? ocr)
+    {
+        if (string.IsNullOrWhiteSpace(ocr)) return [];
+        var alone = new List<string>();
+        var extra = new List<string>();
+        foreach (var rawLine in ocr.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0) continue;
+            var tokens = line.Split([' ', '\t', '|', '·'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(Clean)
+                .Where(IsName)
+                .ToList();
+            if (tokens.Count == 1) alone.Add(tokens[0]);
+            else extra.AddRange(tokens);
+        }
+        return Dedupe(alone.Concat(extra)).Take(10).ToList();
+    }
+
+    /// <summary>
+    /// Picks one stored or searched name for an OCR token.
+    /// A tie between two different close names returns no match.
+    /// </summary>
+    public static bool TryMatch(string observed, IReadOnlyList<(string Name, string? ProfileId)> known, out string name, out string? profileId, out bool fuzzy)
+    {
+        name = observed;
+        profileId = null;
+        fuzzy = false;
+        var bestDist = int.MaxValue;
+        string? bestName = null;
+        string? bestId = null;
+        var contenders = 0;
+        foreach (var (candidate, id) in known)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            var dist = NameDistance(observed, candidate);
+            var limit = MatchLimit(observed, candidate);
+            if (dist < 0 || dist > limit) continue;
+            if (bestName is not null && candidate.Equals(bestName, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(bestId) && !string.IsNullOrWhiteSpace(id)) bestId = id;
+                continue;
+            }
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestName = candidate;
+                bestId = id;
+                contenders = 1;
+            }
+            else if (dist == bestDist)
+            {
+                contenders++;
+            }
+        }
+        if (bestName is null || (contenders > 1 && bestDist > 0)) return false;
+        name = bestName;
+        profileId = string.IsNullOrWhiteSpace(bestId) ? null : bestId;
+        fuzzy = bestDist > 0;
+        return true;
+    }
+
+    public static int NameDistance(string observed, string candidate)
+    {
+        var left = Normalize(observed);
+        var right = Normalize(candidate);
+        if (left.Length == 0 || right.Length == 0) return -1;
+        if (left == right) return 0;
+        return Levenshtein(left, right);
+    }
+
+    public static string Normalize(string name)
+    {
+        var buffer = new System.Text.StringBuilder(name.Length);
+        foreach (var c in name.Trim().ToLowerInvariant())
+        {
+            var mapped = c switch
+            {
+                '0' => 'o',
+                '1' or '|' or '!' => 'l',
+                _ => c,
+            };
+            if (char.IsLetterOrDigit(mapped) || mapped is '.' or '_' or '-') buffer.Append(mapped);
+        }
+        return buffer.ToString();
+    }
+
+    static int MatchLimit(string observed, string candidate)
+    {
+        var length = Math.Max(Normalize(observed).Length, Normalize(candidate).Length);
+        return length <= 4 ? 1 : 2;
+    }
+
+    static int Levenshtein(string left, string right)
+    {
+        var rows = left.Length + 1;
+        var cols = right.Length + 1;
+        var prev = new int[cols];
+        var curr = new int[cols];
+        for (var x = 0; x < cols; x++) prev[x] = x;
+        for (var y = 1; y < rows; y++)
+        {
+            curr[0] = y;
+            for (var x = 1; x < cols; x++)
+            {
+                var cost = left[y - 1] == right[x - 1] ? 0 : 1;
+                curr[x] = Math.Min(Math.Min(curr[x - 1] + 1, prev[x] + 1), prev[x - 1] + cost);
+            }
+            (prev, curr) = (curr, prev);
+        }
+        return prev[cols - 1];
+    }
+
+    public static string Clean(string token)
+    {
+        token = token.Trim().Trim('"', '\'', '[', ']', '(', ')', '{', '}', ',', '.', ':', ';');
+        while (token.Length > 0 && char.IsDigit(token[0]) && token.Contains('.'))
+            return "";
+        return token;
+    }
+
+    public static bool IsName(string name)
+    {
+        if (name.Length is < 2 or > 20) return false;
+        if (Noise.Contains(name)) return false;
+        if (name.All(char.IsDigit)) return false;
+        if (double.TryParse(name, out _)) return false;
+        var letters = 0;
+        foreach (var c in name)
+        {
+            if (char.IsLetter(c)) letters++;
+            else if (char.IsDigit(c) || c is '.' or '_' or '-' or '[' or ']') continue;
+            else return false;
+        }
+        return letters >= 2;
+    }
+
+    static List<string> Dedupe(IEnumerable<string> names)
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !seen.Add(name)) continue;
+            list.Add(name);
+        }
+        return list;
+    }
+}
