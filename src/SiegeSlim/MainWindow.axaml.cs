@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SkinTheme.ApplyWindow(this);
         SiegeSlim.Controls.MotionBehaviors.Attach(this);
         Activated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = true;
         Deactivated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = false;

@@ -22,7 +22,11 @@ public sealed class SkillBoard
     public double? Hs { get; init; }
 
     public RankChip RankChip => UbiRanks.Chip(Rank, RankPoints, TopRankPosition);
-    public RankChip MaxChip => UbiRanks.Chip(MaxRank, MaxRankPoints);
+    public RankChip MaxChip => UbiRanks.Chip(MaxRank, MaxRankPoints, PeakPlace);
+    public int PeakPlace =>
+        TopRankPosition > 0 && (MaxRank >= 36 || MaxRankPoints >= 4500 || Rank >= 36 || RankPoints >= 4500)
+            ? TopRankPosition
+            : 0;
     public RateLine Rates => new()
     {
         Matches = Wins + Losses + Abandons,
@@ -34,7 +38,9 @@ public sealed class SkillBoard
         Kd = Math.Round(Kills / (double)Math.Max(1, Deaths), 2),
         Wr = Wins + Losses == 0 ? null : Math.Round(100.0 * Wins / (Wins + Losses), 2),
         Hs = Hs,
-        Kpm = Rounds > 0 ? Math.Round(Kills / (double)Rounds, 2) : null,
+        Kpm = Wins + Losses > 0 || Kills > 0
+            ? Math.Round(Kills / (double)Math.Max(1, Wins + Losses), 2)
+            : null,
     };
 }
 
@@ -82,6 +88,19 @@ public static class UbiSkillParser
         return Boards(root, "platform_families_archived_profiles");
     }
 
+    public static readonly string[] FlexBoards = ["ranked", "pvp_ranked", "ranked_flex"];
+    public static readonly string[] SoloBoards = ["ranked_solo", "ranked-solo", "solo_duo", "solo-duo", "pvp_ranked_solo", "ranked_soloduo"];
+
+    public static SkillBoard? BoardAny(IEnumerable<SkillBoard> boards, string profileId, string family, IReadOnlyList<string> boardIds)
+    {
+        foreach (var boardId in boardIds)
+        {
+            var hit = Board(boards, profileId, family, boardId);
+            if (hit is not null) return hit;
+        }
+        return null;
+    }
+
     public static SkillBoard? Board(IEnumerable<SkillBoard> boards, string profileId, string family, string boardId) =>
         boards.FirstOrDefault(b =>
             b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)
@@ -94,9 +113,8 @@ public static class UbiSkillParser
     public static PlayerHeader Header(UbiProfileRef profile, IReadOnlyList<SkillBoard> boards, int level = 0, double? hs = null, BanInfo? bans = null)
     {
         var family = profile.Platform == "pc" ? "pc" : "console";
-        var flex = Board(boards, profile.ProfileId, family, "ranked");
-        var solo = Board(boards, profile.ProfileId, family, "ranked_solo")
-            ?? Board(boards, profile.ProfileId, family, "ranked-solo");
+        var flex = BoardAny(boards, profile.ProfileId, family, FlexBoards);
+        var solo = BoardAny(boards, profile.ProfileId, family, SoloBoards);
         return new PlayerHeader
         {
             ProfileId = profile.ProfileId,
@@ -108,11 +126,56 @@ public static class UbiSkillParser
             Bans = bans ?? new BanInfo { ReputationProfileUrl = ReputationLinks.Profile(profile.Name, profile.ProfileId) },
             Flex = flex?.RankChip,
             Solo = solo?.RankChip,
-            MaxFlex = flex?.MaxChip,
+            MaxFlex = LifetimePeak(profile.ProfileId, family, boards) ?? flex?.MaxChip,
             MaxSolo = solo?.MaxChip,
             Ranked = flex?.Rates,
             RankedSolo = solo?.Rates,
+            SeasonId = flex?.SeasonId ?? solo?.SeasonId ?? 0,
+            SeasonLabel = (flex?.SeasonId ?? solo?.SeasonId ?? 0) > 0
+                ? "Season " + (flex?.SeasonId ?? solo?.SeasonId)
+                : "This season",
         };
+    }
+
+    public static RankChip? LifetimePeak(string profileId, string family, IEnumerable<SkillBoard> current, IEnumerable<SkillBoard>? archived = null)
+    {
+        var boards = current.Concat(archived ?? []).Where(b =>
+            b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)
+            && FlexBoards.Contains(b.BoardId, StringComparer.OrdinalIgnoreCase)
+            && (b.PlatformFamily.Equals(family, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(b.PlatformFamily)))
+            .ToList();
+        if (boards.Count == 0)
+        {
+            boards = current.Concat(archived ?? []).Where(b =>
+                b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)
+                && FlexBoards.Contains(b.BoardId, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
+        var bestRank = 0;
+        var bestRp = 0;
+        var bestPlace = 0;
+        foreach (var board in boards)
+        {
+            Consider(board.MaxRank, board.MaxRankPoints, board.PeakPlace);
+            Consider(board.Rank, board.RankPoints, board.TopRankPosition);
+        }
+        if (bestRank <= 0 && bestRp <= 0) return null;
+        var champ = bestRank >= 36 || bestRp >= 4500;
+        return UbiRanks.Chip(bestRank, bestRp, champ && bestPlace > 0 ? bestPlace : 0);
+
+        void Consider(int rank, int rp, int place)
+        {
+            if (rank <= 0 && rp <= 0) return;
+            var better = rank > bestRank || (rank == bestRank && rp > bestRp);
+            if (!better && !(rank == bestRank && rp == bestRp)) 
+            {
+                if ((bestRank >= 36 || bestRp >= 4500) && place > 0 && (bestPlace <= 0 || place < bestPlace) && (rank >= 36 || rp >= 4500))
+                    bestPlace = place;
+                return;
+            }
+            bestRank = rank;
+            bestRp = rp;
+            bestPlace = place > 0 ? place : 0;
+        }
     }
 
     public static List<SeasonRow> Seasons(string profileId, IReadOnlyList<SkillBoard> archived, SkillBoard? currentFlex, SkillBoard? currentSolo)
@@ -130,7 +193,7 @@ public static class UbiSkillParser
         {
             var flex = archived.FirstOrDefault(b => b.SeasonId == season && b.BoardId == "ranked" && b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
                 ?? (currentFlex?.SeasonId == season ? currentFlex : null);
-            var solo = archived.FirstOrDefault(b => b.SeasonId == season && (b.BoardId is "ranked_solo" or "ranked-solo") && b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
+            var solo = archived.FirstOrDefault(b => b.SeasonId == season && SoloBoards.Contains(b.BoardId, StringComparer.OrdinalIgnoreCase) && b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
                 ?? (currentSolo?.SeasonId == season ? currentSolo : null);
             rows.Add(new SeasonRow
             {
@@ -165,14 +228,38 @@ public static class UbiSkillParser
         try
         {
             var root = JsonRead.ParseObj(json);
-            return JsonRead.Dbl(root, "headshotAccuracy")
-                ?? JsonRead.Dbl(root, "hs")
-                ?? JsonRead.Dbl(root["stats"] as JsonObject, "headshotAccuracy");
+            return FindHeadshot(root);
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or FormatException)
         {
             return null;
         }
+    }
+
+    static double? FindHeadshot(JsonNode? node)
+    {
+        if (node is JsonObject o)
+        {
+            var direct = JsonRead.Dbl(o, "headshotAccuracy")
+                ?? JsonRead.Dbl(o, "headshot_accuracy")
+                ?? JsonRead.Dbl(o, "headshotPercentage")
+                ?? JsonRead.Dbl(o, "hs");
+            if (direct is not null) return direct;
+            foreach (var kv in o)
+            {
+                var nested = FindHeadshot(kv.Value);
+                if (nested is not null) return nested;
+            }
+        }
+        else if (node is JsonArray arr)
+        {
+            foreach (var item in arr)
+            {
+                var nested = FindHeadshot(item);
+                if (nested is not null) return nested;
+            }
+        }
+        return null;
     }
 
     static List<SkillBoard> Boards(JsonObject root, string familyKey)

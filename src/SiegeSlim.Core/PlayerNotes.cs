@@ -97,13 +97,11 @@ public sealed class PlayerNotesStore
                 .OrderByDescending(n => n.LastSeen)
                 .FirstOrDefault();
             if (previous is null) return new NameChange();
-            var tip = string.Join('\n', matchNames.OrderBy(n => n.FirstSeen).Select(n =>
-                n.Name + " · " + n.FirstSeen.ToLocalTime().ToString("MMM d yyyy") + " – " + n.LastSeen.ToLocalTime().ToString("MMM d yyyy")));
             return new NameChange
             {
                 Changed = true,
                 Badge = "Changed name · aka " + previous.Name,
-                Tip = tip,
+                Tip = "Played as " + previous.Name + " · Last played " + previous.LastSeen.ToLocalTime().ToString("MMM d, yyyy"),
             };
         }
     }

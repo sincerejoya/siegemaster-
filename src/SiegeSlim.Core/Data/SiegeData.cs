@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace SiegeSlim.Core;
 
 public interface ISiegeData
@@ -18,6 +20,8 @@ public interface ISiegeData
     Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct);
     Task<ProfilePageData> ProfileAsync(string profileId, CancellationToken ct);
     Task<PlayerHeader> HeaderAsync(string profileId, CancellationToken ct);
+    Task<PlayerHeader> RefreshHeaderAsync(string profileId, CancellationToken ct);
+    Task<BanInfo?> LookupBansAsync(string profileId, CancellationToken ct);
     Task<HomeDashboard> HomeAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct);
     Task<IReadOnlyList<MatchListItem>> MatchesAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct);
     Task<IReadOnlyList<OperatorStat>> OperatorsAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct);
@@ -318,6 +322,29 @@ public sealed class SiegeData : ISiegeData
     {
         var page = await ProfileAsync(profileId, ct).ConfigureAwait(false);
         return page.Header;
+    }
+
+    public async Task<PlayerHeader> RefreshHeaderAsync(string profileId, CancellationToken ct)
+    {
+        _headers.Remove(profileId);
+        return await LoadHeaderAsync(profileId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<BanInfo?> LookupBansAsync(string profileId, CancellationToken ct)
+    {
+        if (!UseStatsCc || string.IsNullOrWhiteSpace(profileId)) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+        try
+        {
+            var cat = await CatalogAsync(timeout.Token).ConfigureAwait(false);
+            var json = await CachedStatsProfile(profileId, timeout.Token).ConfigureAwait(false);
+            return StatsParser.Player(JsonRead.ParseObj(json), cat).Bans;
+        }
+        catch (Exception ex) when (ex is ApiException or OperationCanceledException or TimeoutException or HttpRequestException or JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task<ProfilePageData> ProfileAsync(string profileId, CancellationToken ct)
@@ -659,9 +686,10 @@ public sealed class SiegeData : ISiegeData
                     var header = UbiSkillParser.Header(profile, boards);
                     if (header.Ranked is null && boards.Count > 0)
                         header = UbiSkillParser.Header(profile, boards, 0, boards.FirstOrDefault(b => b.BoardId == "ranked")?.Hs);
+                    header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards) ?? header.MaxFlex;
                     resolved[profile.Name] = Remember(header);
                 }
-                await EnrichHeadersAsync(session, found, resolved, ct).ConfigureAwait(false);
+                await EnrichHeadersAsync(session, found, resolved, boards, ct).ConfigureAwait(false);
             }
             catch (ApiException) { /* Arenyze or local names can still fill the board */ }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* keep names even if the batch timed out */ }
@@ -685,8 +713,11 @@ public sealed class SiegeData : ISiegeData
         return StatsParser.FromNames(rows, source, status);
     }
 
-    async Task EnrichHeadersAsync(UbiSession session, List<UbiProfileRef> found, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
+    async Task EnrichHeadersAsync(UbiSession session, List<UbiProfileRef> found, Dictionary<string, PlayerHeader> resolved, IReadOnlyList<SkillBoard> current, CancellationToken ct)
     {
+        using var archiveWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        archiveWait.CancelAfter(TimeSpan.FromSeconds(3));
+        var archiveTask = _ubi.ArchivedSafeAsync(session, found.Select(p => p.ProfileId).ToList(), archiveWait.Token);
         var tasks = found.Select(async profile =>
         {
             using var slow = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -704,6 +735,17 @@ public sealed class SiegeData : ISiegeData
             catch (ApiException) { /* optional enrichment must not drop the lobby */ }
         });
         await Task.WhenAll(tasks).ConfigureAwait(false);
+        List<SkillBoard> archived = [];
+        try { archived = await archiveTask.ConfigureAwait(false); }
+        catch (OperationCanceledException) { /* lifetime peak stays on current-season max */ }
+        if (archived.Count == 0) return;
+        foreach (var profile in found)
+        {
+            if (!resolved.TryGetValue(profile.Name, out var header)) continue;
+            var peak = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", current, archived);
+            if (peak is not null) header.MaxFlex = peak;
+            resolved[profile.Name] = Remember(header);
+        }
     }
 
     async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string platformType, CancellationToken ct)
@@ -812,7 +854,12 @@ public sealed class SiegeData : ISiegeData
                     var boards = await _ubi.FullProfilesAsync(session, [profileId], ct).ConfigureAwait(false);
                     var level = await _ubi.LevelSafeAsync(session, profileId, ct).ConfigureAwait(false);
                     var hs = await _ubi.SummarySafeAsync(session, profileId, profile.Platform, ct).ConfigureAwait(false);
-                    return Remember(UbiSkillParser.Header(profile, boards, level, hs));
+                    using var archiveWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    archiveWait.CancelAfter(TimeSpan.FromSeconds(3));
+                    var archived = await _ubi.ArchivedSafeAsync(session, [profileId], archiveWait.Token).ConfigureAwait(false);
+                    var header = UbiSkillParser.Header(profile, boards, level, hs);
+                    header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards, archived) ?? header.MaxFlex;
+                    return Remember(header);
                 }
             }
             catch (ApiException) { /* optional sources next */ }

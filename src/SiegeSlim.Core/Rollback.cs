@@ -13,6 +13,8 @@ public sealed class RankSample
     public int Matches { get; init; }
     public string? LatestMatchId { get; init; }
     public List<string> RecentMatchIds { get; init; } = [];
+    public string SeasonKey { get; init; } = "";
+    public string SeasonLabel { get; init; } = "";
 }
 
 public sealed class RollbackSignal
@@ -71,6 +73,8 @@ public sealed class RollbackFinding
     public string? PlayerName { get; init; }
     public string? MatchKey { get; init; }
     public string? MatchLabel { get; init; }
+    public int RpDelta { get; init; }
+    public string SeasonLabel { get; init; } = "";
 }
 
 public static class RollbackDetect
@@ -90,8 +94,10 @@ public static class RollbackDetect
         var recordReversed = winsDelta < 0 || lossesDelta < 0 || matchesDelta < 0 || missing.Count > 0;
         var rpWithoutMatch = previous.Rp is not null && current.Rp is not null && rpDelta != 0
             && !newMatch && missing.Count == 0 && winsDelta == 0 && lossesDelta == 0 && matchesDelta == 0;
+        var seasonChanged = !string.IsNullOrWhiteSpace(previous.SeasonKey) && !string.IsNullOrWhiteSpace(current.SeasonKey)
+            && !previous.SeasonKey.Equals(current.SeasonKey, StringComparison.OrdinalIgnoreCase);
 
-        if (!recordReversed && !rpWithoutMatch) return null;
+        if (seasonChanged || (!recordReversed && !rpWithoutMatch)) return null;
 
         var reason = missing.Count > 0
             ? "A ranked match disappeared from the recent history SiegeMaster had stored."
@@ -124,7 +130,15 @@ public static class RollbackDetect
             Matches = ranked?.Matches ?? 0,
             LatestMatchId = ids.FirstOrDefault(),
             RecentMatchIds = ids,
+            SeasonKey = SeasonKey(header),
+            SeasonLabel = SeasonNotifications.Label(header),
         };
+    }
+
+    public static string SeasonKey(PlayerHeader header)
+    {
+        if (header.SeasonId > 0) return header.SeasonId.ToString();
+        return string.IsNullOrWhiteSpace(header.SeasonLabel) ? "" : header.SeasonLabel.Trim();
     }
 
     static HashSet<string> Ids(IEnumerable<string> ids) =>

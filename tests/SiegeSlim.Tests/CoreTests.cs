@@ -923,6 +923,9 @@ public class UbisoftBackendTests
         Assert.Equal("Champion I", UbiRanks.Chip(36, 4900).Name);
         Assert.Equal("Champion II", UbiRanks.Chip(39, 4800).Name);
         Assert.Contains("#12", UbiRanks.Chip(40, 5000, 12).Name);
+        Assert.Contains("#142", UbiRanks.Chip(36, 4600, 142).Name);
+        Assert.DoesNotContain("#", UbiRanks.Chip(36, 4600, 0).Name);
+        Assert.DoesNotContain("#", UbiRanks.Chip(21, 3035, 12).Name);
     }
 
     [Fact]
@@ -1010,7 +1013,26 @@ public class UbisoftBackendTests
         var session = new UbiSession { Ticket = "ticket", SessionId = "sid" };
         Assert.Equal(0, await client.LevelSafeAsync(session, "p1", CancellationToken.None));
         Assert.Null(await client.SummarySafeAsync(session, "p1", "pc", CancellationToken.None));
-        Assert.Contains(handler.Requests, r => r.Headers.Contains("Expiration") || r.RequestUri!.AbsolutePath.Contains("public_profile"));
+        Assert.Contains(handler.Requests, r => r.RequestUri!.Host.Contains("datadev", StringComparison.OrdinalIgnoreCase) || r.RequestUri!.AbsolutePath.Contains("public_profile"));
+        Assert.DoesNotContain(handler.Requests, r => r.Headers.TryGetValues("Ubi-AppId", out var ids) && ids.Contains("39baebad-39e5-4552-8c25-2c9b919064e2"));
+    }
+
+    [Fact]
+    public async Task Summary_reads_headshot_from_datadev_playerstats()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            if (req.RequestUri!.Host.Contains("datadev", StringComparison.OrdinalIgnoreCase))
+                return """{"headshotAccuracy":0.47}""";
+            return "{}";
+        });
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { Ticket = "ticket", SessionId = "sid", Expiration = DateTimeOffset.UtcNow.AddHours(2) };
+        Assert.Equal(0.47, await client.SummarySafeAsync(session, "p1", "pc", CancellationToken.None));
+        Assert.Contains(handler.Requests, r => r.Headers.GetValues("Ubi-AppId").Single() == UbiClient.DataDevAppId);
+        Assert.Contains(handler.Calls, c => c.Contains("playerstats", StringComparison.Ordinal));
     }
 }
 
@@ -1207,10 +1229,13 @@ public class LiveMatchFixTests
         Assert.Contains("Platinum V", row.Flex);
         Assert.Contains("3,035", row.Flex);
         Assert.Contains("Diamond V", row.MaxRank);
+        Assert.Contains("Lifetime peak", row.MaxTip);
         Assert.Equal("11", row.Matches);
         Assert.Equal("60%", row.Wr);
         Assert.Equal("1.50", row.Kd);
         Assert.Equal("?", row.Level);
+        Assert.Equal("1.50", row.Kpm);
+        Assert.Equal("—", row.Solo);
     }
 
     [Fact]
@@ -1247,8 +1272,8 @@ public class LiveMatchFixTests
         var change = store.Change("profile-1", "NewName");
         Assert.True(change.Changed);
         Assert.Contains("OldName", change.Badge);
-        Assert.Contains("OldName", change.Tip);
-        Assert.Contains("NewName", change.Tip);
+        Assert.Equal("Played as OldName · Last played " + seen.ToLocalTime().ToString("MMM d, yyyy"), change.Tip);
+        Assert.DoesNotContain("NewName", change.Tip);
     }
 
     [Fact]
@@ -1304,5 +1329,112 @@ public class LiveMatchFixTests
         var session = new UbiSession { Ticket = "ticket", SessionId = "sid" };
         Assert.Equal(0, await client.LevelSafeAsync(session, "p1", cts.Token));
         Assert.Null(await client.SummarySafeAsync(session, "p1", "pc", cts.Token));
+    }
+
+    [Fact]
+    public void Full_profiles_compute_kpm_from_kills_and_matches()
+    {
+        var boards = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":31,"max_rank_points":4100,"season_id":44,"top_rank_position":0},
+                "season_statistics":{"kills":15,"deaths":10,"match_outcomes":{"wins":6,"losses":4,"abandons":1}}}]}
+            ]}]}
+            """);
+        var header = UbiSkillParser.Header(new UbiProfileRef { ProfileId = "p1", Name = "Alpha", PlatformType = "uplay" }, boards);
+        Assert.Equal(1.5, header.Ranked?.Kpm);
+    }
+
+    [Fact]
+    public void Solo_duo_board_aliases_bind_rank_and_zero_matches_stay_unranked()
+    {
+        var boards = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"season_id":44},"season_statistics":{"kills":15,"deaths":10,"match_outcomes":{"wins":6,"losses":4}}}]},
+              {"board_id":"solo_duo","full_profiles":[{"profile":{"id":"p1","rank":18,"rank_points":2745,"season_id":44},"season_statistics":{"kills":9,"deaths":8,"match_outcomes":{"wins":3,"losses":2}}}]}
+            ]}]}
+            """);
+        var header = UbiSkillParser.Header(new UbiProfileRef { ProfileId = "p1", Name = "Alpha", PlatformType = "uplay" }, boards);
+        var row = StatsParser.RowFromProfile(header, "Alpha", false);
+        Assert.Contains("Gold III", row.Solo);
+        Assert.Contains("2,745", row.Solo);
+
+        var empty = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p2","rank":21,"rank_points":3035,"season_id":44},"season_statistics":{"kills":15,"deaths":10,"match_outcomes":{"wins":6,"losses":4}}}]},
+              {"board_id":"ranked_solo","full_profiles":[{"profile":{"id":"p2","rank":0,"rank_points":0,"season_id":44},"season_statistics":{"kills":0,"deaths":0,"match_outcomes":{"wins":0,"losses":0}}}]}
+            ]}]}
+            """);
+        var unranked = StatsParser.RowFromProfile(
+            UbiSkillParser.Header(new UbiProfileRef { ProfileId = "p2", Name = "Bravo", PlatformType = "uplay" }, empty),
+            "Bravo", false);
+        Assert.Equal("Unranked", unranked.Solo);
+    }
+
+    [Fact]
+    public void Ban_check_runs_once_per_local_day_and_recent_opponents_skip_self()
+    {
+        Assert.True(SeasonNotifications.BanCheckDue("", new DateTime(2026, 12, 22)));
+        Assert.False(SeasonNotifications.BanCheckDue("2026-12-22", new DateTime(2026, 12, 22, 18, 0, 0)));
+        Assert.True(SeasonNotifications.BanCheckDue("2026-12-21", new DateTime(2026, 12, 22)));
+        var now = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+        var recent = SeasonNotifications.RecentOpponents(
+        [
+            new StoredRoster
+            {
+                MatchKey = "m1",
+                PlayedAt = now.AddHours(-10),
+                Map = "Clubhouse",
+                Playlist = "Ranked",
+                Players =
+                [
+                    new RosterPlayer { ProfileId = "self", Name = "Me", Self = true, Team = 0 },
+                    new RosterPlayer { ProfileId = "opp", Name = "o1dKn1fe", Team = 1 },
+                ],
+            },
+            new StoredRoster
+            {
+                MatchKey = "old",
+                PlayedAt = now.AddDays(-3),
+                Players = [new RosterPlayer { ProfileId = "stale", Name = "Old", Team = 1 }],
+            },
+        ], "self", now);
+        Assert.Single(recent);
+        Assert.Equal("o1dKn1fe", recent[0].Name);
+        Assert.Equal("Enemy team", SeasonNotifications.SideLabel(recent[0].Roster, recent[0].Player));
+    }
+
+    [Fact]
+    public void Notices_dedupe_the_same_player_and_match()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-notice-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(path);
+        var notice = new MatchNotice { Kind = "ban", Dedupe = "ban:opp:m1", PlayerName = "o1dKn1fe", MatchKey = "m1", Badge = "Banned (reputation.gg)" };
+        Assert.True(store.AddNotice("self", DateTimeOffset.UtcNow, notice));
+        Assert.False(store.AddNotice("self", DateTimeOffset.UtcNow, notice));
+        Assert.Equal(1, store.UnreadNotices("self"));
+        store.MarkNoticesSeen("self");
+        Assert.Equal(0, store.UnreadNotices("self"));
+    }
+
+    [Fact]
+    public void Lifetime_peak_uses_archived_seasons_and_champ_number()
+    {
+        var current = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":28,"max_rank_points":3700,"season_id":44,"top_rank_position":0}}]}
+            ]}]}
+            """);
+        var archived = UbiSkillParser.Archived("""
+            {"platform_families_archived_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","archived_profiles":[{"profile":{"id":"p1","rank":36,"rank_points":4720,"max_rank":36,"max_rank_points":4810,"season_id":40,"top_rank_position":142}}]}
+            ]}]}
+            """);
+        var peak = UbiSkillParser.LifetimePeak("p1", "pc", current, archived);
+        Assert.NotNull(peak);
+        Assert.Contains("#142", peak!.Name);
+        Assert.Equal(4810, peak.Rp);
+        var currentOnly = UbiSkillParser.LifetimePeak("p1", "pc", current);
+        Assert.DoesNotContain("#", currentOnly!.Name);
+        Assert.Equal(3700, currentOnly.Rp);
     }
 }

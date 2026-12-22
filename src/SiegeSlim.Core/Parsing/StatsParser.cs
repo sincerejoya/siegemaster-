@@ -152,6 +152,7 @@ public static class StatsParser
             Hs = JsonRead.Dbl(o, "hs"),
             Ranked = Rate(o["ranked_season_mode_record"] as JsonObject),
             RankedSolo = Rate(o["ranked_solo_season_mode_record"] as JsonObject),
+            SeasonLabel = SeasonLabel(cat, season),
         };
     }
 
@@ -539,8 +540,9 @@ public static class StatsParser
             FlexColor = header.Flex?.Color ?? "#8b8d93",
             Solo = RankLabel(header.Solo),
             SoloColor = header.Solo?.Color ?? "#8b8d93",
-            MaxRank = RankLabel(header.MaxFlex),
+            MaxRank = PeakLabel(header.MaxFlex),
             MaxColor = header.MaxFlex?.Color ?? "#8b8d93",
+            MaxTip = PeakTip(header.MaxFlex),
             Matches = ranked is null ? "?" : ranked.Matches.ToString(),
             Wr = ranked?.Wr is null ? "?" : Fmt.Wr(ranked.Wr),
             Kd = ranked?.Kd is null ? "?" : Fmt.Kd(ranked.Kd),
@@ -560,9 +562,24 @@ public static class StatsParser
         };
     }
 
+    public static string PeakLabel(RankChip? chip)
+    {
+        if (chip is null || string.IsNullOrWhiteSpace(chip.Name) || chip.Name == "—") return "—";
+        if (chip.Unknown || chip.Name.Contains("Unranked", StringComparison.OrdinalIgnoreCase)) return "Unranked";
+        return chip.Rp is > 0 ? chip.Name + " · " + chip.Rp.Value.ToString("N0") : chip.Name;
+    }
+
+    public static string PeakTip(RankChip? chip)
+    {
+        if (chip is null || chip.Unknown) return "Lifetime peak rank is unavailable.";
+        var rp = chip.Rp is > 0 ? " · " + chip.Rp.Value.ToString("N0") + " RP" : "";
+        return "Lifetime peak: " + chip.Name + rp;
+    }
+
     static string RankLabel(RankChip? chip)
     {
-        if (chip is null || string.IsNullOrWhiteSpace(chip.Name) || chip.Name == "—") return "?";
+        if (chip is null || string.IsNullOrWhiteSpace(chip.Name) || chip.Name == "—") return "—";
+        if (chip.Unknown || chip.Name.Contains("Unranked", StringComparison.OrdinalIgnoreCase)) return "Unranked";
         return chip.Rp is > 0 ? chip.Name + " · " + chip.Rp.Value.ToString("N0") : chip.Name;
     }
 
@@ -659,6 +676,13 @@ public static class StatsParser
             ReputationReportUrl = repUrl,
             ReputationProfileUrl = ReputationLinks.Profile(username, id),
         };
+    }
+
+    static string SeasonLabel(GameCatalog? cat, string? season)
+    {
+        if (string.IsNullOrWhiteSpace(season)) return "This season";
+        var name = cat?.Seasons.FirstOrDefault(s => s.Slug.Equals(season, StringComparison.OrdinalIgnoreCase))?.Name;
+        return string.IsNullOrWhiteSpace(name) ? RankStyle.Humanize(season) : name;
     }
 
     static JsonObject? SeasonRecord(JsonObject o, string name) => o[name] as JsonObject;

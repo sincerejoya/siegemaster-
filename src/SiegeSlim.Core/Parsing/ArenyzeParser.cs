@@ -26,11 +26,16 @@ public static class ArenyzeParser
             Name = name,
             PlatformType = platform == "pc" ? "uplay" : platform,
         };
-        var header = UbiSkillParser.Header(profile, boards, JsonRead.Int(account, "level"), bans: new BanInfo
+        var hs = UbiSkillParser.Headshot(json);
+        var header = UbiSkillParser.Header(profile, boards, JsonRead.Int(account, "level"), hs, bans: new BanInfo
         {
             UbisoftActive = JsonRead.Bool(banned, "isBanned"),
             ReputationProfileUrl = ReputationLinks.Profile(name, profileId),
         });
+        var archived = UbiSkillParser.Archived(json);
+        if (archived.Count == 0 && root["stats"] is JsonObject archivedStats)
+            archived = UbiSkillParser.Archived(archivedStats.ToJsonString());
+        header.MaxFlex = UbiSkillParser.LifetimePeak(profileId, platform == "pc" ? "pc" : "console", boards, archived) ?? header.MaxFlex;
         return header;
     }
 

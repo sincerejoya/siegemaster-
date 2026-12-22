@@ -26,9 +26,12 @@ public static class UiMap
 
     public static StoredRoster RosterFrom(LiveMatch match, string key, string? score)
     {
-        var players = match.TeamA.Concat(match.TeamB)
+        var players = match.TeamA
             .Where(r => !string.IsNullOrWhiteSpace(r.Name) && r.Name != "?")
-            .Select(r => new RosterPlayer { ProfileId = r.ProfileId, Name = r.Name, Self = r.IsSelf })
+            .Select(r => new RosterPlayer { ProfileId = r.ProfileId, Name = r.Name, Self = r.IsSelf, Team = 0 })
+            .Concat(match.TeamB
+                .Where(r => !string.IsNullOrWhiteSpace(r.Name) && r.Name != "?")
+                .Select(r => new RosterPlayer { ProfileId = r.ProfileId, Name = r.Name, Self = r.IsSelf, Team = 1 }))
             .ToList();
         return new StoredRoster
         {
@@ -62,6 +65,7 @@ public static class UiMap
         Def = Join(row.Def1, row.Def2),
         Max = Dash(row.MaxRank),
         MaxColor = row.MaxColor,
+        MaxTip = string.IsNullOrWhiteSpace(row.MaxTip) ? "Lifetime peak rank and RP" : row.MaxTip,
         Ban = BanLabels.Row(row.UbisoftBan, row.ReputationBan),
         Hidden = row.Unknown,
         Kills = Dash(row.Kills),
