@@ -1,10 +1,13 @@
-using System.Text.Json.Nodes;
-
 namespace SiegeSlim.Core;
 
 public interface ISiegeData
 {
     bool HasStatsKey { get; }
+    bool HasArenyzeKey { get; }
+    bool HasUbisoftSession { get; }
+    bool StatsCcFallback { get; }
+    bool CanLoadRemote { get; }
+    bool NeedsSourcePrompt { get; }
     string? AccountName { get; }
     string? UbisoftName { get; }
     string? SelfProfileId { get; }
@@ -33,6 +36,8 @@ public interface ISiegeData
     Task CompleteTwoFactorAsync(string code, CancellationToken ct);
     Task SignOutAsync();
     void SetApiKey(string? key);
+    void SetArenyzeKey(string? key);
+    void SetStatsCcFallback(bool enabled);
     void SetDisplayName(string? name);
     void SetSelf(string profileId);
     Task<PlayerHeader?> LookupPcUsernameAsync(string username, CancellationToken ct);
@@ -49,17 +54,20 @@ public sealed class SiegeData : ISiegeData
 {
     readonly StatsCcClient _stats;
     readonly UbiClient _ubi;
+    readonly ArenyzeClient _arenyze;
     readonly LocalStore _store;
     readonly ISecretStore _secrets;
     readonly TtlCache _cache = new();
     UbiSession _session = new();
     string? _pendingTwoFactor;
     GameCatalog? _catalog;
+    readonly Dictionary<string, PlayerHeader> _headers = new(StringComparer.OrdinalIgnoreCase);
 
-    public SiegeData(StatsCcClient stats, UbiClient ubi, LocalStore store, ISecretStore secrets)
+    public SiegeData(StatsCcClient stats, UbiClient ubi, LocalStore store, ISecretStore secrets, ArenyzeClient? areny = null)
     {
         _stats = stats;
         _ubi = ubi;
+        _arenyze = areny ?? new ArenyzeClient(() => secrets.Load().ArenyzeApiKey);
         _store = store;
         _secrets = secrets;
         var blob = secrets.Load();
@@ -82,11 +90,17 @@ public sealed class SiegeData : ISiegeData
     public void SavePreferences() => Preferences.Save(_store);
 
     public bool HasStatsKey => !string.IsNullOrWhiteSpace(_secrets.Load().StatsCcApiKey);
+    public bool HasArenyzeKey => !string.IsNullOrWhiteSpace(_secrets.Load().ArenyzeApiKey);
+    public bool HasUbisoftSession => !string.IsNullOrWhiteSpace(_session.Ticket) || !string.IsNullOrWhiteSpace(_session.RememberTicket);
+    public bool StatsCcFallback => Preferences.StatsCcFallback;
+    public bool CanLoadRemote => DataSources.CanLoadRemote(HasUbisoftSession, HasArenyzeKey, StatsCcFallback, HasStatsKey);
+    public bool NeedsSourcePrompt => !HasUbisoftSession && !HasArenyzeKey;
+    bool UseStatsCc => DataSources.UseStatsCc(StatsCcFallback, HasStatsKey);
     public string? UbisoftName => _session.Name ?? Blank(_secrets.Load().UbiName);
     public string? AccountName => UbisoftName ?? Blank(_store.Get("display-name"));
     public string? SelfProfileId => _store.Get("self") ?? _session.ProfileId;
     public bool NeedsTwoFactor => _pendingTwoFactor is not null;
-    public string? StatsNotice => _stats.Notice;
+    public string? StatsNotice => _ubi.Notice ?? _arenyze.Notice ?? (UseStatsCc ? _stats.Notice : null);
     public event Action? AccountChanged;
 
     public string Hotkey
@@ -114,6 +128,22 @@ public sealed class SiegeData : ISiegeData
         AccountChanged?.Invoke();
     }
 
+    public void SetArenyzeKey(string? key)
+    {
+        var blob = _secrets.Load();
+        blob.ArenyzeApiKey = string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+        _secrets.Save(blob);
+        _cache.Clear();
+        AccountChanged?.Invoke();
+    }
+
+    public void SetStatsCcFallback(bool enabled)
+    {
+        Preferences.StatsCcFallback = enabled;
+        SavePreferences();
+        AccountChanged?.Invoke();
+    }
+
     public void SetDisplayName(string? name)
     {
         _store.Set("display-name", string.IsNullOrWhiteSpace(name) ? null : name.Trim());
@@ -122,32 +152,33 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<PlayerHeader?> LookupPcUsernameAsync(string username, CancellationToken ct)
     {
-        if (!HasStatsKey || string.IsNullOrWhiteSpace(username)) return null;
-        var json = await _stats.ProfileByNameAsync("pc", username.Trim(), ct).ConfigureAwait(false);
-        var header = StatsParser.PlayerFromProfileJson(json, await CatalogAsync(ct).ConfigureAwait(false));
-        return string.IsNullOrWhiteSpace(header.ProfileId) ? null : header;
+        if (string.IsNullOrWhiteSpace(username)) return null;
+        var hits = await SearchAsync(username.Trim(), ct).ConfigureAwait(false);
+        return hits.Select(h => h.Player).FirstOrDefault(p => p.Platform is "pc" or "uplay") ?? hits.FirstOrDefault()?.Player;
     }
 
     public async Task<string?> LookupProfileNameAsync(string profileId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(profileId)) return null;
-        if (HasStatsKey)
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is not null)
         {
             try
             {
-                var json = await _stats.ProfileAsync(profileId, ct).ConfigureAwait(false);
-                var header = StatsParser.PlayerFromProfileJson(json, null);
-                if (ProfileNames.IsAccountName(header.Username)) return header.Username.Trim();
+                var header = await _ubi.LookupProfileAsync(session, profileId, ct).ConfigureAwait(false);
+                if (header is not null && ProfileNames.IsAccountName(header.Username)) return header.Username.Trim();
             }
-            catch (ApiException) { /* try the signed-in Ubisoft session next */ }
+            catch (ApiException) { /* try the optional sources next */ }
         }
-        if (_session.Ticket is null) return null;
+        if (!UseStatsCc) return null;
         try
         {
-            var header = await _ubi.LookupProfileAsync(_session, profileId, ct).ConfigureAwait(false);
-            return header is not null && ProfileNames.IsAccountName(header.Username) ? header.Username.Trim() : null;
+            var json = await _stats.ProfileAsync(profileId, ct).ConfigureAwait(false);
+            var header = StatsParser.PlayerFromProfileJson(json, null);
+            if (ProfileNames.IsAccountName(header.Username)) return header.Username.Trim();
         }
         catch (ApiException) { return null; }
+        return null;
     }
 
     public void SetSelf(string profileId)
@@ -194,32 +225,23 @@ public sealed class SiegeData : ISiegeData
     public async Task<GameCatalog> CatalogAsync(CancellationToken ct)
     {
         if (_catalog is not null) return _catalog;
-        if (!HasStatsKey)
+        if (UseStatsCc)
         {
-            _catalog = new GameCatalog
+            try
             {
-                Seasons = [new() { Slug = "", Name = "Current" }],
-                Playlists = StatsParser.DefaultBoards().Count == 0 ? [] : FallbackPlaylists(),
-                Maps = [new() { Slug = "", Name = "All" }],
-                Boards = StatsParser.DefaultBoards(),
-            };
-            return _catalog;
+                var json = await _cache.GetOrAddAsync("config", TimeSpan.FromHours(6), t => _stats.GetConfigAsync(t), ct).ConfigureAwait(false);
+                _catalog = StatsParser.Catalog(json);
+                return _catalog;
+            }
+            catch (ApiException) { /* local catalog is enough */ }
         }
-        try
+        _catalog = new GameCatalog
         {
-            var json = await _cache.GetOrAddAsync("config", TimeSpan.FromHours(6), t => _stats.GetConfigAsync(t), ct).ConfigureAwait(false);
-            _catalog = StatsParser.Catalog(json);
-        }
-        catch (ApiException)
-        {
-            _catalog = new GameCatalog
-            {
-                Seasons = [new() { Slug = "", Name = "Current" }],
-                Playlists = FallbackPlaylists(),
-                Maps = [new() { Slug = "", Name = "All" }],
-                Boards = StatsParser.DefaultBoards(),
-            };
-        }
+            Seasons = [new() { Slug = "", Name = "Current" }],
+            Playlists = FallbackPlaylists(),
+            Maps = [new() { Slug = "", Name = "All" }],
+            Boards = StatsParser.DefaultBoards(),
+        };
         return _catalog;
     }
 
@@ -236,73 +258,108 @@ public sealed class SiegeData : ISiegeData
     {
         query = query.Trim();
         if (query.Length < 2) return [];
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        if (HasStatsKey)
-        {
-            var json = await _cache.GetOrAddAsync("search:" + query.ToLowerInvariant(), TimeSpan.FromMinutes(5),
-                t => _stats.SearchAsync(query, t), ct).ConfigureAwait(false);
-            return StatsParser.Search(json, cat);
-        }
+        var hits = new List<SearchHit>();
         var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
-        if (session?.Ticket is null) return [];
-        var one = await _ubi.LookupAsync(session, query, cat, ct).ConfigureAwait(false);
-        return one is null ? [] : [new SearchHit { Player = one }];
+        if (session?.Ticket is not null)
+        {
+            foreach (var platform in new[] { "uplay", "xbl", "psn" })
+            {
+                try
+                {
+                    var found = await _ubi.LookupNamesAsync(session, [query], platform, ct).ConfigureAwait(false);
+                    foreach (var profile in found)
+                    {
+                        var boards = await _ubi.FullProfilesAsync(session, [profile.ProfileId], ct).ConfigureAwait(false);
+                        hits.Add(new SearchHit { Player = Remember(UbiSkillParser.Header(profile, boards)) });
+                    }
+                }
+                catch (ApiException) { /* one platform miss should not hide the others */ }
+            }
+            if (hits.Count > 0) return hits;
+        }
+        if (HasArenyzeKey)
+        {
+            foreach (var platform in new[] { "uplay", "xbl", "psn" })
+            {
+                try
+                {
+                    var json = await _arenyze.ProfileAsync(query, platform, ct).ConfigureAwait(false);
+                    var header = ArenyzeParser.Profile(json);
+                    if (header is not null) hits.Add(new SearchHit { Player = Remember(header) });
+                }
+                catch (ApiException) { /* optional source */ }
+            }
+            if (hits.Count > 0) return hits;
+        }
+        if (!UseStatsCc) return hits;
+        var cat = await CatalogAsync(ct).ConfigureAwait(false);
+        var jsonStats = await _cache.GetOrAddAsync("search:" + query.ToLowerInvariant(), TimeSpan.FromMinutes(5),
+            t => _stats.SearchAsync(query, t), ct).ConfigureAwait(false);
+        return StatsParser.Search(jsonStats, cat);
     }
 
     public async Task<PlayerHeader> HeaderAsync(string profileId, CancellationToken ct)
     {
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        RequireKey();
-        var json = await CachedProfile(profileId, ct).ConfigureAwait(false);
-        return StatsParser.Player(JsonRead.ParseObj(json), cat);
+        var page = await ProfileAsync(profileId, ct).ConfigureAwait(false);
+        return page.Header;
     }
 
     public async Task<ProfilePageData> ProfileAsync(string profileId, CancellationToken ct)
     {
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        RequireKey();
-        var json = await _cache.GetOrAddAsync("profile:" + profileId, TimeSpan.FromMinutes(10),
-            t => _stats.ProfileAsync(profileId, t), ct).ConfigureAwait(false);
-        var root = JsonRead.ParseObj(json);
-        var header = StatsParser.Player(root, cat);
-        var past = await SummarySafe(profileId, null, DateTimeOffset.UtcNow.AddDays(-7), DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
-        var sessions = await SessionsAsync(profileId, "ranked", ct).ConfigureAwait(false);
+        var header = await LoadHeaderAsync(profileId, ct).ConfigureAwait(false);
+        var others = await LinkedHeadersAsync(header, ct).ConfigureAwait(false);
         var ops = await OperatorsAsync(profileId, null, null, null, ct).ConfigureAwait(false);
         if (SelfProfileId is not null && profileId == SelfProfileId)
             _store.Remember(profileId, header);
         var modes = new List<ModeRate>();
         if (header.Ranked is not null) modes.Add(new ModeRate { Name = "Ranked Flex", Kd = header.Ranked.Kd, Wr = header.Ranked.Wr });
         if (header.RankedSolo is not null) modes.Add(new ModeRate { Name = "Ranked Solo/Duo", Kd = header.RankedSolo.Kd, Wr = header.RankedSolo.Wr });
+        var history = LocalHistory(profileId);
         return new ProfilePageData
         {
             Header = header,
-            OtherPlatforms = ReadPlatforms(root, cat),
+            OtherPlatforms = others,
             Modes = modes,
             TopAttack = ops.Where(o => o.Side == "attack").Take(3).ToList(),
             TopDefense = ops.Where(o => o.Side == "defense").Take(3).ToList(),
-            Past7Days = past,
-            SessionRank = sessions.ToList(),
-            Aliases = ReadAliases(root),
+            Past7Days = header.Ranked ?? new RateLine(),
+            SessionRank = history.Where(p => p.RankPoints is not null).Select(p => new ChartPoint
+            {
+                Label = p.At.ToLocalTime().ToString("M/d"),
+                Value = p.RankPoints ?? 0,
+                At = p.At,
+            }).ToList(),
+            Aliases = [],
         };
     }
 
     public async Task<HomeDashboard> HomeAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct)
     {
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        RequireKey();
-        var window = season is not null && cat.SeasonWindows.TryGetValue(season, out var w) ? w : ((DateTimeOffset Start, DateTimeOffset End)?)null;
-        var prev = PreviousWindow(cat, season);
-        var current = await SummarySafe(profileId, playlist, window?.Start, window?.End, ct).ConfigureAwait(false);
-        RateLine? previous = null;
-        if (prev is not null)
-            previous = await SummarySafe(profileId, playlist, prev.Value.Start, prev.Value.End, ct).ConfigureAwait(false);
+        var header = await LoadHeaderAsync(profileId, ct).ConfigureAwait(false);
+        if (SelfProfileId == profileId) _store.Remember(profileId, header);
         var matches = await MatchesAsync(profileId, season, playlist, map, ct).ConfigureAwait(false);
         var ops = await OperatorsAsync(profileId, season, playlist, map, ct).ConfigureAwait(false);
         var maps = await MapsAsync(profileId, season, playlist, ct).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(map))
             maps = maps.Where(m => m.Slug == map).ToList();
-        var header = StatsParser.Player(JsonRead.ParseObj(await CachedProfile(profileId, ct).ConfigureAwait(false)), cat);
-        if (SelfProfileId == profileId) _store.Remember(profileId, header);
+        RateLine? previous = null;
+        try
+        {
+            var seasons = await SeasonsAsync(profileId, ct).ConfigureAwait(false);
+            if (seasons.Count > 1)
+            {
+                var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+                if (session?.Ticket is not null)
+                {
+                    var archived = await _ubi.ArchivedAsync(session, profileId, ct).ConfigureAwait(false);
+                    var prev = archived.Where(b => b.BoardId == "ranked").OrderByDescending(b => b.SeasonId).Skip(1).FirstOrDefault()
+                        ?? archived.Where(b => b.BoardId == "ranked").OrderByDescending(b => b.SeasonId).FirstOrDefault();
+                    previous = prev?.Rates;
+                }
+            }
+        }
+        catch (ApiException) { /* previous season is optional */ }
+        var current = header.Ranked ?? new RateLine();
         return new HomeDashboard
         {
             Current = current,
@@ -327,27 +384,44 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<IReadOnlyList<MatchListItem>> MatchesAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct)
     {
-        RequireKey();
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var key = $"matches:{profileId}:{season}:{playlist}:{map}";
-        var json = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(5),
-            t => _stats.MatchesAsync(profileId, Empty(season), Empty(playlist), Empty(map), 20, t), ct).ConfigureAwait(false);
-        return StatsParser.Matches(json, cat);
+        if (UseStatsCc)
+        {
+            try
+            {
+                var cat = await CatalogAsync(ct).ConfigureAwait(false);
+                var key = $"matches:{profileId}:{season}:{playlist}:{map}";
+                var json = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(5),
+                    t => _stats.MatchesAsync(profileId, Empty(season), Empty(playlist), Empty(map), 20, t), ct).ConfigureAwait(false);
+                return StatsParser.Matches(json, cat);
+            }
+            catch (ApiException) { /* local matches still show */ }
+        }
+        return LocalMatches(profileId);
     }
 
     public async Task<IReadOnlyList<OperatorStat>> OperatorsAsync(string profileId, string? season, string? playlist, string? map, CancellationToken ct)
     {
-        RequireKey();
+        var header = await TryHeaderAsync(profileId, ct).ConfigureAwait(false);
+        if (HasArenyzeKey && header is not null && !string.IsNullOrWhiteSpace(header.Username))
+        {
+            try
+            {
+                var json = await _arenyze.OperatorsAsync(header.Username, PlatformType(header.Platform), null, Empty(playlist) ?? "ranked", ct).ConfigureAwait(false);
+                return ArenyzeParser.Operators(json);
+            }
+            catch (ApiException) { /* optional */ }
+        }
+        if (!UseStatsCc) return [];
         var cat = await CatalogAsync(ct).ConfigureAwait(false);
         var key = $"ops:{profileId}:{season}:{playlist}:{map}";
-        var json = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(15),
+        var stats = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(15),
             t => _stats.OperatorsAsync(profileId, Empty(season), Empty(playlist), Empty(map), t), ct).ConfigureAwait(false);
-        return StatsParser.Operators(json, cat);
+        return StatsParser.Operators(stats, cat);
     }
 
     public async Task<IReadOnlyList<MapStat>> MapsAsync(string profileId, string? season, string? playlist, CancellationToken ct)
     {
-        RequireKey();
+        if (!UseStatsCc) return [];
         var cat = await CatalogAsync(ct).ConfigureAwait(false);
         var key = $"maps:{profileId}:{season}:{playlist}";
         var json = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(15),
@@ -357,42 +431,132 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<IReadOnlyList<EncounterRow>> EncountersAsync(string profileId, string? season, string? playlist, CancellationToken ct)
     {
-        RequireKey();
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var json = await _cache.GetOrAddAsync($"enc:{profileId}:{season}:{playlist}", TimeSpan.FromMinutes(15),
-            t => _stats.EncountersAsync(profileId, Empty(season), Empty(playlist), t), ct).ConfigureAwait(false);
-        return StatsParser.Encounters(json, cat);
+        if (UseStatsCc)
+        {
+            try
+            {
+                var cat = await CatalogAsync(ct).ConfigureAwait(false);
+                var json = await _cache.GetOrAddAsync($"enc:{profileId}:{season}:{playlist}", TimeSpan.FromMinutes(15),
+                    t => _stats.EncountersAsync(profileId, Empty(season), Empty(playlist), t), ct).ConfigureAwait(false);
+                return StatsParser.Encounters(json, cat);
+            }
+            catch (ApiException) { /* local encounters below */ }
+        }
+        return LocalEncounters.FromRosters(profileId, _store.Rosters(profileId))
+            .Select(row => new EncounterRow
+            {
+                Player = new PlayerHeader { ProfileId = row.ProfileId ?? "", Username = row.Name, Platform = "pc" },
+                Count = row.Matches,
+                LastPlayed = row.LastPlayed,
+            }).ToList();
     }
 
     public async Task<IReadOnlyList<SeasonRow>> SeasonsAsync(string profileId, CancellationToken ct)
     {
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var root = JsonRead.ParseObj(await CachedProfile(profileId, ct).ConfigureAwait(false));
-        return StatsParser.SeasonRows(root, cat);
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is not null)
+        {
+            try
+            {
+                var current = await _ubi.FullProfilesAsync(session, [profileId], ct).ConfigureAwait(false);
+                var archived = await _ubi.ArchivedAsync(session, profileId, ct).ConfigureAwait(false);
+                var family = "pc";
+                var flex = UbiSkillParser.Board(current, profileId, family, "ranked");
+                var solo = UbiSkillParser.Board(current, profileId, family, "ranked_solo");
+                return UbiSkillParser.Seasons(profileId, archived, flex, solo);
+            }
+            catch (ApiException) { /* optional sources next */ }
+        }
+        if (UseStatsCc)
+        {
+            var cat = await CatalogAsync(ct).ConfigureAwait(false);
+            var root = JsonRead.ParseObj(await CachedStatsProfile(profileId, ct).ConfigureAwait(false));
+            return StatsParser.SeasonRows(root, cat);
+        }
+        var header = await TryHeaderAsync(profileId, ct).ConfigureAwait(false);
+        if (header?.Flex is null) return [];
+        return [new SeasonRow { Season = "current", SeasonName = "Current", Flex = header.Flex, Solo = header.Solo }];
     }
 
     public async Task<IReadOnlyList<ChartPoint>> SessionsAsync(string profileId, string? playlist, CancellationToken ct)
     {
-        RequireKey();
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var json = await _cache.GetOrAddAsync($"sess:{profileId}:{playlist}", TimeSpan.FromMinutes(10),
-            t => _stats.SessionsAsync(profileId, Empty(playlist), t), ct).ConfigureAwait(false);
-        return StatsParser.Sessions(json, cat);
+        if (UseStatsCc)
+        {
+            try
+            {
+                var json = await _cache.GetOrAddAsync($"sess:{profileId}:{playlist}", TimeSpan.FromMinutes(10),
+                    t => _stats.SessionsAsync(profileId, Empty(playlist), t), ct).ConfigureAwait(false);
+                return StatsParser.Sessions(json, await CatalogAsync(ct).ConfigureAwait(false));
+            }
+            catch (ApiException) { /* local history below */ }
+        }
+        return LocalHistory(profileId).Where(p => p.RankPoints is not null).Select(p => new ChartPoint
+        {
+            Label = p.At.ToLocalTime().ToString("M/d"),
+            Value = p.RankPoints ?? 0,
+            At = p.At,
+        }).ToList();
     }
 
     public async Task<LeaderboardPage> LeaderboardAsync(string boardId, string stat, string platform, int page, CancellationToken ct)
     {
-        RequireKey();
+        if (HasArenyzeKey)
+        {
+            var json = await _arenyze.LeaderboardAsync(platform, page, ct).ConfigureAwait(false);
+            var board = ArenyzeParser.Leaderboard(json);
+            var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+            if (session?.Ticket is not null && board.Rows.Count > 0)
+            {
+                try
+                {
+                    var ids = board.Rows.Select(r => r.Player.ProfileId).Where(id => id.Length > 0).Take(50).ToList();
+                    var names = await _ubi.ProfilesByIdsAsync(session, ids, ct).ConfigureAwait(false);
+                    var byId = names.ToDictionary(n => n.ProfileId, StringComparer.OrdinalIgnoreCase);
+                    board = new LeaderboardPage
+                    {
+                        Page = board.Page,
+                        TotalPages = board.TotalPages,
+                        TotalItems = board.TotalItems,
+                        Rows = board.Rows.Select(row =>
+                        {
+                            if (!byId.TryGetValue(row.Player.ProfileId, out var named)) return row;
+                            return new LeaderboardRow
+                            {
+                                Position = row.Position,
+                                PositionDelta = row.PositionDelta,
+                                Player = new PlayerHeader
+                                {
+                                    ProfileId = named.ProfileId,
+                                    UserId = named.UserId,
+                                    Username = named.Name,
+                                    Platform = named.Platform,
+                                    Flex = row.Player.Flex,
+                                    Ranked = row.Player.Ranked,
+                                },
+                                Wr = row.Wr,
+                                Kd = row.Kd,
+                                Rp = row.Rp,
+                                Value = row.Value,
+                            };
+                        }).ToList(),
+                    };
+                }
+                catch (ApiException) { /* ids still identify the row */ }
+            }
+            return board;
+        }
+        if (!UseStatsCc)
+            throw new ApiException("Leaderboards need a free Arenyze API key in Settings. Ubisoft does not publish a global board.", 401, "missing_leaderboard");
         var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var board = cat.Boards.FirstOrDefault(b => b.Id == boardId) ?? cat.Boards[0];
-        var json = await _cache.GetOrAddAsync($"lb:{board.Id}:{stat}:{platform}:{page}", TimeSpan.FromMinutes(3),
-            t => _stats.LeaderboardAsync(board, stat, platform, cat.CurrentSeason, page, t), ct).ConfigureAwait(false);
-        return StatsParser.Leaderboard(json, cat);
+        var def = cat.Boards.FirstOrDefault(b => b.Id == boardId) ?? cat.Boards[0];
+        var stats = await _cache.GetOrAddAsync($"lb:{def.Id}:{stat}:{platform}:{page}", TimeSpan.FromMinutes(3),
+            t => _stats.LeaderboardAsync(def, stat, platform, cat.CurrentSeason, page, t), ct).ConfigureAwait(false);
+        return StatsParser.Leaderboard(stats, cat);
     }
 
     public async Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct)
     {
-        RequireKey();
+        if (!UseStatsCc) return new Distribution();
         var cat = await CatalogAsync(ct).ConfigureAwait(false);
         var json = await _cache.GetOrAddAsync($"dist:{season}:{platform}:{playlist}", TimeSpan.FromMinutes(15),
             t => _stats.DistributionAsync(season ?? cat.CurrentSeason, platform, Empty(playlist), t), ct).ConfigureAwait(false);
@@ -401,44 +565,85 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct)
     {
-        if (!HasStatsKey) return null;
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var list = (await MatchesAsync(profileId, null, null, null, ct).ConfigureAwait(false)).Take(1).ToList();
-        if (list.Count == 0) return null;
-        var matchJson = await _cache.GetOrAddAsync("match:" + list[0].Id, TimeSpan.FromMinutes(10),
-            t => _stats.MatchAsync(list[0].Id, t), ct).ConfigureAwait(false);
-        var match = StatsParser.FromMatch(matchJson, cat, profileId);
-        match.StatusText = match.EndedAt is null
-            ? "Latest match on record."
-            : "Latest completed match · " + match.EndedAt.Value.ToLocalTime().ToString("MMM d, HH:mm");
-        return match;
+        var local = _store.Rosters(profileId).OrderByDescending(r => r.PlayedAt ?? DateTimeOffset.MinValue).FirstOrDefault();
+        if (UseStatsCc)
+        {
+            try
+            {
+                var cat = await CatalogAsync(ct).ConfigureAwait(false);
+                var list = (await MatchesAsync(profileId, null, null, null, ct).ConfigureAwait(false)).Take(1).ToList();
+                if (list.Count > 0)
+                {
+                    var matchJson = await _cache.GetOrAddAsync("match:" + list[0].Id, TimeSpan.FromMinutes(10),
+                        t => _stats.MatchAsync(list[0].Id, t), ct).ConfigureAwait(false);
+                    var match = StatsParser.FromMatch(matchJson, cat, profileId);
+                    match.StatusText = match.EndedAt is null
+                        ? "Latest match on record."
+                        : "Latest completed match · " + match.EndedAt.Value.ToLocalTime().ToString("MMM d, HH:mm");
+                    return match;
+                }
+            }
+            catch (ApiException) { /* local roster below */ }
+        }
+        if (local is null) return null;
+        var names = local.Players.Select(p => p.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Take(10).ToList();
+        if (names.Count == 0) return null;
+        var live = await LookupNamesAsync(names, "local", ct).ConfigureAwait(false);
+        live.StatusText = "Latest match stored on this PC.";
+        return live;
     }
 
     public async Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct)
     {
-        if (!HasStatsKey || string.IsNullOrWhiteSpace(matchId)) return null;
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
-        var json = await _cache.GetOrAddAsync("match:" + matchId, TimeSpan.FromMinutes(10),
-            t => _stats.MatchAsync(matchId, t), ct).ConfigureAwait(false);
-        var match = StatsParser.FromMatch(json, cat, SelfProfileId);
-        match.StatusText = match.EndedAt is null
-            ? "Match on record."
-            : "Match · " + match.EndedAt.Value.ToLocalTime().ToString("MMM d, HH:mm");
-        return match;
+        if (string.IsNullOrWhiteSpace(matchId)) return null;
+        if (UseStatsCc)
+        {
+            try
+            {
+                var cat = await CatalogAsync(ct).ConfigureAwait(false);
+                var json = await _cache.GetOrAddAsync("match:" + matchId, TimeSpan.FromMinutes(10),
+                    t => _stats.MatchAsync(matchId, t), ct).ConfigureAwait(false);
+                var match = StatsParser.FromMatch(json, cat, SelfProfileId);
+                match.StatusText = match.EndedAt is null
+                    ? "Match on record."
+                    : "Match · " + match.EndedAt.Value.ToLocalTime().ToString("MMM d, HH:mm");
+                return match;
+            }
+            catch (ApiException) { /* local roster below */ }
+        }
+        var self = SelfProfileId;
+        if (self is null) return null;
+        var roster = _store.Rosters(self).FirstOrDefault(r => r.MatchKey == matchId);
+        if (roster is null) return null;
+        var names = roster.Players.Select(p => p.Name).Where(n => n.Length > 0).Take(10).ToList();
+        return names.Count == 0 ? null : await LookupNamesAsync(names, "local", ct).ConfigureAwait(false);
     }
 
     public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct)
     {
-        var cat = await CatalogAsync(ct).ConfigureAwait(false);
         var known = _store.AllPlayers()
             .Where(player => !string.IsNullOrWhiteSpace(player.Name))
             .Select(player => (player.Name, player.ProfileId))
             .ToList();
+        var observed = names.Take(10).ToList();
+        var resolved = new Dictionary<string, PlayerHeader>(StringComparer.OrdinalIgnoreCase);
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is not null && observed.Count > 0)
+        {
+            try
+            {
+                var found = await _ubi.LookupNamesAsync(session, observed, "uplay", ct).ConfigureAwait(false);
+                var boards = await _ubi.FullProfilesAsync(session, found.Select(p => p.ProfileId).ToList(), ct).ConfigureAwait(false);
+                foreach (var profile in found)
+                    resolved[profile.Name] = Remember(UbiSkillParser.Header(profile, boards));
+            }
+            catch (ApiException) { /* Arenyze or local names can still fill the board */ }
+        }
         var rows = new List<LiveRow>();
         var fuzzy = 0;
-        foreach (var name in names.Take(10))
+        foreach (var name in observed)
         {
-            var (row, close) = await ResolveNameAsync(name, cat, known, ct).ConfigureAwait(false);
+            var (row, close) = await ResolveNameAsync(name, known, resolved, ct).ConfigureAwait(false);
             if (close) fuzzy++;
             rows.Add(row);
         }
@@ -446,61 +651,54 @@ public sealed class SiegeData : ISiegeData
         var status = source == "ocr"
             ? $"Scoreboard region: {rows.Count} names, {matched} matched to a profile."
             : $"Entered {rows.Count} names, {matched} matched to a profile.";
+        if (session?.Ticket is not null) status += " Ubisoft Direct.";
+        else if (HasArenyzeKey) status += " Arenyze.";
         if (fuzzy > 0) status += $" {fuzzy} used a close spelling.";
         status += " Paste names if one is wrong.";
         return StatsParser.FromNames(rows, source, status);
     }
 
-    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, GameCatalog cat, List<(string Name, string? ProfileId)> known, CancellationToken ct)
+    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
     {
+        if (resolved.TryGetValue(observed, out var direct))
+            return (CopySelf(StatsParser.RowFromProfile(direct, direct.Username, direct.Hidden), direct.ProfileId), false);
+        var closeHit = resolved.FirstOrDefault(kv => ScoreboardText.TryMatch(observed, [(kv.Key, kv.Value.ProfileId)], out _, out _, out _));
+        if (closeHit.Value is not null && ScoreboardText.TryMatch(observed, [(closeHit.Key, closeHit.Value.ProfileId)], out _, out _, out var closeFuzzy))
+            return (CopySelf(StatsParser.RowFromProfile(closeHit.Value, closeHit.Value.Username, closeHit.Value.Hidden), closeHit.Value.ProfileId), closeFuzzy);
+
         var have = ScoreboardText.TryMatch(observed, known, out var matchedName, out var matchedId, out var fuzzy);
         var query = have ? matchedName : observed;
-        if (!HasStatsKey)
+        if (HasArenyzeKey)
         {
-            if (have && !string.IsNullOrWhiteSpace(matchedId))
-                return (NamedUnknown(matchedName, matchedId), fuzzy);
-            var ubi = await SearchAsync(query, ct).ConfigureAwait(false);
-            var header = ubi.FirstOrDefault()?.Player;
-            if (header is not null && ScoreboardText.TryMatch(observed, [(header.Username, header.ProfileId)], out _, out _, out var ubiFuzzy))
-                return (CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden), header.ProfileId), fuzzy || ubiFuzzy);
-            return (NamedUnknown(observed, null), false);
-        }
-        try
-        {
-            PlayerHeader? header = null;
-            if (have && !string.IsNullOrWhiteSpace(matchedId))
+            try
             {
-                header = StatsParser.Player(JsonRead.ParseObj(await CachedProfile(matchedId, ct).ConfigureAwait(false)), cat);
-            }
-            else
-            {
-                try
+                var json = await _arenyze.ProfileAsync(query, "uplay", ct).ConfigureAwait(false);
+                var header = ArenyzeParser.Profile(json);
+                if (header is not null)
                 {
-                    var json = await _cache.GetOrAddAsync("byname:" + query.ToLowerInvariant(), TimeSpan.FromMinutes(10),
-                        t => _stats.ProfileByNameAsync("pc", query, t), ct).ConfigureAwait(false);
-                    header = StatsParser.Player(JsonRead.ParseObj(json), cat);
-                }
-                catch (ApiException)
-                {
-                    var hits = await SearchAsync(observed, ct).ConfigureAwait(false);
-                    var pool = hits.Select(hit => (hit.Player.Username, (string?)hit.Player.ProfileId)).ToList();
-                    if (ScoreboardText.TryMatch(observed, pool, out _, out var hitId, out var hitFuzzy) && !string.IsNullOrWhiteSpace(hitId))
-                    {
-                        header = hits.First(hit => string.Equals(hit.Player.ProfileId, hitId, StringComparison.OrdinalIgnoreCase)).Player;
-                        fuzzy = true;
-                    }
+                    IReadOnlyList<OperatorStat> ops = [];
+                    try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, "uplay", null, "ranked", ct).ConfigureAwait(false)); }
+                    catch (ApiException) { /* operators are extra */ }
+                    return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden, ops), header.ProfileId), fuzzy);
                 }
             }
-            if (header is null)
-                return (have && !string.IsNullOrWhiteSpace(matchedId) ? NamedUnknown(matchedName, matchedId) : NamedUnknown(observed, null), fuzzy);
-            var ops = await OperatorsAsync(header.ProfileId, cat.CurrentSeason, "ranked", null, ct).ConfigureAwait(false);
-            return (CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, ops), header.ProfileId), fuzzy);
+            catch (ApiException) { /* fall through */ }
         }
-        catch (ApiException)
+        if (UseStatsCc)
         {
-            if (have && !string.IsNullOrWhiteSpace(matchedId)) return (NamedUnknown(matchedName, matchedId), fuzzy);
-            return (NamedUnknown(observed, null), false);
+            try
+            {
+                var cat = await CatalogAsync(ct).ConfigureAwait(false);
+                var json = await _cache.GetOrAddAsync("byname:" + query.ToLowerInvariant(), TimeSpan.FromMinutes(10),
+                    t => _stats.ProfileByNameAsync("pc", query, t), ct).ConfigureAwait(false);
+                var header = StatsParser.Player(JsonRead.ParseObj(json), cat);
+                return (CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden), header.ProfileId), fuzzy);
+            }
+            catch (ApiException) { /* name stays unmatched */ }
         }
+        if (have && !string.IsNullOrWhiteSpace(matchedId))
+            return (NamedUnknown(matchedName, matchedId), fuzzy);
+        return (NamedUnknown(observed, null), false);
     }
 
     static LiveRow NamedUnknown(string name, string? profileId) => new()
@@ -530,27 +728,106 @@ public sealed class SiegeData : ISiegeData
 
     public Task RequestUpdateAsync(string profileId, CancellationToken ct)
     {
-        RequireKey();
         _cache.Clear();
-        _stats.Invalidate();
-        return _stats.UpdateAsync(profileId, ct);
+        _ubi.Cache.Invalidate();
+        _arenyze.Cache.Invalidate();
+        if (UseStatsCc)
+        {
+            _stats.Invalidate();
+            return _stats.UpdateAsync(profileId, ct);
+        }
+        return Task.CompletedTask;
     }
 
     public IReadOnlyList<ProgressPoint> LocalHistory(string profileId) => _store.History(profileId);
 
-    async Task<string> CachedProfile(string profileId, CancellationToken ct)
+    async Task<PlayerHeader> LoadHeaderAsync(string profileId, CancellationToken ct)
     {
-        RequireKey();
-        return await _cache.GetOrAddAsync("profile:" + profileId, TimeSpan.FromMinutes(10),
-            t => _stats.ProfileAsync(profileId, t), ct).ConfigureAwait(false);
+        var header = await TryHeaderAsync(profileId, ct).ConfigureAwait(false);
+        if (header is not null) return header;
+        throw new ApiException(DataSources.Prompt, 401, "missing_source");
     }
 
-    async Task<RateLine> SummarySafe(string id, string? playlist, DateTimeOffset? start, DateTimeOffset? end, CancellationToken ct)
+    async Task<PlayerHeader?> TryHeaderAsync(string profileId, CancellationToken ct)
     {
-        var key = $"sum:{id}:{playlist}:{start:yyyyMMddHH}:{end:yyyyMMddHH}";
-        var json = await _cache.GetOrAddAsync(key, TimeSpan.FromMinutes(10),
-            t => _stats.SummaryAsync(id, Empty(playlist), start, end, t), ct).ConfigureAwait(false);
-        return StatsParser.Summary(json);
+        if (_headers.TryGetValue(profileId, out var cached)) return cached;
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is not null)
+        {
+            try
+            {
+                var profiles = await _ubi.ProfilesByIdsAsync(session, [profileId], ct).ConfigureAwait(false);
+                var profile = profiles.FirstOrDefault();
+                if (profile is not null)
+                {
+                    var boards = await _ubi.FullProfilesAsync(session, [profileId], ct).ConfigureAwait(false);
+                    var level = await _ubi.LevelSafeAsync(session, profileId, ct).ConfigureAwait(false);
+                    var hs = await _ubi.SummarySafeAsync(session, profileId, profile.Platform, ct).ConfigureAwait(false);
+                    return Remember(UbiSkillParser.Header(profile, boards, level, hs));
+                }
+            }
+            catch (ApiException) { /* optional sources next */ }
+        }
+        if (HasArenyzeKey)
+        {
+            var name = AccountName;
+            if (!string.IsNullOrWhiteSpace(name) && (SelfProfileId is null || SelfProfileId == profileId))
+            {
+                try
+                {
+                    var json = await _arenyze.ProfileAsync(name, "uplay", ct).ConfigureAwait(false);
+                    var header = ArenyzeParser.Profile(json);
+                    if (header is not null) return Remember(header);
+                }
+                catch (ApiException) { /* optional */ }
+            }
+        }
+        if (!UseStatsCc) return null;
+        var cat = await CatalogAsync(ct).ConfigureAwait(false);
+        return Remember(StatsParser.Player(JsonRead.ParseObj(await CachedStatsProfile(profileId, ct).ConfigureAwait(false)), cat));
+    }
+
+    async Task<List<PlayerHeader>> LinkedHeadersAsync(PlayerHeader header, CancellationToken ct)
+    {
+        var list = new List<PlayerHeader>();
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is null || string.IsNullOrWhiteSpace(header.UserId)) return list;
+        try
+        {
+            var linked = await _ubi.LinkedProfilesAsync(session, header.UserId, ct).ConfigureAwait(false);
+            var ids = linked.Select(p => p.ProfileId).ToList();
+            var boards = ids.Count == 0 ? [] : await _ubi.FullProfilesAsync(session, ids, ct).ConfigureAwait(false);
+            foreach (var profile in linked)
+            {
+                if (profile.ProfileId.Equals(header.ProfileId, StringComparison.OrdinalIgnoreCase)) continue;
+                list.Add(Remember(UbiSkillParser.Header(profile, boards)));
+            }
+        }
+        catch (ApiException) { /* platform switcher can stay empty */ }
+        return list;
+    }
+
+    async Task<string> CachedStatsProfile(string profileId, CancellationToken ct) =>
+        await _cache.GetOrAddAsync("profile:" + profileId, TimeSpan.FromMinutes(10),
+            t => _stats.ProfileAsync(profileId, t), ct).ConfigureAwait(false);
+
+    List<MatchListItem> LocalMatches(string profileId) =>
+        _store.Rosters(profileId)
+            .OrderByDescending(r => r.PlayedAt ?? DateTimeOffset.MinValue)
+            .Select(r => new MatchListItem
+            {
+                Id = r.MatchKey,
+                Map = r.Map,
+                Playlist = r.Playlist,
+                Started = r.PlayedAt ?? DateTimeOffset.UtcNow,
+                Ended = r.PlayedAt ?? DateTimeOffset.UtcNow,
+            }).ToList();
+
+    PlayerHeader Remember(PlayerHeader header)
+    {
+        if (!string.IsNullOrWhiteSpace(header.ProfileId))
+            _headers[header.ProfileId] = header;
+        return header;
     }
 
     LiveRow CopySelf(LiveRow row, string? id)
@@ -588,34 +865,6 @@ public sealed class SiegeData : ISiegeData
         };
     }
 
-    static List<PlayerHeader> ReadPlatforms(JsonObject root, GameCatalog cat)
-    {
-        var list = new List<PlayerHeader>();
-        foreach (var item in JsonRead.Arr(root, "platform_profiles") ?? [])
-            if (item is JsonObject o) list.Add(StatsParser.Player(o, cat));
-        return list;
-    }
-
-    static List<string> ReadAliases(JsonObject root)
-    {
-        var list = new List<string>();
-        foreach (var item in JsonRead.Arr(root, "username_history") ?? [])
-        {
-            if (item is JsonObject o && JsonRead.Str(o, "username") is { } name) list.Add(name);
-            else if (item is JsonValue v && v.TryGetValue<string>(out var s)) list.Add(s);
-        }
-        return list;
-    }
-
-    static (DateTimeOffset Start, DateTimeOffset End)? PreviousWindow(GameCatalog cat, string? season)
-    {
-        if (season is null || cat.Seasons.Count < 2) return null;
-        var idx = cat.Seasons.FindIndex(s => s.Slug == season);
-        if (idx <= 0) return null;
-        var prev = cat.Seasons[idx - 1].Slug;
-        return cat.SeasonWindows.TryGetValue(prev, out var w) ? w : null;
-    }
-
     async Task<UbiSession?> EnsureSessionAsync(CancellationToken ct)
     {
         if (_session.IsFresh) return _session;
@@ -651,11 +900,12 @@ public sealed class SiegeData : ISiegeData
         AccountChanged?.Invoke();
     }
 
-    void RequireKey()
+    static string PlatformType(string? platform) => GamePlatforms.Normalize(platform) switch
     {
-        if (!HasStatsKey)
-            throw new ApiException("Paste a stats.cc API key with the gear next to Account. A Ubisoft password is not required.", 401, "missing_key");
-    }
+        "xbl" => "xbl",
+        "psn" => "psn",
+        _ => "uplay",
+    };
 
     static string? Empty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
     static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

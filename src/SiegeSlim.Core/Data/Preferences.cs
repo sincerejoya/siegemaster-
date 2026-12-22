@@ -45,6 +45,7 @@ public sealed class AppPreferences
     public string GraphSeason { get; set; } = "All Seasons";
     public bool RollbackAlerts { get; set; } = true;
     public bool OpponentBanAlerts { get; set; }
+    public bool StatsCcFallback { get; set; }
 
     public static AppPreferences Load(LocalStore store)
     {

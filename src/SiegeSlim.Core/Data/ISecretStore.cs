@@ -3,6 +3,7 @@ namespace SiegeSlim.Core;
 public sealed class SecretBlob
 {
     public string? StatsCcApiKey { get; set; }
+    public string? ArenyzeApiKey { get; set; }
     public string? UbiTicket { get; set; }
     public string? UbiSessionId { get; set; }
     public string? UbiRemember { get; set; }
