@@ -133,6 +133,14 @@ public sealed class PlayerNotesStore
         return preset.Id is null ? id : preset.Label;
     }
 
+    public static string TipLabel(string id)
+    {
+        var preset = Presets.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (preset.Id is null) return id;
+        var space = preset.Label.IndexOf(' ');
+        return space < 0 ? preset.Label : preset.Label[(space + 1)..];
+    }
+
     public void Toggle(string? profileId, string? username, string reaction)
     {
         if (string.IsNullOrWhiteSpace(reaction)) return;
