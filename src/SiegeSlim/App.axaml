@@ -124,5 +124,15 @@
     <Style Selector="Button.accountrow:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
     </Style>
+    <Style Selector="ContextMenu">
+      <Setter Property="Background" Value="{DynamicResource Skin.Card}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="6"/>
+    </Style>
+    <Style Selector="Button.accountrow:disabled">
+      <Setter Property="Opacity" Value="0.35"/>
+    </Style>
   </Application.Styles>
 </Application>

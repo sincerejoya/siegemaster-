@@ -28,7 +28,13 @@
                 <Grid ColumnDefinitions="140,118,118,40,52,40,40,40,40,100,100,108,56" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center"/>
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center">
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <c:PlayerLinkMenu/>
+                        </ContextMenu>
+                      </Button.ContextMenu>
+                    </Button>
                   </StackPanel>
                   <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -68,7 +74,13 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70" Margin="0,5">
-                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center"/>
+                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center">
+                    <Button.ContextMenu>
+                      <ContextMenu>
+                        <c:PlayerLinkMenu/>
+                      </ContextMenu>
+                    </Button.ContextMenu>
+                  </Button>
                   <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Operator}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Kills}" FontSize="12"/>
