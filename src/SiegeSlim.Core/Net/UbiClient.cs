@@ -24,7 +24,7 @@ public sealed class UbiClient : IDisposable
         Cache = new StatsCache(cacheDirectory) { HostName = "Ubisoft", Spacing = TimeSpan.FromMilliseconds(120) };
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.15");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.16");
     }
 
     public string? Notice => Cache.Notice;

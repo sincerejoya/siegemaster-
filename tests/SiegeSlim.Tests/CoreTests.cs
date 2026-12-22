@@ -1360,3 +1360,82 @@ sealed class RouteHandler : HttpMessageHandler
         return Task.FromResult(response);
     }
 }
+
+public class LiveMatchFixTests
+{
+    [Fact]
+    public void Full_profiles_fill_rank_matches_wr_and_kd_without_summary()
+    {
+        var boards = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":31,"max_rank_points":4100,"season_id":44,"top_rank_position":0},
+                "season_statistics":{"kills":15,"deaths":10,"match_outcomes":{"wins":6,"losses":4,"abandons":1}}}]}
+            ]}]}
+            """);
+        var header = UbiSkillParser.Header(new UbiProfileRef { ProfileId = "p1", Name = "Alpha", PlatformType = "uplay" }, boards);
+        var row = StatsParser.RowFromProfile(header, "Alpha", false);
+        Assert.Contains("Platinum V", row.Flex);
+        Assert.Contains("3,035", row.Flex);
+        Assert.Contains("Diamond V", row.MaxRank);
+        Assert.Equal("11", row.Matches);
+        Assert.Equal("60%", row.Wr);
+        Assert.Equal("1.50", row.Kd);
+        Assert.Equal("?", row.Level);
+    }
+
+    [Fact]
+    public void Live_name_click_opens_that_players_stats_cc_page()
+    {
+        var url = PlayerLinks.Stats("Alpha", "p-alpha");
+        Assert.Equal("https://stats.cc/siege/Alpha/p-alpha", url);
+        Assert.DoesNotContain("self-profile", url);
+        Assert.Equal("https://stats.cc/siege/Alpha", PlayerLinks.Stats("Alpha", null));
+        Assert.Null(PlayerLinks.Stats("?", "p-alpha"));
+    }
+
+    [Fact]
+    public void Second_instance_does_not_take_the_lock()
+    {
+        var mutex = "SiegeMaster.Test." + Guid.NewGuid().ToString("N");
+        var pipe = "SiegeMaster.TestPipe." + Guid.NewGuid().ToString("N");
+        Assert.True(SingleInstance.TryAcquire(out var first, mutex, listen: false, pipe));
+        Assert.False(SingleInstance.TryAcquire(out var second, mutex, listen: false, pipe));
+        Assert.Null(second);
+        first!.Dispose();
+        Assert.True(SingleInstance.TryAcquire(out var again, mutex, listen: false, pipe));
+        again!.Dispose();
+    }
+
+    [Fact]
+    public void Name_change_is_flagged_when_the_same_profile_returns_under_a_new_name()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-notes-" + Guid.NewGuid().ToString("N") + ".json");
+        var store = new PlayerNotesStore(path);
+        var seen = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        store.Record("profile-1", "OldName", seen);
+        Assert.False(store.Change("profile-1", "OldName").Changed);
+        store.Record("profile-1", "NewName", seen.AddDays(3));
+        var change = store.Change("profile-1", "NewName");
+        Assert.True(change.Changed);
+        Assert.Contains("OldName", change.Badge);
+        Assert.Contains("OldName", change.Tip);
+        Assert.Contains("NewName", change.Tip);
+    }
+
+    [Fact]
+    public void Reactions_toggle_and_persist_by_profile_or_username()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-react-" + Guid.NewGuid().ToString("N") + ".json");
+        var store = new PlayerNotesStore(path);
+        store.Toggle("profile-9", "Alpha", "toxic");
+        store.Toggle(null, "Bravo", "cracked");
+        store.SetCustom("profile-9", "Alpha", "watch flank");
+        Assert.Contains("toxic", store.Reactions("profile-9", "Alpha"));
+        Assert.Contains("watch flank", store.Reactions("profile-9", null));
+        store.Toggle("profile-9", "Alpha", "toxic");
+        Assert.DoesNotContain("toxic", store.Reactions("profile-9", "Alpha"));
+        var again = new PlayerNotesStore(path);
+        Assert.Contains("cracked", again.Reactions(null, "Bravo"));
+        Assert.Contains("watch flank", again.Reactions("profile-9", "Alpha"));
+    }
+}
