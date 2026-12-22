@@ -35,9 +35,17 @@
                         </ContextMenu>
                       </Button.ContextMenu>
                     </Button>
-                    <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center"/>
+                    <ItemsControl ItemsSource="{Binding ReactionChips}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" Padding="2" Command="{Binding $parent[Window].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
-                    <Button Classes="chip" Content="+" Padding="6,2" Command="{Binding $parent[Window].DataContext.ReactCommand}" CommandParameter="{Binding}" ToolTip.Tip="React to this player"/>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                     <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" VerticalAlignment="Center"/>
@@ -85,9 +93,17 @@
                         </ContextMenu>
                       </Button.ContextMenu>
                     </Button>
-                    <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center"/>
+                    <ItemsControl ItemsSource="{Binding ReactionChips}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" Padding="2" Command="{Binding $parent[Window].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
-                    <Button Classes="chip" Content="+" Padding="6,2" Command="{Binding $parent[Window].DataContext.ReactCommand}" CommandParameter="{Binding}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                     <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="22" VerticalAlignment="Center"/>
@@ -169,26 +185,6 @@
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8" MinWidth="980">
-        <Border Classes="card" IsVisible="{Binding ReactOpen}" Padding="10">
-          <StackPanel Spacing="6">
-            <TextBlock Text="{Binding ReactName}" FontWeight="SemiBold"/>
-            <WrapPanel>
-              <Button Classes="chip" Content="🤬 Toxic" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="toxic"/>
-              <Button Classes="chip" Content="🤡 Annoying" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="annoying"/>
-              <Button Classes="chip" Content="💩 Sucks ass" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="sucks"/>
-              <Button Classes="chip" Content="🐐 Good tm8" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="good"/>
-              <Button Classes="chip" Content="🎯 Cracked" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="cracked"/>
-              <Button Classes="chip" Content="🤖 Sus" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="sus"/>
-              <Button Classes="chip" Content="😴 Baiter" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="baiter"/>
-              <Button Classes="chip" Content="🔊 Ear-rape" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="earrape"/>
-            </WrapPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding CustomReact}" Watermark="Custom note" Width="180"/>
-              <Button Classes="chip" Content="Save note" Command="{Binding SaveCustomReactCommand}"/>
-              <Button Classes="chip" Content="Close" Command="{Binding CloseReactCommand}"/>
-            </StackPanel>
-          </StackPanel>
-        </Border>
         <TextBlock Text="Your team" Classes="muted"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>

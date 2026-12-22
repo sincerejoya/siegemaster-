@@ -149,6 +149,21 @@ public sealed class PlayerNotesStore
         }
     }
 
+    public bool Has(string? profileId, string? username, string reaction) =>
+        Reactions(profileId, username).Contains(reaction, StringComparer.OrdinalIgnoreCase);
+
+    public void Clear(string? profileId, string? username)
+    {
+        lock (_gate)
+        {
+            var note = Find(profileId, username);
+            if (note is null) return;
+            note.Reactions.Clear();
+            note.Custom = null;
+            Save();
+        }
+    }
+
     public void SetCustom(string? profileId, string? username, string? custom)
     {
         lock (_gate)
