@@ -18,10 +18,24 @@ public sealed class SkillBoard
     public int Wins { get; init; }
     public int Losses { get; init; }
     public int Abandons { get; init; }
+    public int Rounds { get; init; }
+    public double? Hs { get; init; }
 
     public RankChip RankChip => UbiRanks.Chip(Rank, RankPoints, TopRankPosition);
     public RankChip MaxChip => UbiRanks.Chip(MaxRank, MaxRankPoints);
-    public RateLine Rates => RateLine.FromCounts(Kills, Deaths, Wins, Losses, Wins + Losses + Abandons);
+    public RateLine Rates => new()
+    {
+        Matches = Wins + Losses + Abandons,
+        Wins = Wins,
+        Losses = Losses,
+        Kills = Kills,
+        Deaths = Deaths,
+        Rounds = Rounds > 0 ? Rounds : null,
+        Kd = Math.Round(Kills / (double)Math.Max(1, Deaths), 2),
+        Wr = Wins + Losses == 0 ? null : Math.Round(100.0 * Wins / (Wins + Losses), 2),
+        Hs = Hs,
+        Kpm = Rounds > 0 ? Math.Round(Kills / (double)Rounds, 2) : null,
+    };
 }
 
 public sealed class UbiProfileRef
@@ -90,7 +104,7 @@ public static class UbiSkillParser
             Username = profile.Name,
             Platform = profile.Platform,
             Level = level,
-            Hs = hs,
+            Hs = hs ?? flex?.Hs,
             Bans = bans ?? new BanInfo { ReputationProfileUrl = ReputationLinks.Profile(profile.Name, profile.ProfileId) },
             Flex = flex?.RankChip,
             Solo = solo?.RankChip,
@@ -187,7 +201,9 @@ public static class UbiSkillParser
                 {
                     if (profileNode is not JsonObject profile) continue;
                     var id = JsonRead.Str(profile["profile"] as JsonObject, "id")
+                        ?? JsonRead.Str(profile["profile"] as JsonObject, "profile_id")
                         ?? JsonRead.Str(profile, "profile_id")
+                        ?? JsonRead.Str(profile, "id")
                         ?? JsonRead.Str(fam, "profile_id")
                         ?? "";
                     var parsed = ReadBoard(profile, family, boardId, id);
@@ -203,7 +219,7 @@ public static class UbiSkillParser
         var profile = node["profile"] as JsonObject ?? node;
         var stats = node["season_statistics"] as JsonObject;
         var outcomes = stats?["match_outcomes"] as JsonObject ?? profile["match_outcomes"] as JsonObject;
-        var id = JsonRead.Str(profile, "id") ?? profileId;
+        var id = JsonRead.Str(profile, "id") ?? JsonRead.Str(profile, "profile_id") ?? profileId;
         if (string.IsNullOrWhiteSpace(id) && string.IsNullOrWhiteSpace(boardId)) return null;
         var kills = JsonRead.Int(stats, "kills");
         if (kills == 0) kills = JsonRead.Int(profile, "kills");
@@ -231,6 +247,49 @@ public static class UbiSkillParser
             Wins = wins,
             Losses = losses,
             Abandons = abandons,
+            Rounds = JsonRead.Int(stats, "rounds_played") != 0 ? JsonRead.Int(stats, "rounds_played") : JsonRead.Int(stats, "rounds"),
+            Hs = JsonRead.Dbl(stats, "headshot_accuracy") ?? JsonRead.Dbl(stats, "hs"),
         };
     }
+
+    public static List<SkillBoard> WithProfileIds(IReadOnlyList<SkillBoard> boards, IReadOnlyList<string> profileIds)
+    {
+        if (boards.Count == 0 || profileIds.Count == 0) return boards.ToList();
+        var known = new HashSet<string>(profileIds, StringComparer.OrdinalIgnoreCase);
+        if (boards.Any(b => known.Contains(b.ProfileId))) return boards.ToList();
+        var ranked = boards.Where(b => b.BoardId == "ranked" && (b.PlatformFamily == "pc" || string.IsNullOrWhiteSpace(b.PlatformFamily))).ToList();
+        if (ranked.Count != profileIds.Count) return boards.ToList();
+        var remap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < ranked.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(ranked[i].ProfileId))
+                remap[ranked[i].ProfileId] = profileIds[i];
+        }
+        return boards.Select(board =>
+        {
+            if (remap.TryGetValue(board.ProfileId, out var id)) return Clone(board, id);
+            var index = ranked.FindIndex(r => r.BoardId == board.BoardId && r.Rank == board.Rank && r.RankPoints == board.RankPoints && r.SeasonId == board.SeasonId);
+            return index >= 0 ? Clone(board, profileIds[index]) : board;
+        }).ToList();
+    }
+
+    static SkillBoard Clone(SkillBoard board, string profileId) => new()
+    {
+        ProfileId = profileId,
+        PlatformFamily = board.PlatformFamily,
+        BoardId = board.BoardId,
+        Rank = board.Rank,
+        RankPoints = board.RankPoints,
+        MaxRank = board.MaxRank,
+        MaxRankPoints = board.MaxRankPoints,
+        SeasonId = board.SeasonId,
+        TopRankPosition = board.TopRankPosition,
+        Kills = board.Kills,
+        Deaths = board.Deaths,
+        Wins = board.Wins,
+        Losses = board.Losses,
+        Abandons = board.Abandons,
+        Rounds = board.Rounds,
+        Hs = board.Hs,
+    };
 }

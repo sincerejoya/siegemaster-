@@ -534,18 +534,18 @@ public static class StatsParser
         {
             Name = header.Username,
             ProfileId = header.ProfileId,
-            Level = header.Level.ToString(),
-            Flex = header.Flex?.Name ?? "?",
+            Level = header.Level > 0 ? header.Level.ToString() : "?",
+            Flex = RankLabel(header.Flex),
             FlexColor = header.Flex?.Color ?? "#8b8d93",
-            Solo = header.Solo?.Name ?? "?",
+            Solo = RankLabel(header.Solo),
             SoloColor = header.Solo?.Color ?? "#8b8d93",
-            MaxRank = header.MaxFlex?.Name ?? "?",
+            MaxRank = RankLabel(header.MaxFlex),
             MaxColor = header.MaxFlex?.Color ?? "#8b8d93",
             Matches = ranked is null ? "?" : ranked.Matches.ToString(),
-            Wr = Fmt.Wr(ranked?.Wr),
-            Kd = Fmt.Kd(ranked?.Kd),
-            Kpm = Fmt.Num(ranked?.Kpm, "0.00"),
-            Hs = Fmt.Wr(ranked?.Hs ?? header.Hs),
+            Wr = ranked?.Wr is null ? "?" : Fmt.Wr(ranked.Wr),
+            Kd = ranked?.Kd is null ? "?" : Fmt.Kd(ranked.Kd),
+            Kpm = ranked?.Kpm is null ? "—" : Fmt.Num(ranked.Kpm, "0.00"),
+            Hs = HsLabel(ranked?.Hs ?? header.Hs),
             Atk1 = atk.Count > 0 ? atk[0].Name : "—",
             Atk2 = atk.Count > 1 ? atk[1].Name : "—",
             Def1 = def.Count > 0 ? def[0].Name : "—",
@@ -558,6 +558,19 @@ public static class StatsParser
             KpmValue = ranked?.Kpm,
             MatchesValue = ranked?.Matches,
         };
+    }
+
+    static string RankLabel(RankChip? chip)
+    {
+        if (chip is null || string.IsNullOrWhiteSpace(chip.Name) || chip.Name == "—") return "?";
+        return chip.Rp is > 0 ? chip.Name + " · " + chip.Rp.Value.ToString("N0") : chip.Name;
+    }
+
+    static string HsLabel(double? hs)
+    {
+        if (hs is null) return "—";
+        var pct = hs.Value <= 1 ? hs.Value * 100 : hs.Value;
+        return pct.ToString("0") + "%";
     }
 
     public static List<SeasonRow> SeasonRows(JsonObject profile, GameCatalog? cat)
