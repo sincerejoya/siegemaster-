@@ -15,6 +15,8 @@ public sealed class MatchScanController
     public bool Armed { get; private set; }
     public bool Scanned { get; private set; }
     public bool ManualArm { get; private set; }
+    public bool Scanning { get; private set; }
+    public string? FailHint { get; private set; }
 
     bool _modifierDown;
     DateTimeOffset? _modifierUpAt;
@@ -24,6 +26,8 @@ public sealed class MatchScanController
     {
         get
         {
+            if (Scanning) return "Scanning…";
+            if (!string.IsNullOrWhiteSpace(FailHint) && Armed && !Scanned) return FailHint!;
             if (Armed && !Scanned) return "In match — press Tab to scan";
             if (!GameRunning && MatchId is null) return "Idle";
             if (Scanned) return "Match scanned";
@@ -31,6 +35,10 @@ public sealed class MatchScanController
             return "Idle";
         }
     }
+
+    public static bool IsSiegeProcess(string? processName) =>
+        !string.IsNullOrWhiteSpace(processName)
+        && processName.StartsWith("RainbowSix", StringComparison.OrdinalIgnoreCase);
 
     public void SetGameRunning(bool running)
     {
@@ -70,6 +78,8 @@ public sealed class MatchScanController
         MatchId = matchId;
         Scanned = false;
         ManualArm = false;
+        Scanning = false;
+        FailHint = null;
         Armed = AutoScan;
     }
 
@@ -84,6 +94,14 @@ public sealed class MatchScanController
         ManualArm = true;
         Armed = true;
         Scanned = false;
+        Scanning = false;
+        FailHint = null;
+    }
+
+    public void BeginScan()
+    {
+        Scanning = true;
+        FailHint = null;
     }
 
     public void MarkScanned()
@@ -91,6 +109,16 @@ public sealed class MatchScanController
         Scanned = true;
         Armed = false;
         ManualArm = false;
+        Scanning = false;
+        FailHint = null;
+    }
+
+    public void FailScan()
+    {
+        Scanning = false;
+        Scanned = false;
+        Armed = true;
+        FailHint = "No scoreboard read — hold Tab a moment (use Borderless)";
     }
 
     public void NoteModifiers(bool held, DateTimeOffset now)
@@ -117,11 +145,11 @@ public sealed class MatchScanController
 
     public bool TryConsumeTab(DateTimeOffset now)
     {
-        if (!Armed || Scanned) return false;
+        if (!Armed || Scanned || Scanning) return false;
         if (_modifierDown) return false;
         if (_modifierUpAt is DateTimeOffset released && now - released < ModifierCooldown) return false;
         if (_foregroundSince is not DateTimeOffset since || now - since < ForegroundSettle) return false;
-        MarkScanned();
+        BeginScan();
         return true;
     }
 }
@@ -147,4 +175,18 @@ public static class MatchReplay
 
     public static string? Newest(IEnumerable<string?> names) =>
         names.Where(IsMatchDirectory).Select(n => n!).OrderByDescending(n => n, StringComparer.Ordinal).FirstOrDefault();
+
+    public static string? NewestReplay(string matchFolder)
+    {
+        if (string.IsNullOrWhiteSpace(matchFolder) || !Directory.Exists(matchFolder)) return null;
+        try
+        {
+            return Directory.EnumerateFiles(matchFolder, "*.rec")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
 }

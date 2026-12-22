@@ -563,8 +563,25 @@ public class MatchScanTests
         var scan = Ready();
         Assert.Equal("In match — press Tab to scan", scan.Status);
         Assert.True(scan.TryConsumeTab(T(1000)));
-        Assert.Equal("Match scanned", scan.Status);
+        Assert.True(scan.Scanning);
+        Assert.False(scan.Scanned);
+        Assert.Equal("Scanning…", scan.Status);
         Assert.False(scan.TryConsumeTab(T(1500)));
+        scan.MarkScanned();
+        Assert.Equal("Match scanned", scan.Status);
+        Assert.False(scan.TryConsumeTab(T(1800)));
+    }
+
+    [Fact]
+    public void Failed_tab_scan_stays_armed_for_the_next_press()
+    {
+        var scan = Ready();
+        Assert.True(scan.TryConsumeTab(T(1000)));
+        scan.FailScan();
+        Assert.True(scan.Armed);
+        Assert.False(scan.Scanned);
+        Assert.Contains("hold Tab", scan.Status);
+        Assert.True(scan.TryConsumeTab(T(1600)));
     }
 
     [Fact]
@@ -577,6 +594,7 @@ public class MatchScanTests
         scan.NoteForeground(true, T(0));
         Assert.Equal("In match — press Tab to scan", scan.Status);
         Assert.True(scan.TryConsumeTab(T(800)));
+        scan.MarkScanned();
         Assert.False(scan.TryConsumeTab(T(2000)));
     }
 
@@ -597,6 +615,68 @@ public class MatchScanTests
         scan.NoteModifiers(false, pressed);
         Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(800)));
         Assert.True(scan.TryConsumeTab(pressed.AddMilliseconds(400 + 700)));
+        Assert.True(scan.Scanning);
+        Assert.False(scan.Scanned);
+    }
+
+    [Fact]
+    public void Replay_header_reads_players_teams_and_scores()
+    {
+        var raw = DissectHeader(
+            ("worldid", "355496559878"),
+            ("matchtype", "2"),
+            ("teamscore0", "2"),
+            ("teamscore1", "1"),
+            ("id", "match-bank"),
+            ("playerid", "1"),
+            ("playername", "Alpha"),
+            ("team", "0"),
+            ("playerid", "2"),
+            ("playername", "Bravo"),
+            ("team", "1"),
+            ("teamscore1", "1"));
+        var lobby = MatchReplayParser.TryParse(raw);
+        Assert.NotNull(lobby);
+        Assert.Equal("Bank", lobby!.Map);
+        Assert.Equal("Ranked", lobby.Playlist);
+        Assert.Equal(2, lobby.TeamScore0);
+        Assert.Equal(1, lobby.TeamScore1);
+        Assert.Equal(["Alpha", "Bravo"], lobby.Players.Select(p => p.Username).ToArray());
+        Assert.Equal(0, lobby.Players[0].TeamIndex);
+        Assert.Equal(1, lobby.Players[1].TeamIndex);
+    }
+
+    static byte[] DissectHeader(params (string Key, string Value)[] pairs)
+    {
+        using var ms = new MemoryStream();
+        ms.Write("dissect"u8);
+        ms.Write(new byte[7]);
+        ms.Write(new byte[7]);
+        foreach (var (key, value) in pairs)
+        {
+            WriteHeaderString(ms, key);
+            WriteHeaderString(ms, value);
+        }
+        return ms.ToArray();
+    }
+
+    static void WriteHeaderString(Stream stream, string value)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        stream.WriteByte((byte)bytes.Length);
+        stream.Write(new byte[7]);
+        stream.Write(bytes);
+    }
+
+    [Fact]
+    public void Siege_process_names_include_vulkan_dx11_and_battleye()
+    {
+        Assert.True(MatchScanController.IsSiegeProcess("RainbowSix"));
+        Assert.True(MatchScanController.IsSiegeProcess("RainbowSix_Vulkan"));
+        Assert.True(MatchScanController.IsSiegeProcess("RainbowSix_DX11"));
+        Assert.True(MatchScanController.IsSiegeProcess("RainbowSix_BE"));
+        Assert.True(MatchScanController.IsSiegeProcess("RainbowSixSiege"));
+        Assert.False(MatchScanController.IsSiegeProcess("notepad"));
     }
 
     [Theory]
@@ -1202,5 +1282,27 @@ public class LiveMatchFixTests
         Assert.Contains("watch flank", again.Reactions("profile-9", "Alpha"));
         again.Clear("profile-9", "Alpha");
         Assert.Empty(again.Reactions("profile-9", "Alpha"));
+    }
+
+    [Fact]
+    public void Lifetime_is_the_default_live_stats_mode()
+    {
+        Assert.Equal("lifetime", LiveStatsMode.Normalize(null));
+        Assert.Equal("lifetime", LiveStatsMode.Normalize(""));
+        Assert.Equal("match", LiveStatsMode.Normalize("match"));
+    }
+
+    [Fact]
+    public async Task Optional_level_timeout_does_not_throw()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var handler = new RouteHandler(_ => "{}");
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { Ticket = "ticket", SessionId = "sid" };
+        Assert.Equal(0, await client.LevelSafeAsync(session, "p1", cts.Token));
+        Assert.Null(await client.SummarySafeAsync(session, "p1", "pc", cts.Token));
     }
 }

@@ -104,7 +104,7 @@ public sealed class PlayerHeader
     public string UserId { get; init; } = "";
     public string Username { get; init; } = "";
     public string Platform { get; init; } = "pc";
-    public int Level { get; init; }
+    public int Level { get; set; }
     public bool Hidden { get; init; }
     public string? AvatarUrl { get; init; }
     public DateTimeOffset? LastPlayed { get; init; }
@@ -113,7 +113,7 @@ public sealed class PlayerHeader
     public RankChip? Solo { get; init; }
     public RankChip? MaxFlex { get; init; }
     public RankChip? MaxSolo { get; init; }
-    public double? Hs { get; init; }
+    public double? Hs { get; set; }
     public RateLine? Ranked { get; init; }
     public RateLine? RankedSolo { get; init; }
     public string PlatformLabel => Platform switch
@@ -288,6 +288,10 @@ public sealed class LiveRow
     public string Kills { get; init; } = "?";
     public string Deaths { get; init; } = "?";
     public string Assists { get; init; } = "?";
+    public string MatchKd { get; init; } = "?";
+    public string Score { get; init; } = "?";
+    public string Ping { get; init; } = "?";
+    public string Operator { get; init; } = "?";
     public bool UbisoftBan { get; init; }
     public bool ReputationBan { get; init; }
     public string ReputationUrl { get; init; } = "https://reputation.gg/";

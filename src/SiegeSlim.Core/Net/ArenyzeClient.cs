@@ -21,8 +21,8 @@ public sealed class ArenyzeClient : IDisposable
         _apiKey = apiKey;
         Cache = new StatsCache(cacheDirectory) { HostName = "Arenyze", Spacing = TimeSpan.FromMilliseconds(250) };
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.2.0");
+        _http.Timeout = TimeSpan.FromSeconds(6);
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.2.1");
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 

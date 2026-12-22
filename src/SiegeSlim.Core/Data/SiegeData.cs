@@ -649,20 +649,22 @@ public sealed class SiegeData : ISiegeData
         {
             try
             {
-                var found = await _ubi.LookupNamesAsync(session, observed, platformType, ct).ConfigureAwait(false);
+                using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                batch.CancelAfter(TimeSpan.FromSeconds(8));
+                var found = await _ubi.LookupNamesAsync(session, observed, platformType, batch.Token).ConfigureAwait(false);
                 var ids = found.Select(p => p.ProfileId).ToList();
-                var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, ct).ConfigureAwait(false), ids);
+                var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, batch.Token).ConfigureAwait(false), ids);
                 foreach (var profile in found)
                 {
-                    var level = await _ubi.LevelSafeAsync(session, profile.ProfileId, ct).ConfigureAwait(false);
-                    var hs = await _ubi.SummarySafeAsync(session, profile.ProfileId, profile.Platform, ct).ConfigureAwait(false);
-                    var header = UbiSkillParser.Header(profile, boards, level, hs);
+                    var header = UbiSkillParser.Header(profile, boards);
                     if (header.Ranked is null && boards.Count > 0)
-                        header = UbiSkillParser.Header(profile, boards, level, hs ?? boards.FirstOrDefault(b => b.BoardId == "ranked")?.Hs);
+                        header = UbiSkillParser.Header(profile, boards, 0, boards.FirstOrDefault(b => b.BoardId == "ranked")?.Hs);
                     resolved[profile.Name] = Remember(header);
                 }
+                await EnrichHeadersAsync(session, found, resolved, ct).ConfigureAwait(false);
             }
             catch (ApiException) { /* Arenyze or local names can still fill the board */ }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* keep names even if the batch timed out */ }
         }
         var rows = new List<LiveRow>();
         var fuzzy = 0;
@@ -683,13 +685,34 @@ public sealed class SiegeData : ISiegeData
         return StatsParser.FromNames(rows, source, status);
     }
 
+    async Task EnrichHeadersAsync(UbiSession session, List<UbiProfileRef> found, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
+    {
+        var tasks = found.Select(async profile =>
+        {
+            using var slow = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            slow.CancelAfter(TimeSpan.FromSeconds(6));
+            try
+            {
+                var level = await _ubi.LevelSafeAsync(session, profile.ProfileId, slow.Token).ConfigureAwait(false);
+                var hs = await _ubi.SummarySafeAsync(session, profile.ProfileId, profile.Platform, slow.Token).ConfigureAwait(false);
+                if (!resolved.TryGetValue(profile.Name, out var header)) return;
+                header.Level = level > 0 ? level : header.Level;
+                header.Hs = hs ?? header.Hs;
+                resolved[profile.Name] = Remember(header);
+            }
+            catch (OperationCanceledException) { /* optional enrichment must not drop the lobby */ }
+            catch (ApiException) { /* optional enrichment must not drop the lobby */ }
+        });
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
     async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string platformType, CancellationToken ct)
     {
         if (resolved.TryGetValue(observed, out var direct))
-            return (await RowAsync(direct, ct).ConfigureAwait(false), false);
+            return (RowAsync(direct), false);
         var closeHit = resolved.FirstOrDefault(kv => ScoreboardText.TryMatch(observed, [(kv.Key, kv.Value.ProfileId)], out _, out _, out _));
         if (closeHit.Value is not null && ScoreboardText.TryMatch(observed, [(closeHit.Key, closeHit.Value.ProfileId)], out _, out _, out var closeFuzzy))
-            return (await RowAsync(closeHit.Value, ct).ConfigureAwait(false), closeFuzzy);
+            return (RowAsync(closeHit.Value), closeFuzzy);
 
         var have = ScoreboardText.TryMatch(observed, known, out var matchedName, out var matchedId, out var fuzzy);
         var query = have ? matchedName : observed;
@@ -697,17 +720,15 @@ public sealed class SiegeData : ISiegeData
         {
             try
             {
-                var json = await _arenyze.ProfileAsync(query, platformType, ct).ConfigureAwait(false);
+                using var slow = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                slow.CancelAfter(TimeSpan.FromSeconds(6));
+                var json = await _arenyze.ProfileAsync(query, platformType, slow.Token).ConfigureAwait(false);
                 var header = ArenyzeParser.Profile(json);
                 if (header is not null)
-                {
-                    IReadOnlyList<OperatorStat> ops = [];
-                    try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, platformType, null, "ranked", ct).ConfigureAwait(false)); }
-                    catch (ApiException) { /* operators are extra */ }
-                    return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden, ops), header.ProfileId), fuzzy);
-                }
+                    return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden), header.ProfileId), fuzzy);
             }
             catch (ApiException) { /* fall through */ }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* optional source timed out */ }
         }
         if (UseStatsCc)
         {
@@ -726,16 +747,8 @@ public sealed class SiegeData : ISiegeData
         return (NamedUnknown(observed, null), false);
     }
 
-    async Task<LiveRow> RowAsync(PlayerHeader header, CancellationToken ct)
-    {
-        IReadOnlyList<OperatorStat> ops = [];
-        if (HasArenyzeKey && !string.IsNullOrWhiteSpace(header.Username))
-        {
-            try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, PlatformType(header.Platform), null, "ranked", ct).ConfigureAwait(false)); }
-            catch (ApiException) { /* operators stay blank when Arenyze is unavailable */ }
-        }
-        return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, ops), header.ProfileId);
-    }
+    LiveRow RowAsync(PlayerHeader header) =>
+        CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden), header.ProfileId);
 
     static LiveRow NamedUnknown(string name, string? profileId) => new()
     {

@@ -5,27 +5,22 @@
              x:Name="Root">
   <UserControl.Resources>
     <DataTemplate x:Key="TeamTable">
-      <Border Classes="card" Padding="10">
-        <StackPanel>
-          <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56">
+      <Border Classes="card" Padding="12">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="2.4*,1.6*,70,80,70,70,70,70" Margin="0,0,0,6">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="3" Text="Lvl" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="4" Text="Matches" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="5" Text="WR" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="6" Text="KD" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="7" Text="KPM" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="8" Text="HS" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="9" Text="ATK" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="10" Text="DEF" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="11" Text="Max" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="12" Text="Ban" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="1" Text="Rank" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="2" Text="Level" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="3" Text="Matches" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="4" Text="WR%" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="5" Text="K/D" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="6" Text="HS%" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="7" Text="Ban" Classes="muted" FontSize="11"/>
           </Grid>
           <ItemsControl ItemsSource="{Binding}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56" Margin="0,5">
+                <Grid ColumnDefinitions="2.4*,1.6*,70,80,70,70,70,70" Margin="0,6">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
                     <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
@@ -47,35 +42,27 @@
                     </ItemsControl>
                     <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Flex}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="28" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Flex}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
                   </StackPanel>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Solo}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                  </StackPanel>
-                  <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="12"/>
-                  <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="12"/>
-                  <TextBlock Grid.Column="5" Text="{Binding WinRate}" FontSize="12"/>
-                  <TextBlock Grid.Column="6" Text="{Binding Kd}" FontSize="12"/>
-                  <TextBlock Grid.Column="7" Text="{Binding Kpm}" FontSize="12"/>
-                  <TextBlock Grid.Column="8" Text="{Binding Hs}" FontSize="12"/>
-                  <c:OperatorPair Grid.Column="9" Names="{Binding Atk}" Height="18"/>
-                  <c:OperatorPair Grid.Column="10" Names="{Binding Def}" Height="18"/>
-                  <c:RankBadge Grid.Column="11" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="12" Text="{Binding Ban}" Foreground="#f05252" FontSize="12"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding WinRate}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Kd}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="6" Text="{Binding Hs}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="7" Text="{Binding Ban}" Foreground="#f05252" FontSize="12" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </StackPanel>
+        </DockPanel>
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="LightTable">
-      <Border Classes="card" Padding="10">
+      <Border Classes="card" Padding="12">
         <StackPanel>
-          <Grid ColumnDefinitions="*,160,70,70">
+          <Grid ColumnDefinitions="2*,1.4*,80,90">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="Rank" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="K/D" Classes="muted" FontSize="11"/>
@@ -84,7 +71,7 @@
           <ItemsControl ItemsSource="{Binding}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="*,160,70,70" Margin="0,4">
+                <Grid ColumnDefinitions="2*,1.4*,80,90" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                       <Button.ContextMenu>
@@ -105,9 +92,9 @@
                     </ItemsControl>
                     <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="22" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Flex}" FontSize="11" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="28" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Flex}" FontSize="12" VerticalAlignment="Center"/>
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding Kd}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="12" VerticalAlignment="Center"/>
@@ -119,9 +106,9 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="MatchTable">
-      <Border Classes="card" Padding="10">
+      <Border Classes="card" Padding="12">
         <StackPanel>
-          <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70">
+          <Grid ColumnDefinitions="2*,1.2*,1*,60,60,60,70,70,70,70">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="Rank" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="Op" Classes="muted" FontSize="11"/>
@@ -136,7 +123,7 @@
           <ItemsControl ItemsSource="{Binding}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70" Margin="0,5">
+                <Grid ColumnDefinitions="2*,1.2*,1*,60,60,60,70,70,70,70" Margin="0,6">
                   <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                     <Button.ContextMenu>
                       <ContextMenu>
@@ -144,15 +131,15 @@
                       </ContextMenu>
                     </Button.ContextMenu>
                   </Button>
-                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="28" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Operator}" FontSize="12" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="3" Text="{Binding Kills}" FontSize="12"/>
-                  <TextBlock Grid.Column="4" Text="{Binding Deaths}" FontSize="12"/>
-                  <TextBlock Grid.Column="5" Text="{Binding Assists}" FontSize="12"/>
-                  <TextBlock Grid.Column="6" Text="{Binding MatchKd}" FontSize="12"/>
-                  <TextBlock Grid.Column="7" Text="{Binding Score}" FontSize="12"/>
-                  <TextBlock Grid.Column="8" Text="{Binding Ping}" FontSize="12"/>
-                  <TextBlock Grid.Column="9" Text="{Binding Ban}" Foreground="#f05252" FontSize="12"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Kills}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Deaths}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Assists}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="6" Text="{Binding MatchKd}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="7" Text="{Binding Score}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="8" Text="{Binding Ping}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="9" Text="{Binding Ban}" Foreground="#f05252" FontSize="12" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -162,18 +149,26 @@
     </DataTemplate>
   </UserControl.Resources>
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-      <c:MapThumb Map="{Binding Map}" Width="120" Height="68"/>
-      <TextBlock Text="{Binding Map}" VerticalAlignment="Center" FontWeight="SemiBold"/>
-      <TextBlock Text="{Binding Playlist}" Classes="muted" VerticalAlignment="Center"/>
-      <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"/>
-    </StackPanel>
-    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="8" MinWidth="980">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <c:MapThumb Map="{Binding Map}" Width="96" Height="54" IsVisible="{Binding HasMap}"/>
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Map}" FontWeight="SemiBold" IsVisible="{Binding HasMap}"/>
+          <TextBlock Text="{Binding Playlist}" Classes="muted"/>
+          <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" MaxWidth="640"/>
+          <TextBlock Text="{Binding MatchNote}" Classes="muted" IsVisible="{Binding HasMatchNote}"/>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}"/>
+        <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
+      </StackPanel>
+    </Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="8">
         <StackPanel Spacing="8" IsVisible="{Binding Loading}">
           <c:SkeletonPulse/>
           <c:SkeletonPulse/>
-          <c:SkeletonPulse Width="300"/>
         </StackPanel>
         <TextBlock Text="Your team" Classes="muted"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>

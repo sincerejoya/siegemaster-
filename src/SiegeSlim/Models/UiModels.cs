@@ -27,7 +27,11 @@ public sealed class LiveModel : UiObject
 {
     public string Playlist { get; set; } = "Quick Match";
     public string Map { get; set; } = "";
+    public bool HasMap { get; set; }
     public string StatsMode { get; set; } = "lifetime";
+    public string StatusLabel { get; set; } = "Ready";
+    public string MatchNote { get; set; } = "";
+    public bool HasMatchNote => !string.IsNullOrWhiteSpace(MatchNote);
     public bool Lightweight { get; set; }
     public string Platform { get; set; } = "pc";
     public bool ShowLifetime => !Lightweight && (string.Equals(StatsMode, "lifetime", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(StatsMode));
@@ -35,7 +39,7 @@ public sealed class LiveModel : UiObject
     public bool ShowLight => Lightweight || string.Equals(StatsMode, "lightweight", StringComparison.OrdinalIgnoreCase);
     public bool AutoScan { get; set; } = true;
     public string AutoScanLabel => AutoScan ? "Auto-scan on" : "Auto-scan off";
-    public string ScanStatus { get; set; } = "Idle";
+    public string ScanStatus { get; set; } = "Ready";
     public string Status { get; set; } = "Paste a lobby or press Tab once in a match.";
     public bool Loading { get; set; }
     public string PasteText { get; set; } = "";
@@ -208,7 +212,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.0";
+    public string Version { get; set; } = "0.2.1";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
@@ -228,6 +232,8 @@ public sealed class SettingsModel : UiObject
     public bool StatsCcFallback { get; set; }
     public bool ReduceMotion { get; set; }
     public bool Lightweight { get; set; }
+    public string Platform { get; set; } = "pc";
+    public string PasteText { get; set; } = "";
     public string AccountStatus { get; set; } = "Not signed in.";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
@@ -258,6 +264,9 @@ public sealed class SettingsModel : UiObject
     public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SetPlatformCommand { get; set; } = RelayCommand.Noop;
+    public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ToggleOverlayCommand { get; set; } = RelayCommand.Noop;
 
     public bool ShowAccount => Section == "Account";
     public bool ShowAppearance => Section is "Appearance" or "General";

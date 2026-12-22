@@ -24,7 +24,7 @@ public sealed class UbiClient : IDisposable
     {
         Cache = new StatsCache(cacheDirectory) { HostName = "Ubisoft", Spacing = TimeSpan.FromMilliseconds(120) };
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        _http.Timeout = TimeSpan.FromSeconds(20);
+        _http.Timeout = TimeSpan.FromSeconds(8);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(SessionUserAgent);
     }
 
@@ -169,7 +169,11 @@ public sealed class UbiClient : IDisposable
                 ct).ConfigureAwait(false);
             return UbiSkillParser.Level(raw.ToJsonString());
         }
-        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400)
+        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        {
+            return 0;
+        }
+        catch (OperationCanceledException)
         {
             return 0;
         }
@@ -190,7 +194,11 @@ public sealed class UbiClient : IDisposable
                 ct).ConfigureAwait(false);
             return UbiSkillParser.Headshot(raw.ToJsonString());
         }
-        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400)
+        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        {
+            return null;
+        }
+        catch (OperationCanceledException)
         {
             return null;
         }
@@ -253,14 +261,21 @@ public sealed class UbiClient : IDisposable
         using var req = new HttpRequestMessage(HttpMethod.Get, Host + path);
         if (tracker) ApplyTracker(req, session);
         else Apply(req, session);
-        using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
-        var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode)
+        try
         {
-            TimeSpan? retry = res.Headers.RetryAfter?.Delta;
-            throw new ApiException("Ubisoft returned " + (int)res.StatusCode, (int)res.StatusCode, null, retry);
+            using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (!res.IsSuccessStatusCode)
+            {
+                TimeSpan? retry = res.Headers.RetryAfter?.Delta;
+                throw new ApiException("Ubisoft returned " + (int)res.StatusCode, (int)res.StatusCode, null, retry);
+            }
+            return string.IsNullOrWhiteSpace(text) ? "{}" : text;
         }
-        return string.IsNullOrWhiteSpace(text) ? "{}" : text;
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ApiException("Ubisoft took too long to respond.", 408);
+        }
     }
 
     async Task<UbiSession> SessionAsync(string appId, string authorization, string? twoFactorCode, CancellationToken ct)

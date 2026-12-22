@@ -159,7 +159,8 @@ public sealed class ProcessWatch : IDisposable
             if (!Process32First(snap, ref entry)) return false;
             do
             {
-                if (string.Equals(entry.szExeFile, "RainbowSix.exe", StringComparison.OrdinalIgnoreCase))
+                var exe = Path.GetFileNameWithoutExtension(entry.szExeFile);
+                if (MatchScanController.IsSiegeProcess(exe))
                     return true;
             }
             while (Process32Next(snap, ref entry));
@@ -212,10 +213,15 @@ public static class DesktopCapture
     public static byte[]? CaptureScoreboardPng()
     {
         if (!OperatingSystem.IsWindows()) return null;
-        var w = GetSystemMetrics(0);
-        var h = GetSystemMetrics(1);
+        if (!TryCaptureRect(out var x, out var y, out var w, out var h))
+        {
+            w = GetSystemMetrics(0);
+            h = GetSystemMetrics(1);
+            x = 0;
+            y = 0;
+        }
         if (w < 320 || h < 240) return CapturePng();
-        var full = CaptureRegion(0, 0, w, h);
+        var full = CaptureRegion(x, y, w, h);
         if (full is null) return null;
         try
         {
@@ -236,6 +242,38 @@ public static class DesktopCapture
         {
             return full;
         }
+    }
+
+    [SupportedOSPlatform("windows")]
+    static bool TryCaptureRect(out int x, out int y, out int w, out int h)
+    {
+        x = y = w = h = 0;
+        var hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return false;
+        _ = GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid == 0) return false;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            if (!MatchScanController.IsSiegeProcess(process.ProcessName)) return false;
+        }
+        catch (Exception) { return false; }
+        if (GetWindowRect(hwnd, out var window) && window.Right - window.Left >= 320 && window.Bottom - window.Top >= 240)
+        {
+            x = window.Left;
+            y = window.Top;
+            w = window.Right - window.Left;
+            h = window.Bottom - window.Top;
+            return true;
+        }
+        var monitor = MonitorFromWindow(hwnd, 2);
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
+        x = info.Monitor.Left;
+        y = info.Monitor.Top;
+        w = info.Monitor.Right - info.Monitor.Left;
+        h = info.Monitor.Bottom - info.Monitor.Top;
+        return w >= 320 && h >= 240;
     }
 
     [SupportedOSPlatform("windows")]
@@ -266,6 +304,29 @@ public static class DesktopCapture
     [DllImport("user32")] static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
     [DllImport("user32")] static extern int GetSystemMetrics(int index);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MONITORINFO
+    {
+        public int Size;
+        public RECT Monitor;
+        public RECT Work;
+        public uint Flags;
+    }
     [DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
     [DllImport("gdi32")] static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int w, int h);
     [DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);

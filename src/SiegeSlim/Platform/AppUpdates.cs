@@ -8,7 +8,7 @@ using Velopack.Sources;
 namespace SiegeSlim;
 
 /// <summary>
-/// Velopack feed against GitHub Releases. A check is quiet. An install never starts while RainbowSix.exe is running.
+/// Velopack feed against GitHub Releases. A check is quiet. Update & restart applies immediately.
 /// </summary>
 public sealed class AppUpdates
 {
@@ -33,7 +33,6 @@ public sealed class AppUpdates
     readonly SemaphoreSlim _gate = new(1, 1);
     UpdateManager? _manager;
     UpdateInfo? _offer;
-    int _waiting;
 
     public event Action? Changed;
 
@@ -140,10 +139,7 @@ public sealed class AppUpdates
             }
 
             Remember(info);
-            var game = ProcessWatch.GameIsOpen();
-            Notice = game
-                ? "Update " + Latest + " is available. Rainbow Six is open, so it will not install until the game closes."
-                : "Update " + Latest + " is available.";
+            Notice = "Update " + Latest + " is available.";
             NoticeVisible = true;
             CanApply = true;
             Status = Notice;
@@ -211,15 +207,6 @@ public sealed class AppUpdates
                 Notes = NotesOf(pending);
             }
 
-            if (!UpdatePolicy.MayApply(ProcessWatch.GameIsOpen()))
-            {
-                Status = "Downloaded updates wait here. Rainbow Six is open, so " + Latest + " will install when the game closes.";
-                Notice = Status;
-                NoticeVisible = true;
-                CanApply = true;
-                return;
-            }
-
             if (pending is null && _offer is not null)
             {
                 Status = "Downloading " + Latest + "…";
@@ -233,13 +220,6 @@ public sealed class AppUpdates
             }
 
             if (pending is null) return;
-            if (!UpdatePolicy.MayApply(ProcessWatch.GameIsOpen()))
-            {
-                Status = Latest + " is ready. Rainbow Six is open, so it will install when the game closes.";
-                Notice = Status;
-                NoticeVisible = true;
-                return;
-            }
 
             Status = "Installing " + Latest + " and restarting…";
             Changed?.Invoke();
@@ -254,45 +234,21 @@ public sealed class AppUpdates
         {
             _gate.Release();
             Changed?.Invoke();
-            if (_data.Preferences.UpdateApplyRequested && ProcessWatch.GameIsOpen())
-                _ = WaitForGameAsync();
         }
     }
 
-    /// <summary>Called on Exit. Applies a requested update only when the game is closed.</summary>
+    /// <summary>Called on Exit. Applies a requested update immediately.</summary>
     public void ApplyOnExitIfReady()
     {
         try
         {
             if (!_data.Preferences.UpdateApplyRequested) return;
-            if (!UpdatePolicy.MayApply(ProcessWatch.GameIsOpen())) return;
             if (_manager?.UpdatePendingRestart is not { } pending) return;
             _manager.ApplyUpdatesAndExit(pending);
         }
         catch (Exception ex)
         {
             AppLog.Write("Update on exit failed: " + ex.Message);
-        }
-    }
-
-    async Task WaitForGameAsync()
-    {
-        if (Interlocked.Exchange(ref _waiting, 1) == 1) return;
-        try
-        {
-            var token = _token();
-            while (ProcessWatch.GameIsOpen())
-            {
-                await Task.Delay(TimeSpan.FromSeconds(20), token).ConfigureAwait(false);
-            }
-            await ApplyAsync().ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _waiting, 0);
         }
     }
 
