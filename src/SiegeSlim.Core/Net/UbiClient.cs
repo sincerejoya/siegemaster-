@@ -5,15 +5,15 @@ namespace SiegeSlim.Core;
 
 /// <summary>
 /// Talks only to Ubisoft's public web services with a session the user creates
-/// in the app. Public client ids below are the same identifiers Ubisoft ships in
-/// its own web clients. They are not secrets. Passwords and tickets are never hardcoded.
+/// in the app. Public client ids below are the same identifiers Ubisoft Connect
+/// ships on PC. They are not secrets. Passwords and tickets are never hardcoded.
 /// </summary>
 public sealed class UbiClient : IDisposable
 {
-    public const string MainAppId = "4391c956-8943-48eb-8859-07b0778f47b9";
+    public const string MainAppId = "f68a4bb5-608a-4ff2-8123-be8ef797e0a6";
     public const string TrackerAppId = "39baebad-39e5-4552-8c25-2c9b919064e2";
     public const string R6SpaceId = "0d2ae42d-4c27-4cb7-af6c-2099062302bb";
-    public const string SessionUserAgent = "UbiServices_SDK_2020.Release.58_PC64_ansi_static";
+    public const string SessionUserAgent = "UbiServices_SDK_2022.Release.39_PC64_ansi_static";
     const string Host = "https://public-ubiservices.ubi.com";
 
     readonly HttpClient _http;
@@ -314,7 +314,8 @@ public sealed class UbiClient : IDisposable
 
     static void Apply(HttpRequestMessage req, UbiSession session)
     {
-        req.Headers.TryAddWithoutValidation("Ubi-AppId", session.AppId);
+        req.Headers.TryAddWithoutValidation("Ubi-AppId", MainAppId);
+        req.Headers.TryAddWithoutValidation("User-Agent", SessionUserAgent);
         if (session.Ticket is not null)
             req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);
         if (session.SessionId is not null)
@@ -324,6 +325,7 @@ public sealed class UbiClient : IDisposable
     static void ApplyTracker(HttpRequestMessage req, UbiSession session)
     {
         req.Headers.TryAddWithoutValidation("Ubi-AppId", TrackerAppId);
+        req.Headers.TryAddWithoutValidation("User-Agent", SessionUserAgent);
         if (session.Ticket is not null)
             req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);
         if (session.SessionId is not null)

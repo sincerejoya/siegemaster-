@@ -614,6 +614,14 @@ public class UbiLoginTests
     }
 
     [Fact]
+    public void Connect_pc_client_ids_replace_the_blocked_web_app()
+    {
+        Assert.Equal("f68a4bb5-608a-4ff2-8123-be8ef797e0a6", UbiClient.MainAppId);
+        Assert.Equal("UbiServices_SDK_2022.Release.39_PC64_ansi_static", UbiClient.SessionUserAgent);
+        Assert.NotEqual("4391c956-8943-48eb-8859-07b0778f47b9", UbiClient.MainAppId);
+    }
+
+    [Fact]
     public async Task Step_one_with_a_ticket_and_no_session_asks_for_the_code()
     {
         var handler = new RecordingHandler(_ => JsonResponse("""
@@ -630,6 +638,7 @@ public class UbiLoginTests
         Assert.StartsWith("Basic ", auth);
         Assert.Equal("uplay", handler.Requests[0].Headers.GetValues("Ubi-RequestedPlatformType").Single());
         Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
+        Assert.Equal("f68a4bb5-608a-4ff2-8123-be8ef797e0a6", handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
     }
 
     [Fact]
@@ -647,6 +656,8 @@ public class UbiLoginTests
         Assert.Equal("remember-1", session.RememberTicket);
         Assert.Equal("ubi_2fa_v1 t=abc-ticket", handler.Requests[0].Headers.GetValues("Authorization").Single());
         Assert.Equal("123456", handler.Requests[0].Headers.GetValues("Ubi-2faCode").Single());
+        Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
+        Assert.Equal(UbiClient.SessionUserAgent, handler.Requests[0].Headers.UserAgent.ToString());
     }
 
     [Fact]
@@ -686,6 +697,7 @@ public class UbiLoginTests
         Assert.Equal("fresh-ticket", session.Ticket);
         Assert.Equal("rm_v1 t=remember-1", handler.Requests[0].Headers.GetValues("Authorization").Single());
         Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
+        Assert.Equal(UbiClient.SessionUserAgent, handler.Requests[0].Headers.UserAgent.ToString());
     }
 
     static HttpResponseMessage JsonResponse(string json) =>
@@ -1210,7 +1222,7 @@ public class UbisoftBackendTests
         using var client = new UbiClient(handler);
         client.Cache.Spacing = TimeSpan.Zero;
         client.Cache.Wait = (_, _) => Task.CompletedTask;
-        var session = new UbiSession { Ticket = "ticket", SessionId = "sid", Expiration = DateTimeOffset.UtcNow.AddHours(2) };
+        var session = new UbiSession { AppId = "4391c956-8943-48eb-8859-07b0778f47b9", Ticket = "ticket", SessionId = "sid", Expiration = DateTimeOffset.UtcNow.AddHours(2) };
         var names = Enumerable.Range(1, 10).Select(i => "Player" + i).ToList();
         var first = await client.LookupNamesAsync(session, names, "uplay", CancellationToken.None);
         var second = await client.LookupNamesAsync(session, names, "uplay", CancellationToken.None);
@@ -1220,6 +1232,8 @@ public class UbisoftBackendTests
         Assert.Contains("namesOnPlatform=Player1", handler.Calls[0]);
         Assert.Contains("Player10", handler.Calls[0]);
         Assert.Contains("platformType=uplay", handler.Calls[0]);
+        Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
+        Assert.Equal(UbiClient.SessionUserAgent, handler.Requests[0].Headers.UserAgent.ToString());
         var boards = await client.FullProfilesAsync(session, ["p1", "p2"], CancellationToken.None);
         await client.FullProfilesAsync(session, ["p1", "p2"], CancellationToken.None);
         Assert.Equal(1, handler.Calls.Count(c => c.Contains("full_profiles", StringComparison.Ordinal)));
