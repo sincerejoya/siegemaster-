@@ -19,7 +19,7 @@ public sealed class AccountSetupModel : UiObject
 {
     public bool Open { get; set; }
     public string Username { get; set; } = "";
-    public string Status { get; set; } = "Stats, profiles, and matches work without a Ubisoft password.";
+    public string Status { get; set; } = "Sign in to Ubisoft Connect in Settings for live stats, or add a free Arenyze API key.";
     public string PresenceStatus { get; set; } = "Not signed in. Live presence is off.";
     public string ProfilesRoot { get; set; } = "";
     public string EmptyDetected { get; set; } = "No Rainbow Six profile folders were found under Documents\\My Games\\Rainbow Six - Siege.";
@@ -70,6 +70,8 @@ public sealed class ShellModel : UiObject
     public bool AppearanceOpen { get; set; }
     public string UpdateNotice { get; set; } = "";
     public bool UpdateNoticeVisible { get; set; }
+    public string SourceNotice { get; set; } = "";
+    public bool SourceNoticeVisible { get; set; }
     public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
     public ICommand DismissUpdateCommand { get; set; } = RelayCommand.Noop;
 }
@@ -467,6 +469,11 @@ public sealed class LivePlayer
     public string Ping { get; set; } = "";
     public string Operator { get; set; } = "";
     public bool Hidden { get; set; }
+    public bool CanOpenStats => PlayerLinks.IsKnown(Name);
+    public bool CanOpenReputation => PlayerLinks.HasProfile(Name, ProfileId);
+    public bool CanViewProfile => CanOpenReputation;
+    public string StatsUrl => PlayerLinks.Stats(Name, ProfileId) ?? "";
+    public string ReputationUrl => PlayerLinks.Reputation(Name, ProfileId) ?? "";
 }
 
 public sealed class RoundMarkVm
@@ -613,6 +620,8 @@ public sealed class SettingsModel : UiObject
     public string TwoFactor { get; set; } = "";
     public bool TwoFactorNeeded { get; set; }
     public string ApiKey { get; set; } = "";
+    public string ArenyzeKey { get; set; } = "";
+    public bool StatsCcFallback { get; set; }
     public string AccountStatus { get; set; } = "Not signed in.";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
@@ -650,6 +659,8 @@ public sealed class SettingsModel : UiObject
     public Action? Edited { get; set; }
     public ICommand ShowSectionCommand { get; }
     public ICommand SaveAccountCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SaveArenyzeCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenArenyzeCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
     public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignOutCommand { get; set; } = RelayCommand.Noop;

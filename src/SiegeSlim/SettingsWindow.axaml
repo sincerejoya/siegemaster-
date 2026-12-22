@@ -16,7 +16,7 @@
     <Border Background="{DynamicResource Skin.Nav}" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,1,0" Padding="16,18">
       <StackPanel Spacing="4">
         <TextBlock Text="ACCOUNT" Classes="muted" Margin="8,4,0,6" FontSize="11"/>
-        <Button Classes="nav" Content="Stats key" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+        <Button Classes="nav" Content="Data Sources" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
         <Button Classes="nav" Content="Linked Accounts" Command="{Binding ShowSectionCommand}" CommandParameter="Linked" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Linked}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Linked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
         <TextBlock Text="APP" Classes="muted" Margin="8,16,0,6" FontSize="11"/>
         <Button Classes="nav" Content="General" Command="{Binding ShowSectionCommand}" CommandParameter="General" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=General}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=General}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
@@ -115,16 +115,13 @@
         </Border>
       </StackPanel>
       <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowAccount}">
-        <TextBlock Text="Stats key" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Paste the API key from developers.stats.cc. Home, leaderboards, profiles, and matches use this key. It stays on this PC."/>
-        <TextBox Watermark="stats.cc API key" PasswordChar="•" Text="{Binding ApiKey}"/>
-        <Button Classes="chip" Content="Save key on this PC" Command="{Binding SaveAccountCommand}" HorizontalAlignment="Left"/>
+        <TextBlock Text="Data Sources" FontSize="22" FontWeight="SemiBold"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="SiegeMaster reads stats in this order. Nothing here is sent anywhere except the service you sign in to or paste a key for."/>
         <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Choose your Siege profile or Ubisoft username from the Account button in the top bar. Stats, profiles, and matches work without a Ubisoft password. The Windows build stores the key with DPAPI. The password is not written down."/>
         <Border Classes="card">
           <StackPanel Spacing="10">
-            <TextBlock Text="Optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-            <TextBlock TextWrapping="Wrap" Text="Only needed for live match presence (automatically detecting when you're in a Ranked match and which round you're on) and direct Ubisoft name-to-ID lookups. Stats, profiles, match history, and reputation.gg bans all work without signing into Ubisoft."/>
+            <TextBlock Text="1. Ubisoft Direct API — Primary" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+            <TextBlock TextWrapping="Wrap" Text="Sign in with Ubisoft Connect for batched 10-player Live Match lookups, PC, Xbox, and PSN ranks, and season history. The password is not saved. The session ticket refreshes on its own."/>
             <Button Classes="chip" Content="account.ubisoft.com" Command="{Binding OpenUbisoftCommand}" HorizontalAlignment="Left"/>
             <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
             <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
@@ -134,6 +131,30 @@
               <Button Classes="chip" Content="Confirm 2FA" Command="{Binding TwoFactorCommand}"/>
               <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
             </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="2. Arenyze API — Optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+            <TextBlock TextWrapping="Wrap" Text="Free keys from workbench.arenyze.com cover global leaderboards, extra operator stats, and lookups when Ubisoft is not signed in. The key stays on this PC."/>
+            <Button Classes="chip" Content="workbench.arenyze.com" Command="{Binding OpenArenyzeCommand}" HorizontalAlignment="Left"/>
+            <TextBox Watermark="Arenyze API key" PasswordChar="•" Text="{Binding ArenyzeKey}"/>
+            <Button Classes="chip" Content="Save Arenyze key" Command="{Binding SaveArenyzeCommand}" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="3. Local Match Store / Replays — Automatic" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Match history from local Siege replays and saved scoreboards stays on this PC, even with no sign-in and no key."/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="4. stats.cc API — Optional fallback" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Off by default. SiegeMaster does not call api.stats.cc unless you turn this on and paste a key. Profile links still open stats.cc in the browser."/>
+            <ToggleSwitch Content="Use stats.cc as an optional fallback" IsChecked="{Binding StatsCcFallback}"/>
+            <TextBox Watermark="stats.cc API key" PasswordChar="•" Text="{Binding ApiKey}"/>
+            <Button Classes="chip" Content="Save stats.cc key" Command="{Binding SaveAccountCommand}" HorizontalAlignment="Left"/>
           </StackPanel>
         </Border>
       </StackPanel>

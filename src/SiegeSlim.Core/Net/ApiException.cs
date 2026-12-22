@@ -17,7 +17,7 @@ public sealed class ApiException : Exception
     {
         get
         {
-            if (Status == 401) return "The stats.cc API key was rejected. Add a valid key in the account menu.";
+            if (Status == 401) return "The request was rejected. Check the Ubisoft session or the API key in Settings.";
             if (Kind == "missing_scope") return "This stats.cc key is missing a permission this view needs (profiles, matches, or leaderboards).";
             if (Kind == "profile_not_allowed") return "This stats.cc key is limited to its sandbox test profiles.";
             if (Status == 429) return RetryAfter is null

@@ -47,3 +47,21 @@ public static class StatsCcLinks
         _ => delta + " RP",
     };
 }
+
+public static class PlayerLinks
+{
+    public static bool IsKnown(string? name)
+    {
+        var text = (name ?? "").Trim();
+        return text.Length > 0 && text is not "?" and not "—" and not "-" and not "Unknown";
+    }
+
+    public static bool HasProfile(string? name, string? profileId) =>
+        IsKnown(name) && !string.IsNullOrWhiteSpace(profileId);
+
+    public static string? Stats(string? name, string? profileId) =>
+        IsKnown(name) ? StatsCcLinks.Profile(name, profileId) : null;
+
+    public static string? Reputation(string? name, string? profileId) =>
+        HasProfile(name, profileId) ? ReputationLinks.Profile(name, profileId) : null;
+}

@@ -17,12 +17,17 @@ public sealed class UbiClient : IDisposable
 
     readonly HttpClient _http;
 
-    public UbiClient(HttpMessageHandler? handler = null)
+    public StatsCache Cache { get; }
+
+    public UbiClient(HttpMessageHandler? handler = null, string? cacheDirectory = null)
     {
+        Cache = new StatsCache(cacheDirectory) { HostName = "Ubisoft", Spacing = TimeSpan.FromMilliseconds(120) };
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.13");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.15");
     }
+
+    public string? Notice => Cache.Notice;
 
     public Task<UbiSession> LoginAsync(string email, string password, CancellationToken ct)
     {
@@ -97,12 +102,94 @@ public sealed class UbiClient : IDisposable
 
     public async Task<PlayerHeader?> LookupAsync(UbiSession session, string name, GameCatalog? cat, CancellationToken ct)
     {
-        var raw = await GetAsync(session, "/v3/profiles?nameOnPlatform=" + Uri.EscapeDataString(name) + "&platformType=uplay", ct).ConfigureAwait(false);
-        var profiles = raw["profiles"] as JsonArray;
-        var first = profiles?.FirstOrDefault() as JsonObject;
-        if (first is null) return null;
-        var id = JsonRead.Str(first, "profileId") ?? "";
-        return await HeaderFrom(session, first, id, JsonRead.Str(first, "nameOnPlatform") ?? name, ct).ConfigureAwait(false);
+        var found = await LookupNamesAsync(session, [name], "uplay", ct).ConfigureAwait(false);
+        var profile = found.FirstOrDefault();
+        if (profile is null) return null;
+        var boards = await FullProfilesAsync(session, [profile.ProfileId], ct).ConfigureAwait(false);
+        var level = await LevelSafeAsync(session, profile.ProfileId, ct).ConfigureAwait(false);
+        return UbiSkillParser.Header(profile, boards, level);
+    }
+
+    public async Task<List<UbiProfileRef>> LookupNamesAsync(UbiSession session, IReadOnlyList<string> names, string platformType, CancellationToken ct)
+    {
+        var clean = names.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        if (clean.Count == 0) return [];
+        var joined = string.Join(',', clean.Select(Uri.EscapeDataString));
+        var platform = platformType is "xbl" or "psn" ? platformType : "uplay";
+        var raw = await GetAsync(session, "/v3/profiles?namesOnPlatform=" + joined + "&platformType=" + platform, ct).ConfigureAwait(false);
+        return UbiSkillParser.Profiles(raw);
+    }
+
+    public async Task<List<UbiProfileRef>> LinkedProfilesAsync(UbiSession session, string userId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) return [];
+        var raw = await GetAsync(session, "/v3/profiles?userId=" + Uri.EscapeDataString(userId), ct).ConfigureAwait(false);
+        var list = UbiSkillParser.Profiles(raw);
+        if (list.Count > 0) return list;
+        raw = await GetAsync(session, "/v3/profiles?userIds=" + Uri.EscapeDataString(userId), ct).ConfigureAwait(false);
+        return UbiSkillParser.Profiles(raw);
+    }
+
+    public async Task<List<UbiProfileRef>> ProfilesByIdsAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
+    {
+        var ids = profileIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        if (ids.Count == 0) return [];
+        var raw = await GetAsync(session, "/v3/profiles?profileIds=" + string.Join(',', ids.Select(Uri.EscapeDataString)), ct).ConfigureAwait(false);
+        return UbiSkillParser.Profiles(raw);
+    }
+
+    public async Task<List<SkillBoard>> FullProfilesAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
+    {
+        var ids = profileIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        if (ids.Count == 0) return [];
+        var raw = await GetAsync(session,
+            $"/v2/spaces/{R6SpaceId}/title/r6s/skill/full_profiles?platform_families=console,pc&profile_ids=" + string.Join(',', ids.Select(Uri.EscapeDataString)),
+            ct).ConfigureAwait(false);
+        return UbiSkillParser.FullProfiles(raw.ToJsonString());
+    }
+
+    public async Task<List<SkillBoard>> ArchivedAsync(UbiSession session, string profileId, CancellationToken ct)
+    {
+        var raw = await GetAsync(session,
+            $"/v2/spaces/{R6SpaceId}/title/r6s/skill/archived_profile?platform_families=console,pc&profile_ids=" + Uri.EscapeDataString(profileId),
+            ct).ConfigureAwait(false);
+        return UbiSkillParser.Archived(raw.ToJsonString());
+    }
+
+    public async Task<int> LevelSafeAsync(UbiSession session, string profileId, CancellationToken ct)
+    {
+        try
+        {
+            var raw = await GetAsync(session,
+                $"/v1/spaces/{R6SpaceId}/title/r6s/rewards/public_profile?profile_id=" + Uri.EscapeDataString(profileId),
+                ct).ConfigureAwait(false);
+            return UbiSkillParser.Level(raw.ToJsonString());
+        }
+        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400)
+        {
+            return 0;
+        }
+    }
+
+    public async Task<double?> SummarySafeAsync(UbiSession session, string profileId, string platform, CancellationToken ct)
+    {
+        try
+        {
+            var ubiPlatform = GamePlatforms.Normalize(platform) switch
+            {
+                "xbl" => "XONE",
+                "psn" => "PS4",
+                _ => "PC",
+            };
+            var raw = await GetTrackerAsync(session,
+                "/v1/current/summary/" + Uri.EscapeDataString(profileId) + "?gameMode=pvp&platform=" + ubiPlatform,
+                ct).ConfigureAwait(false);
+            return UbiSkillParser.Headshot(raw.ToJsonString());
+        }
+        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400)
+        {
+            return null;
+        }
     }
 
     public async Task<PlayerHeader?> LookupProfileAsync(UbiSession session, string profileId, CancellationToken ct)
@@ -123,68 +210,6 @@ public sealed class UbiClient : IDisposable
         };
     }
 
-    async Task<PlayerHeader?> HeaderFrom(UbiSession session, JsonObject first, string id, string? username, CancellationToken ct)
-    {
-        var header = new PlayerHeader
-        {
-            ProfileId = id,
-            UserId = JsonRead.Str(first, "userId") ?? id,
-            Username = username ?? "",
-            Platform = "pc",
-            Bans = new BanInfo { ReputationProfileUrl = ReputationLinks.Profile(JsonRead.Str(first, "nameOnPlatform"), id) },
-        };
-        try
-        {
-            var skill = await GetAsync(session,
-                $"/v2/spaces/{R6SpaceId}/title/r6s/skill/full_profiles?platform_families=pc&profile_ids={id}", ct).ConfigureAwait(false);
-            var board = FindSkill(skill);
-            if (board is not null)
-            {
-                var profile = board["profile"] as JsonObject;
-                var stats = board["season_statistics"] as JsonObject;
-                var outcomes = stats?["match_outcomes"] as JsonObject;
-                var kills = JsonRead.Int(stats, "kills");
-                var deaths = JsonRead.Int(stats, "deaths");
-                var wins = JsonRead.Int(outcomes, "wins");
-                var losses = JsonRead.Int(outcomes, "losses");
-                var slug = "rank-" + JsonRead.Int(profile, "rank");
-                header = new PlayerHeader
-                {
-                    ProfileId = header.ProfileId,
-                    UserId = header.UserId,
-                    Username = header.Username,
-                    Platform = "pc",
-                    Bans = header.Bans,
-                    Flex = new RankChip
-                    {
-                        Slug = slug,
-                        Name = "Rank " + JsonRead.Int(profile, "rank"),
-                        Rp = JsonRead.Int(profile, "rank_points"),
-                        Color = RankStyle.ColorFor(slug),
-                    },
-                    Ranked = RateLine.FromCounts(kills, deaths, wins, losses),
-                };
-            }
-        }
-        catch (ApiException) { /* rank is optional */ }
-        return header;
-    }
-
-    static JsonObject? FindSkill(JsonObject root)
-    {
-        if (root["platform_families_full_profiles"] is not JsonArray arr) return null;
-        foreach (var fam in arr)
-        {
-            if (fam is not JsonObject fo) continue;
-            var boards = fo["board_ids_full_profiles"] as JsonArray ?? fo["boards"] as JsonArray;
-            if (boards?.FirstOrDefault() is not JsonObject first) continue;
-            if (first["full_profiles"] is JsonArray profiles && profiles.FirstOrDefault() is JsonObject profile)
-                return profile;
-            return first;
-        }
-        return null;
-    }
-
     static void CollectNames(JsonNode? node, List<string> names)
     {
         if (node is JsonObject o)
@@ -202,13 +227,36 @@ public sealed class UbiClient : IDisposable
 
     async Task<JsonObject> GetAsync(UbiSession session, string path, CancellationToken ct)
     {
+        var text = await Cache.GetAsync(path, TtlFor(path), token => SendAsync(session, path, tracker: false, token), ct).ConfigureAwait(false);
+        return JsonNode.Parse(text) as JsonObject ?? new JsonObject();
+    }
+
+    async Task<JsonObject> GetTrackerAsync(UbiSession session, string path, CancellationToken ct)
+    {
+        var text = await Cache.GetAsync("tracker:" + path, TimeSpan.FromMinutes(15), token => SendAsync(session, path, tracker: true, token), ct).ConfigureAwait(false);
+        return JsonNode.Parse(text) as JsonObject ?? new JsonObject();
+    }
+
+    static TimeSpan TtlFor(string path)
+    {
+        if (path.Contains("/skill/", StringComparison.Ordinal)) return TimeSpan.FromMinutes(5);
+        if (path.Contains("/profiles", StringComparison.Ordinal)) return TimeSpan.FromMinutes(30);
+        return TimeSpan.FromMinutes(10);
+    }
+
+    async Task<string> SendAsync(UbiSession session, string path, bool tracker, CancellationToken ct)
+    {
         using var req = new HttpRequestMessage(HttpMethod.Get, Host + path);
-        Apply(req, session);
+        if (tracker) ApplyTracker(req, session);
+        else Apply(req, session);
         using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
-            throw new ApiException("Ubisoft returned " + (int)res.StatusCode, (int)res.StatusCode);
-        return JsonNode.Parse(text) as JsonObject ?? new JsonObject();
+        {
+            TimeSpan? retry = res.Headers.RetryAfter?.Delta;
+            throw new ApiException("Ubisoft returned " + (int)res.StatusCode, (int)res.StatusCode, null, retry);
+        }
+        return string.IsNullOrWhiteSpace(text) ? "{}" : text;
     }
 
     async Task<UbiSession> SessionAsync(string appId, string authorization, string? twoFactorCode, CancellationToken ct)
@@ -262,6 +310,17 @@ public sealed class UbiClient : IDisposable
             req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);
         if (session.SessionId is not null)
             req.Headers.TryAddWithoutValidation("Ubi-SessionId", session.SessionId);
+    }
+
+    static void ApplyTracker(HttpRequestMessage req, UbiSession session)
+    {
+        req.Headers.TryAddWithoutValidation("Ubi-AppId", TrackerAppId);
+        if (session.Ticket is not null)
+            req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);
+        if (session.SessionId is not null)
+            req.Headers.TryAddWithoutValidation("Ubi-SessionId", session.SessionId);
+        if (session.Expiration is not null)
+            req.Headers.TryAddWithoutValidation("Expiration", session.Expiration.Value.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"));
     }
 
     public static string LoginFailureMessage(int status, string body)

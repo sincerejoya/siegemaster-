@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SiegeSlim.Controls.PlayerLinkMenu"
+             MinWidth="220">
+  <StackPanel Spacing="2">
+    <Button Classes="accountrow" Content="Open on stats.cc" IsEnabled="{Binding CanOpenStats}" Click="OpenStats"/>
+    <Button Classes="accountrow" Content="Open on reputation.gg" IsEnabled="{Binding CanOpenReputation}" Click="OpenReputation"/>
+    <Border Height="1" Margin="8,4" Background="{DynamicResource Skin.CardBorder}"/>
+    <Button Classes="accountrow" Content="View profile in SiegeMaster" IsEnabled="{Binding CanViewProfile}" Click="OpenProfile"/>
+    <Button Classes="accountrow" Content="Copy username" IsEnabled="{Binding CanOpenStats}" Click="CopyName"/>
+  </StackPanel>
+</UserControl>

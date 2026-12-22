@@ -1050,3 +1050,313 @@ public class MapThumbnailTests
     public void Unknown_map_has_no_thumbnail() =>
         Assert.Null(MapThumbnails.Key("Bartlett U."));
 }
+
+public class UbisoftBackendTests
+{
+    const string NamesJson = """
+        {"profiles":[
+          {"profileId":"p1","userId":"u1","nameOnPlatform":"Alpha","platformType":"uplay"},
+          {"profileId":"p2","userId":"u2","nameOnPlatform":"Bravo","platformType":"uplay"}
+        ]}
+        """;
+
+    static string SkillJson(params string[] ids)
+    {
+        var profiles = string.Join(",", ids.Select((id, i) =>
+            "{\"profile\":{\"board_id\":\"ranked\",\"id\":\"" + id + "\",\"max_rank\":31,\"max_rank_points\":4100,\"platform_family\":\"pc\",\"rank\":" + (21 + (i % 3)) + ",\"rank_points\":" + (3035 + i) + ",\"season_id\":44,\"top_rank_position\":0}," +
+            "\"season_statistics\":{\"deaths\":10,\"kills\":15,\"match_outcomes\":{\"abandons\":1,\"losses\":4,\"wins\":6}}}"));
+        var solo = string.Join(",", ids.Select(id =>
+            "{\"profile\":{\"board_id\":\"ranked_solo\",\"id\":\"" + id + "\",\"max_rank\":18,\"max_rank_points\":2800,\"platform_family\":\"pc\",\"rank\":18,\"rank_points\":2745,\"season_id\":44,\"top_rank_position\":0}," +
+            "\"season_statistics\":{\"deaths\":8,\"kills\":9,\"match_outcomes\":{\"abandons\":0,\"losses\":2,\"wins\":3}}}"));
+        var console = string.Join(",", ids.Select(id =>
+            "{\"profile\":{\"board_id\":\"ranked\",\"id\":\"" + id + "\",\"max_rank\":20,\"max_rank_points\":2900,\"platform_family\":\"console\",\"rank\":16,\"rank_points\":2500,\"season_id\":44,\"top_rank_position\":0}," +
+            "\"season_statistics\":{\"deaths\":5,\"kills\":5,\"match_outcomes\":{\"abandons\":0,\"losses\":1,\"wins\":1}}}"));
+        return $$"""
+            {"platform_families_full_profiles":[
+              {"platform_family":"pc","board_ids_full_profiles":[
+                {"board_id":"ranked","full_profiles":[{{profiles}}]},
+                {"board_id":"ranked_solo","full_profiles":[{{solo}}]}
+              ]},
+              {"platform_family":"console","board_ids_full_profiles":[
+                {"board_id":"ranked","full_profiles":[{{console}}]}
+              ]}
+            ]}
+            """;
+    }
+
+    [Fact]
+    public void Ranked_3_ids_and_champion_rp_map_to_emblem_names()
+    {
+        Assert.Equal("unranked", UbiRanks.Slug(0, 0));
+        Assert.Equal("Copper V", UbiRanks.Chip(1, 1000).Name);
+        Assert.Equal("Platinum V", UbiRanks.Chip(21, 3035).Name);
+        Assert.Equal("Diamond I", UbiRanks.Chip(35, 4490).Name);
+        Assert.Equal("Champion V", UbiRanks.Chip(36, 4500).Name);
+        Assert.Equal("Champion I", UbiRanks.Chip(36, 4900).Name);
+        Assert.Equal("Champion II", UbiRanks.Chip(39, 4800).Name);
+        Assert.Contains("#12", UbiRanks.Chip(40, 5000, 12).Name);
+    }
+
+    [Fact]
+    public void Batched_names_and_ten_player_skill_parse_pc_and_console()
+    {
+        var names = UbiSkillParser.Profiles(NamesJson);
+        Assert.Equal(2, names.Count);
+        Assert.Equal("p1", names[0].ProfileId);
+        var ids = Enumerable.Range(1, 10).Select(i => "p" + i).ToArray();
+        var boards = UbiSkillParser.FullProfiles(SkillJson(ids));
+        Assert.Equal(10, boards.Count(b => b.BoardId == "ranked" && b.PlatformFamily == "pc"));
+        var header = UbiSkillParser.Header(names[0], boards, level: 200, hs: 0.42);
+        Assert.Equal("Platinum V", header.Flex?.Name);
+        Assert.Equal(3035, header.Flex?.Rp);
+        Assert.Equal("Diamond V", header.MaxFlex?.Name);
+        Assert.Equal(15, header.Ranked?.Kills);
+        Assert.Equal(6, header.Ranked?.Wins);
+        Assert.Equal(4, header.Ranked?.Losses);
+        Assert.Equal("Gold III", header.Solo?.Name);
+        Assert.Equal(200, header.Level);
+        var console = boards.First(b => b.ProfileId == "p1" && b.PlatformFamily == "console");
+        Assert.Equal(2500, console.RankPoints);
+        Assert.Equal(16, console.Rank);
+    }
+
+    [Fact]
+    public void Archived_profile_keeps_past_season_ranks()
+    {
+        var json = """
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[
+                {"profile":{"id":"p1","rank":28,"rank_points":3700,"max_rank":30,"max_rank_points":3900,"season_id":42,"top_rank_position":0},
+                 "season_statistics":{"kills":20,"deaths":10,"match_outcomes":{"wins":8,"losses":3,"abandons":0}}}
+              ]}
+            ]}]}
+            """;
+        var archived = UbiSkillParser.Archived(json);
+        var rows = UbiSkillParser.Seasons("p1", archived, null, null);
+        Assert.Single(rows);
+        Assert.Equal("42", rows[0].Season);
+        Assert.Equal("Emerald III", rows[0].Flex?.Name);
+        Assert.Equal(3700, rows[0].Flex?.Rp);
+    }
+
+    [Fact]
+    public async Task Names_lookup_batches_ten_players_in_one_call_and_reuses_cache()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal)) return NamesJson;
+            if (path.Contains("full_profiles", StringComparison.Ordinal)) return SkillJson("p1", "p2");
+            return "{}";
+        });
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { Ticket = "ticket", SessionId = "sid", Expiration = DateTimeOffset.UtcNow.AddHours(2) };
+        var names = Enumerable.Range(1, 10).Select(i => "Player" + i).ToList();
+        var first = await client.LookupNamesAsync(session, names, "uplay", CancellationToken.None);
+        var second = await client.LookupNamesAsync(session, names, "uplay", CancellationToken.None);
+        Assert.Equal(2, first.Count);
+        Assert.Equal(first.Count, second.Count);
+        Assert.Equal(1, handler.Calls.Count(c => c.Contains("namesOnPlatform", StringComparison.Ordinal)));
+        Assert.Contains("namesOnPlatform=Player1", handler.Calls[0]);
+        Assert.Contains("Player10", handler.Calls[0]);
+        Assert.Contains("platformType=uplay", handler.Calls[0]);
+        var boards = await client.FullProfilesAsync(session, ["p1", "p2"], CancellationToken.None);
+        await client.FullProfilesAsync(session, ["p1", "p2"], CancellationToken.None);
+        Assert.Equal(1, handler.Calls.Count(c => c.Contains("full_profiles", StringComparison.Ordinal)));
+        Assert.Contains("profile_ids=p1,p2", handler.Calls.First(c => c.Contains("full_profiles", StringComparison.Ordinal)));
+        Assert.Contains("platform_families=console,pc", handler.Calls.First(c => c.Contains("full_profiles", StringComparison.Ordinal)));
+        Assert.Equal(4, boards.Count(b => b.BoardId == "ranked"));
+    }
+
+    [Fact]
+    public async Task Optional_summary_miss_does_not_throw()
+    {
+        var handler = new RouteHandler(_ => "{}", HttpStatusCode.Forbidden);
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { Ticket = "ticket", SessionId = "sid" };
+        Assert.Equal(0, await client.LevelSafeAsync(session, "p1", CancellationToken.None));
+        Assert.Null(await client.SummarySafeAsync(session, "p1", "pc", CancellationToken.None));
+        Assert.Contains(handler.Requests, r => r.Headers.Contains("Expiration") || r.RequestUri!.AbsolutePath.Contains("public_profile"));
+    }
+}
+
+public class ArenyzeBackendTests
+{
+    [Fact]
+    public async Task Profile_request_sends_api_key_and_parses_rank_and_ban()
+    {
+        var body = """
+            {"player":{"nameOnPlatform":"Beaulo","platformType":"uplay"},
+             "stats":{"platform_families_full_profiles":[{"profile_id":"abc","platform_family":"pc","board_ids_full_profiles":[
+               {"board_id":"ranked","full_profiles":[{"season_id":44,"profile":{"id":"abc","rank":21,"rank_points":3035,"max_rank":21,"max_rank_points":3063},
+                 "season_statistics":{"kills":112,"deaths":101,"match_outcomes":{"wins":14,"losses":11,"abandons":0}}}]}
+             ]}]},
+             "account":{"level":312},
+             "banned":{"isBanned":true}}
+            """;
+        var handler = new RouteHandler(_ => body, headers: new Dictionary<string, string>
+        {
+            ["X-RateLimit-Remaining"] = "12",
+            ["X-Quota-Used"] = "40",
+        });
+        using var client = new ArenyzeClient(() => "secret-key", handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var json = await client.ProfileAsync("Beaulo", "uplay", CancellationToken.None);
+        var again = await client.ProfileAsync("Beaulo", "uplay", CancellationToken.None);
+        Assert.Equal(json, again);
+        Assert.Single(handler.Calls);
+        Assert.Equal("secret-key", handler.Requests[0].Headers.GetValues("api-key").Single());
+        Assert.Equal(12, client.RateLimitRemaining);
+        Assert.Equal(40, client.QuotaUsed);
+        var header = ArenyzeParser.Profile(json);
+        Assert.Equal("Beaulo", header?.Username);
+        Assert.Equal("abc", header?.ProfileId);
+        Assert.Equal(312, header?.Level);
+        Assert.Equal(3035, header?.Flex?.Rp);
+        Assert.True(header?.Bans.UbisoftActive);
+        Assert.Equal(1.11, header?.Ranked?.Kd);
+    }
+
+    [Fact]
+    public void Operators_and_leaderboard_parse()
+    {
+        var ops = ArenyzeParser.Operators("""
+            {"operators":{"operators":[{"operator":"Twitch","side":"Attacker","roundsPlayed":47,"kd":1.08,"kills":38,"deaths":35}]}}
+            """);
+        Assert.Single(ops);
+        Assert.Equal("attack", ops[0].Side);
+        Assert.Equal(47, ops[0].Rounds);
+        var board = ArenyzeParser.Leaderboard("""
+            {"platform":"pc","page":1,"entries":[{"id":"player-id","kd":2.02,"matchesPlayed":179,"rankPoints":5032,"position":1}]}
+            """);
+        Assert.Equal(1, board.Rows[0].Position);
+        Assert.Equal(5032, board.Rows[0].Rp);
+        Assert.Equal(2.02, board.Rows[0].Kd);
+    }
+
+    [Fact]
+    public async Task Rate_limit_honors_retry_after()
+    {
+        var handler = new RouteHandler(_ => "slow", HttpStatusCode.TooManyRequests, retryAfter: TimeSpan.FromSeconds(9));
+        using var client = new ArenyzeClient(() => "k", handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var ex = await Assert.ThrowsAsync<ApiException>(() => client.ProfileAsync("A", "uplay", CancellationToken.None));
+        Assert.Equal(429, ex.Status);
+        Assert.Equal(TimeSpan.FromSeconds(9), ex.RetryAfter);
+        Assert.Contains("Arenyze", client.Notice);
+    }
+}
+
+public class DataSourceRoutingTests
+{
+    [Fact]
+    public void Priority_is_ubisoft_then_arenyze_then_local_then_stats_cc()
+    {
+        Assert.Equal("ubi", DataSources.Primary(true, true, true, true));
+        Assert.Equal("arenyze", DataSources.Primary(false, true, true, true));
+        Assert.Equal("stats.cc", DataSources.Primary(false, false, true, true));
+        Assert.Equal("local", DataSources.Primary(false, false, false, true));
+        Assert.False(DataSources.UseStatsCc(false, true));
+        Assert.True(DataSources.UseStatsCc(true, true));
+        Assert.Contains("Arenyze", DataSources.Prompt);
+    }
+
+    [Fact]
+    public async Task Default_lookup_does_not_call_stats_cc()
+    {
+        var statsHits = 0;
+        var stats = new StatsCcClient(() => "stats-key", new RouteHandler(_ =>
+        {
+            statsHits++;
+            return "{}";
+        }));
+        stats.Cache.Spacing = TimeSpan.Zero;
+        stats.Cache.Wait = (_, _) => Task.CompletedTask;
+        var ubiHandler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+                return """{"profiles":[{"profileId":"p1","userId":"u1","nameOnPlatform":"Alpha","platformType":"uplay"}]}""";
+            if (path.Contains("full_profiles", StringComparison.Ordinal))
+                return """
+                    {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+                      {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":21,"max_rank_points":3063,"season_id":44,"top_rank_position":0},
+                        "season_statistics":{"kills":10,"deaths":5,"match_outcomes":{"wins":3,"losses":1,"abandons":0}}}]}
+                    ]}]}
+                    """;
+            return "{}";
+        });
+        var ubi = new UbiClient(ubiHandler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        ubi.Cache.Wait = (_, _) => Task.CompletedTask;
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { StatsCcApiKey = "stats-key", UbiTicket = "ticket", UbiSessionId = "sid", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1) });
+        var db = Path.Combine(Path.GetTempPath(), "siege-route-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        var data = new SiegeData(stats, ubi, store, secrets, new ArenyzeClient(() => null));
+        Assert.False(data.StatsCcFallback);
+        var match = await data.LookupNamesAsync(["Alpha"], "manual", CancellationToken.None);
+        Assert.Equal(0, statsHits);
+        Assert.Contains(match.TeamA, row => row.Name == "Alpha" && row.Flex.Contains("Platinum"));
+        Assert.Contains("Ubisoft Direct", match.StatusText);
+        var offlineSecrets = new MemorySecretStore();
+        offlineSecrets.Save(new SecretBlob { StatsCcApiKey = "stats-key" });
+        var offline = new SiegeData(stats, new UbiClient(new RouteHandler(_ => "{}")), store, offlineSecrets, new ArenyzeClient(() => null));
+        Assert.True(offline.NeedsSourcePrompt);
+        await offline.LookupNamesAsync(["Alpha"], "manual", CancellationToken.None);
+        Assert.Equal(0, statsHits);
+    }
+}
+
+sealed class RouteHandler : HttpMessageHandler
+{
+    readonly Func<HttpRequestMessage, string> _body;
+    readonly HttpStatusCode _status;
+    readonly Dictionary<string, string>? _headers;
+    readonly int? _failAfter;
+    int _seen;
+
+    public List<string> Calls { get; } = [];
+    public List<HttpRequestMessage> Requests { get; } = [];
+
+    public RouteHandler(Func<HttpRequestMessage, string> body, HttpStatusCode status = HttpStatusCode.OK, Dictionary<string, string>? headers = null, TimeSpan? retryAfter = null, int? failAfter = null)
+    {
+        _body = body;
+        _status = status;
+        _headers = headers;
+        _failAfter = failAfter;
+        RetryAfter = retryAfter;
+    }
+
+    public TimeSpan? RetryAfter { get; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        _seen++;
+        Calls.Add(request.RequestUri!.PathAndQuery);
+        var copy = new HttpRequestMessage(request.Method, request.RequestUri);
+        foreach (var header in request.Headers)
+            copy.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        Requests.Add(copy);
+        var fail = _failAfter is int n && _seen > n;
+        var code = fail ? HttpStatusCode.TooManyRequests : _status;
+        var response = new HttpResponseMessage(code)
+        {
+            Content = new StringContent(fail ? "slow" : _body(request), System.Text.Encoding.UTF8, "application/json"),
+        };
+        if (_headers is not null)
+        {
+            foreach (var kv in _headers)
+                response.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
+        }
+        if (fail || RetryAfter is not null)
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(RetryAfter ?? TimeSpan.FromSeconds(9));
+        return Task.FromResult(response);
+    }
+}

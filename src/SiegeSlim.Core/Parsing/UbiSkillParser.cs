@@ -1,0 +1,236 @@
+using System.Text.Json.Nodes;
+
+namespace SiegeSlim.Core;
+
+public sealed class SkillBoard
+{
+    public string ProfileId { get; init; } = "";
+    public string PlatformFamily { get; init; } = "pc";
+    public string BoardId { get; init; } = "";
+    public int Rank { get; init; }
+    public int RankPoints { get; init; }
+    public int MaxRank { get; init; }
+    public int MaxRankPoints { get; init; }
+    public int SeasonId { get; init; }
+    public int TopRankPosition { get; init; }
+    public int Kills { get; init; }
+    public int Deaths { get; init; }
+    public int Wins { get; init; }
+    public int Losses { get; init; }
+    public int Abandons { get; init; }
+
+    public RankChip RankChip => UbiRanks.Chip(Rank, RankPoints, TopRankPosition);
+    public RankChip MaxChip => UbiRanks.Chip(MaxRank, MaxRankPoints);
+    public RateLine Rates => RateLine.FromCounts(Kills, Deaths, Wins, Losses, Wins + Losses + Abandons);
+}
+
+public sealed class UbiProfileRef
+{
+    public string ProfileId { get; init; } = "";
+    public string UserId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string PlatformType { get; init; } = "uplay";
+    public string Platform => GamePlatforms.Normalize(PlatformType);
+}
+
+/// <summary>Parses Ubisoft profile and Ranked skill JSON. No network.</summary>
+public static class UbiSkillParser
+{
+    public static List<UbiProfileRef> Profiles(string json) => Profiles(JsonRead.ParseObj(json));
+
+    public static List<UbiProfileRef> Profiles(JsonObject root)
+    {
+        var list = new List<UbiProfileRef>();
+        foreach (var item in JsonRead.Arr(root, "profiles") ?? [])
+        {
+            if (item is not JsonObject o) continue;
+            var id = JsonRead.Str(o, "profileId") ?? "";
+            var name = JsonRead.Str(o, "nameOnPlatform") ?? "";
+            if (id.Length == 0) continue;
+            list.Add(new UbiProfileRef
+            {
+                ProfileId = id,
+                UserId = JsonRead.Str(o, "userId") ?? id,
+                Name = name,
+                PlatformType = JsonRead.Str(o, "platformType") ?? "uplay",
+            });
+        }
+        return list;
+    }
+
+    public static List<SkillBoard> FullProfiles(string json) => Boards(JsonRead.ParseObj(json), "platform_families_full_profiles");
+
+    public static List<SkillBoard> Archived(string json)
+    {
+        var root = JsonRead.ParseObj(json);
+        var boards = Boards(root, "platform_families_full_profiles");
+        if (boards.Count > 0) return boards;
+        return Boards(root, "platform_families_archived_profiles");
+    }
+
+    public static SkillBoard? Board(IEnumerable<SkillBoard> boards, string profileId, string family, string boardId) =>
+        boards.FirstOrDefault(b =>
+            b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)
+            && b.PlatformFamily.Equals(family, StringComparison.OrdinalIgnoreCase)
+            && b.BoardId.Equals(boardId, StringComparison.OrdinalIgnoreCase))
+        ?? boards.FirstOrDefault(b =>
+            b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)
+            && b.BoardId.Equals(boardId, StringComparison.OrdinalIgnoreCase));
+
+    public static PlayerHeader Header(UbiProfileRef profile, IReadOnlyList<SkillBoard> boards, int level = 0, double? hs = null, BanInfo? bans = null)
+    {
+        var family = profile.Platform == "pc" ? "pc" : "console";
+        var flex = Board(boards, profile.ProfileId, family, "ranked");
+        var solo = Board(boards, profile.ProfileId, family, "ranked_solo")
+            ?? Board(boards, profile.ProfileId, family, "ranked-solo");
+        return new PlayerHeader
+        {
+            ProfileId = profile.ProfileId,
+            UserId = profile.UserId,
+            Username = profile.Name,
+            Platform = profile.Platform,
+            Level = level,
+            Hs = hs,
+            Bans = bans ?? new BanInfo { ReputationProfileUrl = ReputationLinks.Profile(profile.Name, profile.ProfileId) },
+            Flex = flex?.RankChip,
+            Solo = solo?.RankChip,
+            MaxFlex = flex?.MaxChip,
+            MaxSolo = solo?.MaxChip,
+            Ranked = flex?.Rates,
+            RankedSolo = solo?.Rates,
+        };
+    }
+
+    public static List<SeasonRow> Seasons(string profileId, IReadOnlyList<SkillBoard> archived, SkillBoard? currentFlex, SkillBoard? currentSolo)
+    {
+        var rows = new List<SeasonRow>();
+        var seasons = archived
+            .Where(b => b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
+            .Select(b => b.SeasonId)
+            .Distinct()
+            .OrderByDescending(id => id)
+            .ToList();
+        if (currentFlex is not null && !seasons.Contains(currentFlex.SeasonId))
+            seasons.Insert(0, currentFlex.SeasonId);
+        foreach (var season in seasons)
+        {
+            var flex = archived.FirstOrDefault(b => b.SeasonId == season && b.BoardId == "ranked" && b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
+                ?? (currentFlex?.SeasonId == season ? currentFlex : null);
+            var solo = archived.FirstOrDefault(b => b.SeasonId == season && (b.BoardId is "ranked_solo" or "ranked-solo") && b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase))
+                ?? (currentSolo?.SeasonId == season ? currentSolo : null);
+            rows.Add(new SeasonRow
+            {
+                Season = season.ToString(),
+                SeasonName = "Season " + season,
+                Flex = flex?.RankChip,
+                Solo = solo?.RankChip,
+            });
+        }
+        return rows;
+    }
+
+    public static int Level(string json)
+    {
+        try
+        {
+            var root = JsonRead.ParseObj(json);
+            var level = JsonRead.Int(root, "level");
+            if (level == 0) level = JsonRead.Int(root, "clearance_level");
+            if (level == 0 && root["profile"] is JsonObject profile)
+                level = JsonRead.Int(profile, "level");
+            return level;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or FormatException)
+        {
+            return 0;
+        }
+    }
+
+    public static double? Headshot(string json)
+    {
+        try
+        {
+            var root = JsonRead.ParseObj(json);
+            return JsonRead.Dbl(root, "headshotAccuracy")
+                ?? JsonRead.Dbl(root, "hs")
+                ?? JsonRead.Dbl(root["stats"] as JsonObject, "headshotAccuracy");
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    static List<SkillBoard> Boards(JsonObject root, string familyKey)
+    {
+        var list = new List<SkillBoard>();
+        var families = JsonRead.Arr(root, familyKey) ?? JsonRead.Arr(root, "platform_families_full_profiles");
+        if (families is null) return list;
+        foreach (var famNode in families)
+        {
+            if (famNode is not JsonObject fam) continue;
+            var family = JsonRead.Str(fam, "platform_family") ?? "pc";
+            var boards = JsonRead.Arr(fam, "board_ids_full_profiles") ?? JsonRead.Arr(fam, "boards");
+            if (boards is null) continue;
+            foreach (var boardNode in boards)
+            {
+                if (boardNode is not JsonObject board) continue;
+                var boardId = JsonRead.Str(board, "board_id") ?? "";
+                var profiles = JsonRead.Arr(board, "full_profiles") ?? JsonRead.Arr(board, "archived_profiles");
+                if (profiles is null)
+                {
+                    var one = ReadBoard(board, family, boardId, JsonRead.Str(board, "id") ?? JsonRead.Str(fam, "profile_id") ?? "");
+                    if (one is not null) list.Add(one);
+                    continue;
+                }
+                foreach (var profileNode in profiles)
+                {
+                    if (profileNode is not JsonObject profile) continue;
+                    var id = JsonRead.Str(profile["profile"] as JsonObject, "id")
+                        ?? JsonRead.Str(profile, "profile_id")
+                        ?? JsonRead.Str(fam, "profile_id")
+                        ?? "";
+                    var parsed = ReadBoard(profile, family, boardId, id);
+                    if (parsed is not null) list.Add(parsed);
+                }
+            }
+        }
+        return list;
+    }
+
+    static SkillBoard? ReadBoard(JsonObject node, string family, string boardId, string profileId)
+    {
+        var profile = node["profile"] as JsonObject ?? node;
+        var stats = node["season_statistics"] as JsonObject;
+        var outcomes = stats?["match_outcomes"] as JsonObject ?? profile["match_outcomes"] as JsonObject;
+        var id = JsonRead.Str(profile, "id") ?? profileId;
+        if (string.IsNullOrWhiteSpace(id) && string.IsNullOrWhiteSpace(boardId)) return null;
+        var kills = JsonRead.Int(stats, "kills");
+        if (kills == 0) kills = JsonRead.Int(profile, "kills");
+        var deaths = JsonRead.Int(stats, "deaths");
+        if (deaths == 0) deaths = JsonRead.Int(profile, "deaths");
+        var wins = JsonRead.Int(outcomes, "wins");
+        if (wins == 0) wins = JsonRead.Int(profile, "wins");
+        var losses = JsonRead.Int(outcomes, "losses");
+        if (losses == 0) losses = JsonRead.Int(profile, "losses");
+        var abandons = JsonRead.Int(outcomes, "abandons");
+        if (abandons == 0) abandons = JsonRead.Int(profile, "abandon") + JsonRead.Int(profile, "abandons");
+        return new SkillBoard
+        {
+            ProfileId = id,
+            PlatformFamily = family,
+            BoardId = string.IsNullOrWhiteSpace(boardId) ? JsonRead.Str(profile, "board_id") ?? "" : boardId,
+            Rank = JsonRead.Int(profile, "rank"),
+            RankPoints = JsonRead.Int(profile, "rank_points"),
+            MaxRank = JsonRead.Int(profile, "max_rank"),
+            MaxRankPoints = JsonRead.Int(profile, "max_rank_points"),
+            SeasonId = JsonRead.Int(profile, "season_id") != 0 ? JsonRead.Int(profile, "season_id") : JsonRead.Int(node, "season_id"),
+            TopRankPosition = JsonRead.Int(profile, "top_rank_position"),
+            Kills = kills,
+            Deaths = deaths,
+            Wins = wins,
+            Losses = losses,
+            Abandons = abandons,
+        };
+    }
+}
