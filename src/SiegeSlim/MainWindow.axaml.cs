@@ -92,10 +92,15 @@ public partial class MainWindow : Window
 
     void SetupChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_setup?.TwoFactorNeeded != true) return;
-        _setup.TwoFactorNeeded = false;
+        if (e.PropertyName != nameof(AccountSetupModel.TwoFactorNeeded) || _setup?.TwoFactorNeeded != true) return;
         AccountTwoFactor.BringIntoView();
         AccountTwoFactor.Focus();
+    }
+
+    void TwoFactorKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not ShellModel shell) return;
+        shell.Setup.TwoFactorCommand.Execute(null);
     }
 
     void UsernameKey(object? sender, KeyEventArgs e)

@@ -122,14 +122,21 @@
           <StackPanel Spacing="10">
             <TextBlock Text="1. Ubisoft Direct API — Primary" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
             <TextBlock TextWrapping="Wrap" Text="Sign in with Ubisoft Connect for batched 10-player Live Match lookups, PC, Xbox, and PSN ranks, and season history. The password is not saved. The session ticket refreshes on its own."/>
-            <Button Classes="chip" Content="account.ubisoft.com" Command="{Binding OpenUbisoftCommand}" HorizontalAlignment="Left"/>
-            <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
-            <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="chip" Content="Sign in" Command="{Binding SignInCommand}"/>
-              <TextBox x:Name="SettingsTwoFactor" Watermark="6-digit code" Text="{Binding TwoFactor}" Width="140"/>
-              <Button Classes="chip" Content="Confirm 2FA" Command="{Binding TwoFactorCommand}"/>
-              <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
+            <StackPanel Spacing="10" IsVisible="{Binding ShowCredentials}">
+              <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
+              <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="chip" Content="{Binding LoginLabel}" Command="{Binding SignInCommand}"/>
+                <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Spacing="10" IsVisible="{Binding TwoFactorNeeded}">
+              <TextBlock Text="{Binding TwoFactorPrompt}" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="SettingsTwoFactor" Watermark="6-digit code" Text="{Binding TwoFactor}" Width="140"/>
+                <Button Classes="chip" Content="Verify 2FA" Command="{Binding TwoFactorCommand}"/>
+                <Button Classes="chip" Content="Back" Command="{Binding BackLoginCommand}"/>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </Border>

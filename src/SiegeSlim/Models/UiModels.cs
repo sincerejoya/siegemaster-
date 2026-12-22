@@ -27,6 +27,10 @@ public sealed class AccountSetupModel : UiObject
     public string Password { get; set; } = "";
     public string TwoFactor { get; set; } = "";
     public bool TwoFactorNeeded { get; set; }
+    public bool ShowCredentials => !TwoFactorNeeded;
+    public bool SigningIn { get; set; }
+    public string LoginLabel => SigningIn ? "Signing in…" : "Login";
+    public string TwoFactorPrompt { get; set; } = "Enter your 6-digit Ubisoft 2FA code";
     public List<AccountPickVm> Detected { get; set; } = [];
     public bool HasDetected => Detected.Count > 0;
     public bool NoDetected => Detected.Count == 0;
@@ -36,6 +40,7 @@ public sealed class AccountSetupModel : UiObject
     public ICommand UseUsernameCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
     public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
+    public ICommand BackLoginCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignOutCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;
 }
@@ -64,6 +69,7 @@ public sealed class ShellModel : UiObject
     public string SearchPlatform { get; set; } = "all";
     public ICommand SearchPlatformCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenLivePlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAppearanceCommand { get; set; } = RelayCommand.Noop;
@@ -73,6 +79,7 @@ public sealed class ShellModel : UiObject
     public bool UpdateNoticeVisible { get; set; }
     public string SourceNotice { get; set; } = "";
     public bool SourceNoticeVisible { get; set; }
+    public ICommand OpenLoginCommand { get; set; } = RelayCommand.Noop;
     public ICommand ApplyUpdateCommand { get; set; } = RelayCommand.Noop;
     public ICommand DismissUpdateCommand { get; set; } = RelayCommand.Noop;
 }
@@ -640,6 +647,10 @@ public sealed class SettingsModel : UiObject
     public string Password { get; set; } = "";
     public string TwoFactor { get; set; } = "";
     public bool TwoFactorNeeded { get; set; }
+    public bool ShowCredentials => !TwoFactorNeeded;
+    public bool SigningIn { get; set; }
+    public string LoginLabel => SigningIn ? "Signing in…" : "Login";
+    public string TwoFactorPrompt { get; set; } = "Enter your 6-digit Ubisoft 2FA code";
     public string ApiKey { get; set; } = "";
     public string ArenyzeKey { get; set; } = "";
     public bool StatsCcFallback { get; set; }
@@ -684,6 +695,7 @@ public sealed class SettingsModel : UiObject
     public ICommand OpenArenyzeCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
     public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
+    public ICommand BackLoginCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignOutCommand { get; set; } = RelayCommand.Noop;
     public ICommand DetectProfilesCommand { get; set; } = RelayCommand.Noop;
     public ICommand CopyIniCommand { get; set; } = RelayCommand.Noop;
