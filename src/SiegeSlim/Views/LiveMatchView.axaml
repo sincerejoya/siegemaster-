@@ -28,7 +28,7 @@
                 <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <c:PlayerLinkMenu/>
@@ -78,7 +78,7 @@
               <DataTemplate>
                 <Grid ColumnDefinitions="*,160,70,70" Margin="0,4">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <c:PlayerLinkMenu/>
@@ -121,7 +121,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70" Margin="0,5">
-                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
+                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
                     <Button.ContextMenu>
                       <ContextMenu>
                         <c:PlayerLinkMenu/>
