@@ -46,13 +46,15 @@ public sealed class AppSession : IDisposable
         Overlay = new OverlayWindow { DataContext = Shell.Live };
         Wire();
         LoadSettings();
-        if (!Data.HasStatsKey)
+        if (!Data.CanLoadRemote)
         {
             var sample = PreviewData.Shell();
             CopySample(sample);
-            Shell.Home.Status = "Sample layout. Use Account to pick your Siege profile, and the gear to paste a stats.cc API key.";
+            Shell.Home.Status = "Local matches stay on this PC. Sign in to Ubisoft Connect or add an Arenyze key to load live ranks.";
         }
         PublishAccountLabel();
+        PublishSourceNotice();
+        Data.AccountChanged += () => Ui(PublishSourceNotice);
         RefreshDetected();
         if (string.IsNullOrWhiteSpace(Data.AccountName))
         {
@@ -64,14 +66,20 @@ public sealed class AppSession : IDisposable
         _updateTimer = new Timer(_ => _ = _updates.QuietCheckAsync(), null, TimeSpan.FromHours(4), TimeSpan.FromHours(4));
         _ = _updates.ResumeOrCheckAsync();
         _ = LoadLiveAsync();
-        if (Data.HasStatsKey && Data.SelfProfileId is not null) _ = ShowHomeAsync();
+        if (Data.SelfProfileId is not null) _ = ShowHomeAsync();
     }
 
     public static AppSession Create()
     {
         var store = new LocalStore(LocalStore.DefaultDbPath());
         var secrets = new DpapiSecretStore(ImageCache.LocalDir());
-        var data = new SiegeData(new StatsCcClient(() => secrets.Load().StatsCcApiKey, cacheDirectory: StatsCache.CacheDirectory()), new UbiClient(), store, secrets);
+        var cache = StatsCache.CacheDirectory();
+        var data = new SiegeData(
+            new StatsCcClient(() => secrets.Load().StatsCcApiKey, cacheDirectory: cache),
+            new UbiClient(cacheDirectory: Path.Combine(cache, "ubi")),
+            store,
+            secrets,
+            new ArenyzeClient(() => secrets.Load().ArenyzeApiKey, cacheDirectory: Path.Combine(cache, "arenyze")));
         var session = new AppSession(data, store, secrets);
         Current = session;
         return session;
@@ -153,6 +161,8 @@ public sealed class AppSession : IDisposable
         Settings.TwoFactorCommand = new RelayCommand(_ => _ = TwoFactorAsync());
         Settings.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
         Settings.SaveAccountCommand = new RelayCommand(_ => SaveKey());
+        Settings.SaveArenyzeCommand = new RelayCommand(_ => SaveArenyze());
+        Settings.OpenArenyzeCommand = new RelayCommand(_ => OpenArenyze());
         Settings.DetectProfilesCommand = new RelayCommand(_ => ReloadProfiles());
         Settings.ViewIniCommand = new RelayCommand(_ => ViewIni());
         Settings.CopyIniCommand = new RelayCommand(_ => CopyIni());
@@ -301,10 +311,12 @@ public sealed class AppSession : IDisposable
             Settings.HistoryStatus = "History was imported. Running it again skips matches already stored.";
         Settings.Email = p.StreamerMode ? "" : _store.Get("email-display") ?? "";
         Settings.AccountStatus = Data.UbisoftName is null
-            ? "Optional. Stats, profiles, and matches work without a Ubisoft password."
-            : "Signed in as " + Data.UbisoftName + ". This session is only for live presence.";
+            ? "Not signed in. Ubisoft Direct is the primary source for ranks and Live Match."
+            : "Signed in as " + Data.UbisoftName + ". Ubisoft Direct is the primary stats source.";
         Shell.Setup.PresenceStatus = Settings.AccountStatus;
         Settings.ApiKey = "";
+        Settings.ArenyzeKey = "";
+        Settings.StatsCcFallback = Data.StatsCcFallback;
     }
 
     void SaveSettings()
@@ -331,6 +343,7 @@ public sealed class AppSession : IDisposable
         p.GraphSeason = Shell.Profile.GraphSeason;
         p.RollbackAlerts = Settings.RollbackAlerts;
         p.OpponentBanAlerts = Settings.OpponentBanAlerts;
+        p.StatsCcFallback = Settings.StatsCcFallback;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
         p.SwapToLiveOnMatch = Settings.SwapToLiveOnMatch;
         p.UppercaseNames = Settings.UppercaseNames;
@@ -381,11 +394,9 @@ public sealed class AppSession : IDisposable
         Shell.Nav = "home";
         Shell.Current = Shell.Home;
         Shell.Refresh();
-        if (!Data.HasStatsKey || Data.SelfProfileId is null)
+        if (Data.SelfProfileId is null)
         {
-            Shell.Home.Status = Data.HasStatsKey
-                ? "Search for your account and open it once so SiegeMaster knows which profile is yours."
-                : "Sample layout. Add a stats.cc API key in Settings to load your own stats.";
+            Shell.Home.Status = "Search for your account and open it once so SiegeMaster knows which profile is yours.";
             Shell.Home.Refresh();
             return;
         }
@@ -406,7 +417,12 @@ public sealed class AppSession : IDisposable
         Shell.Nav = "boards";
         Shell.Current = Shell.Boards;
         Shell.Refresh();
-        if (!Data.HasStatsKey) return;
+        if (!Data.HasArenyzeKey && !(Data.StatsCcFallback && Data.HasStatsKey))
+        {
+            Shell.Boards.Notice = "Leaderboards need a free Arenyze API key in Settings. Ubisoft does not publish a global board.";
+            Shell.Boards.Refresh();
+            return;
+        }
         try
         {
             var cat = await Data.CatalogAsync(_life.Token);
@@ -434,7 +450,7 @@ public sealed class AppSession : IDisposable
 
     async Task LoadLiveAsync()
     {
-        if (!Data.HasStatsKey || Data.SelfProfileId is null) return;
+        if (Data.SelfProfileId is null) return;
         try
         {
             var match = await Data.LatestMatchAsync(Data.SelfProfileId, _life.Token);
@@ -462,15 +478,10 @@ public sealed class AppSession : IDisposable
         Shell.Profile.ProfileId = id;
         UiMap.ApplyMet(Shell.Profile, LocalEncounters.FromRosters(id, _store.Rosters(id)));
         Shell.Refresh();
-        if (!Data.HasStatsKey)
+        if (!Data.CanLoadRemote)
         {
-            Shell.Profile.BanText = "A stats.cc API key is required for the full profile.";
-            Shell.Profile.Seasons = [];
-            Shell.Profile.Operators = [];
-            Shell.Profile.Maps = [];
-            Shell.Profile.Alts = [];
-            const string need = "A stats.cc API key is required for this list. Encounters still come from matches stored on this PC.";
-            Shell.Profile.SeasonEmpty = Shell.Profile.OperatorEmpty = Shell.Profile.MapEmpty = Shell.Profile.AltEmpty = need;
+            Shell.Profile.BanText = DataSources.Prompt;
+            Shell.Profile.SeasonEmpty = Shell.Profile.OperatorEmpty = Shell.Profile.MapEmpty = Shell.Profile.AltEmpty = DataSources.Prompt;
             Shell.Profile.Refresh();
             return;
         }
@@ -622,7 +633,7 @@ public sealed class AppSession : IDisposable
 
     async Task ExpandMatchAsync(HistoryMatch match)
     {
-        if (!match.Expanded || match.TeamA.Count > 0 || match.Id.Length == 0 || !Data.HasStatsKey) return;
+        if (!match.Expanded || match.TeamA.Count > 0 || match.Id.Length == 0) return;
         try
         {
             var detail = await Data.MatchAsync(match.Id, _life.Token);
@@ -647,7 +658,7 @@ public sealed class AppSession : IDisposable
         var key = GamePlatforms.Normalize(raw);
         if (key is not ("pc" or "xbl" or "psn")) key = "pc";
         var slice = Shell.Profile.Slices.FirstOrDefault(s => s.Key == key);
-        if (!Data.HasStatsKey || slice is null || !slice.Linked || string.IsNullOrWhiteSpace(slice.ProfileId) || slice.ProfileId == Shell.Profile.ProfileId)
+        if (!Data.CanLoadRemote || slice is null || !slice.Linked || string.IsNullOrWhiteSpace(slice.ProfileId) || slice.ProfileId == Shell.Profile.ProfileId)
         {
             Shell.Profile.ShowPlatform(key);
             return;
@@ -761,7 +772,7 @@ public sealed class AppSession : IDisposable
         try
         {
             var id = Data.SelfProfileId;
-            if (id is null || !Data.HasStatsKey) return;
+            if (id is null || !Data.CanLoadRemote) return;
             if (!Data.Preferences.RollbackAlerts && !Data.Preferences.OpponentBanAlerts) return;
             var header = await Data.HeaderAsync(id, _life.Token);
             var recent = await Data.MatchesAsync(id, null, null, null, _life.Token);
@@ -890,7 +901,7 @@ public sealed class AppSession : IDisposable
             Shell.Setup.TwoFactorNeeded = needsCode;
             Settings.AccountStatus = needsCode
                 ? "2FA code required — enter the 6-digit code from your authenticator app or email."
-                : "Signed in as " + (Data.UbisoftName ?? "your account") + ". This session is only for live presence.";
+                : "Signed in as " + (Data.UbisoftName ?? "your account") + ". Ubisoft Direct is the primary stats source.";
             Shell.Setup.PresenceStatus = Settings.AccountStatus;
             if (!needsCode) PublishAccountLabel();
             Settings.Refresh();
@@ -913,7 +924,7 @@ public sealed class AppSession : IDisposable
             await Data.CompleteTwoFactorAsync(Settings.TwoFactor, _life.Token);
             Settings.TwoFactor = "";
             Shell.Setup.TwoFactor = "";
-            Settings.AccountStatus = "Signed in as " + Data.UbisoftName + ". This session is only for live presence.";
+            Settings.AccountStatus = "Signed in as " + Data.UbisoftName + ". Ubisoft Direct is the primary stats source.";
             Shell.Setup.PresenceStatus = Settings.AccountStatus;
             PublishAccountLabel();
             Settings.Refresh();
@@ -931,7 +942,7 @@ public sealed class AppSession : IDisposable
     async Task SignOutAsync()
     {
         await Data.SignOutAsync();
-        Settings.AccountStatus = "Signed out. Stats still use the profile you picked. The stats.cc key stays on this PC.";
+        Settings.AccountStatus = "Signed out. Local matches stay on this PC. Add an Arenyze key if you want lookups without Ubisoft.";
         Shell.Setup.PresenceStatus = Settings.AccountStatus;
         PublishAccountLabel();
         Settings.Refresh();
@@ -1067,7 +1078,7 @@ public sealed class AppSession : IDisposable
             ? "Using this Siege profile. The username is not in the local files yet."
             : "Using " + known + ". Stats, profiles, and matches work without a Ubisoft password.";
         RefreshDetected();
-        if (Data.HasStatsKey) _ = ShowHomeAsync();
+        _ = ShowHomeAsync();
     }
 
     async Task UseUsernameAsync()
@@ -1095,9 +1106,9 @@ public sealed class AppSession : IDisposable
         Data.SetDisplayName(name);
         PublishAccountLabel();
         Shell.Setup.Username = "";
-        if (!Data.HasStatsKey)
+        if (!Data.CanLoadRemote)
         {
-            Shell.Setup.Status = "Saved " + name + ". Open the gear and paste a stats.cc API key to load stats. No Ubisoft password needed.";
+            Shell.Setup.Status = "Saved " + name + ". " + DataSources.Prompt;
             Shell.Setup.Refresh();
             return;
         }
@@ -1106,14 +1117,14 @@ public sealed class AppSession : IDisposable
             var header = await Data.LookupPcUsernameAsync(name, _life.Token);
             if (header is null)
             {
-                Shell.Setup.Status = "Saved " + name + ", but stats.cc did not return that PC profile yet.";
+                Shell.Setup.Status = "Saved " + name + ", but that PC profile was not returned yet.";
             }
             else
             {
                 Data.SetSelf(header.ProfileId);
                 Data.SetDisplayName(header.Username);
                 PublishAccountLabel();
-                Shell.Setup.Status = "Using " + header.Username + ". Stats load with the stats.cc key. A Ubisoft password is not required.";
+                Shell.Setup.Status = "Using " + header.Username + ".";
                 RefreshDetected();
                 _ = ShowHomeAsync();
             }
@@ -1128,9 +1139,40 @@ public sealed class AppSession : IDisposable
     void SaveKey()
     {
         if (!string.IsNullOrWhiteSpace(Settings.ApiKey)) Data.SetApiKey(Settings.ApiKey);
+        Data.SetStatsCcFallback(Settings.StatsCcFallback);
         Settings.ApiKey = "";
-        Settings.AccountStatus = Data.HasStatsKey ? "stats.cc key saved on this PC with Windows DPAPI." : "No stats.cc key saved.";
+        Settings.AccountStatus = Data.StatsCcFallback && Data.HasStatsKey
+            ? "stats.cc fallback is on. The key stays on this PC with Windows DPAPI."
+            : "stats.cc stays off. SiegeMaster will not call api.stats.cc.";
         Settings.Refresh();
+        PublishSourceNotice();
+    }
+
+    void SaveArenyze()
+    {
+        if (!string.IsNullOrWhiteSpace(Settings.ArenyzeKey)) Data.SetArenyzeKey(Settings.ArenyzeKey);
+        Settings.ArenyzeKey = "";
+        Settings.AccountStatus = Data.HasArenyzeKey ? "Arenyze key saved on this PC with Windows DPAPI." : "No Arenyze key saved.";
+        Settings.Refresh();
+        PublishSourceNotice();
+    }
+
+    void PublishSourceNotice()
+    {
+        Shell.SourceNoticeVisible = Data.NeedsSourcePrompt;
+        Shell.SourceNotice = Data.NeedsSourcePrompt ? DataSources.Prompt : "";
+        Shell.Refresh();
+    }
+
+    public void OpenStatsLink(string? url) => OpenStats(url);
+
+    public void OpenReputationLink(string? url) => OpenHttps(url);
+
+    public async void CopyName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || Main?.Clipboard is null) return;
+        try { await Main.Clipboard.SetTextAsync(name.Trim()); }
+        catch (Exception ex) { AppLog.Write("Copy: " + ex.Message); }
     }
 
     void ReloadProfiles()
@@ -1330,7 +1372,9 @@ public sealed class AppSession : IDisposable
         if (ex is ApiException api && api.Status == 429)
         {
             var seconds = Math.Max(1, (int)Math.Ceiling((api.RetryAfter ?? TimeSpan.FromSeconds(15)).TotalSeconds));
-            notice("Rate limited by stats.cc — showing cached data (retry in " + seconds + "s)");
+            notice(api.Message.Contains("Rate limited", StringComparison.OrdinalIgnoreCase)
+                ? api.Message
+                : "Rate limited — showing cached data (retry in " + seconds + "s)");
             return;
         }
         hard(ex.Message);
@@ -1341,6 +1385,15 @@ public sealed class AppSession : IDisposable
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://account.ubisoft.com") { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
+    }
+
+    static void OpenArenyze()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://workbench.arenyze.com") { UseShellExecute = true });
         }
         catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
     }
