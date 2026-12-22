@@ -7,6 +7,7 @@ public readonly record struct RankMark(string File, int? Place)
 
 /// <summary>
 /// Maps a rank label such as "Diamond III", "Champion V", or "Legend #1" to a bundled emblem.
+/// Legend is a single crest. Plain Champion uses Champion I.
 /// </summary>
 public static class RankEmblems
 {
@@ -19,9 +20,11 @@ public static class RankEmblems
         if (lower.Contains("unranked")) return RankMark.Unranked;
         var tier = TierOf(lower);
         if (tier is null) return RankMark.Unranked;
-        var mark = new RankMark(tier + "-" + DivisionOf(lower), null);
-        if (tier is "champion" or "legend")
-            return mark with { Place = PlaceOf(rank) };
+        if (tier == "legend") return new RankMark("legend", PlaceOf(rank));
+        var division = DivisionOf(lower);
+        if (tier == "champion" && division is null) return new RankMark("champion-i", PlaceOf(rank));
+        var mark = new RankMark(tier + "-" + (division ?? "i"), null);
+        if (tier == "champion") return mark with { Place = PlaceOf(rank) };
         return mark;
     }
 
@@ -50,30 +53,31 @@ public static class RankEmblems
     static string[] BuildFiles()
     {
         var files = new List<string> { "unranked" };
-        foreach (var tier in new[] { "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion", "legend" })
+        foreach (var tier in new[] { "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion" })
         {
-            for (var division = 5; division >= 1; division--)
+            foreach (var division in new[] { "v", "iv", "iii", "ii", "i" })
                 files.Add(tier + "-" + division);
         }
+        files.Add("legend");
         return files.ToArray();
     }
 
-    static int DivisionOf(string lower)
+    static string? DivisionOf(string lower)
     {
-        foreach (var token in lower.Split([' ', '-', '_'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (var token in lower.Split([' ', '-', '_', '·'], StringSplitOptions.RemoveEmptyEntries))
         {
             if (token.StartsWith('#')) continue;
             var division = token switch
             {
-                "v" or "5" => 5,
-                "iv" or "4" => 4,
-                "iii" or "3" => 3,
-                "ii" or "2" => 2,
-                "i" or "1" => 1,
-                _ => 0,
+                "v" or "5" => "v",
+                "iv" or "4" => "iv",
+                "iii" or "3" => "iii",
+                "ii" or "2" => "ii",
+                "i" or "1" => "i",
+                _ => null,
             };
-            if (division > 0) return division;
+            if (division is not null) return division;
         }
-        return 1;
+        return null;
     }
 }

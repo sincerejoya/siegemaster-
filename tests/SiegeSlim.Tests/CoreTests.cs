@@ -711,18 +711,19 @@ public class UbiLoginTests
 public class RankEmblemTests
 {
     [Theory]
-    [InlineData("Copper V", "copper-5")]
-    [InlineData("Copper I", "copper-1")]
-    [InlineData("Bronze IV", "bronze-4")]
-    [InlineData("Silver III", "silver-3")]
-    [InlineData("Gold II", "gold-2")]
-    [InlineData("Platinum I", "platinum-1")]
-    [InlineData("Emerald V", "emerald-5")]
-    [InlineData("Diamond I", "diamond-1")]
+    [InlineData("Copper V", "copper-v")]
+    [InlineData("Copper I", "copper-i")]
+    [InlineData("Bronze IV", "bronze-iv")]
+    [InlineData("Silver III", "silver-iii")]
+    [InlineData("Gold II", "gold-ii")]
+    [InlineData("Platinum I", "platinum-i")]
+    [InlineData("Emerald V", "emerald-v")]
+    [InlineData("Diamond I", "diamond-i")]
     [InlineData("Unranked", "unranked")]
-    [InlineData("Legend", "legend-1")]
-    [InlineData("Champion V", "champion-5")]
-    [InlineData("Legend IV", "legend-4")]
+    [InlineData("Legend", "legend")]
+    [InlineData("Champion V", "champion-v")]
+    [InlineData("Champion", "champion-i")]
+    [InlineData("Legend IV", "legend")]
     public void Tier_and_division_pick_an_emblem(string label, string file)
     {
         var mark = RankEmblems.Parse(label);
@@ -736,22 +737,23 @@ public class RankEmblemTests
     public void Champion_keeps_the_leaderboard_number(string label, int place)
     {
         var mark = RankEmblems.Parse(label);
-        Assert.Equal("champion-1", mark.File);
+        Assert.Equal("champion-i", mark.File);
         Assert.Equal(place, mark.Place);
     }
 
     [Fact]
-    public void Numbered_legend_keeps_its_division_and_place()
+    public void Legend_uses_the_single_crest_and_keeps_its_place()
     {
         var mark = RankEmblems.Parse("Legend II #8");
-        Assert.Equal("legend-2", mark.File);
+        Assert.Equal("legend", mark.File);
         Assert.Equal(8, mark.Place);
+        Assert.Equal("#38D9D9", RankStyle.ColorFor("legend"));
     }
 
     [Fact]
     public void Every_tier_resolves_to_a_bundled_transparent_png()
     {
-        Assert.Equal(46, RankEmblems.Files.Count);
+        Assert.Equal(42, RankEmblems.Files.Count);
         var dir = RankDirectory();
         foreach (var file in RankEmblems.Files)
         {

@@ -31,9 +31,9 @@ public static class UbiRanks
         if (topRankPosition > 0 && (rank >= 36 || (rp ?? 0) >= 4500))
             return LegendSlug(rp);
         if (rank <= 0) return rp is > 0 ? FromRp(rp.Value) : "unranked";
-        if (rank == 36) return rp is >= 4500 ? FromRp(rp.Value) : "champion-v";
+        if (rank == 36) return rp is >= 4500 ? FromRp(rp.Value) : "champion-i";
         if (rank >= 37 && rank <= 40) return "champion-" + Divisions[rank - 36];
-        if (rank > 40) return LegendSlug(rp);
+        if (rank > 40) return "legend";
         var index = rank - 1;
         var tier = index / 5;
         var division = index % 5;
@@ -52,9 +52,5 @@ public static class UbiRanks
         return Tiers[tier] + "-" + Divisions[division];
     }
 
-    static string LegendSlug(int? rp)
-    {
-        if (rp is >= 4900) return "legend-i";
-        return "legend-v";
-    }
+    static string LegendSlug(int? rp) => "legend";
 }
