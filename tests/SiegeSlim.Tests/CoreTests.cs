@@ -1203,4 +1203,26 @@ public class LiveMatchFixTests
         again.Clear("profile-9", "Alpha");
         Assert.Empty(again.Reactions("profile-9", "Alpha"));
     }
+
+    [Fact]
+    public void Lifetime_is_the_default_live_stats_mode()
+    {
+        Assert.Equal("lifetime", LiveStatsMode.Normalize(null));
+        Assert.Equal("lifetime", LiveStatsMode.Normalize(""));
+        Assert.Equal("match", LiveStatsMode.Normalize("match"));
+    }
+
+    [Fact]
+    public async Task Optional_level_timeout_does_not_throw()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var handler = new RouteHandler(_ => "{}");
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { Ticket = "ticket", SessionId = "sid" };
+        Assert.Equal(0, await client.LevelSafeAsync(session, "p1", cts.Token));
+        Assert.Null(await client.SummarySafeAsync(session, "p1", "pc", cts.Token));
+    }
 }

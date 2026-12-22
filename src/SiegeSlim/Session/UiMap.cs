@@ -9,7 +9,10 @@ public static class UiMap
     {
         model.Status = match.StatusText;
         model.Playlist = string.IsNullOrWhiteSpace(match.Playlist) ? model.Playlist : match.Playlist;
-        model.Map = string.IsNullOrWhiteSpace(match.Map) ? model.Map : match.Map;
+        model.Map = string.IsNullOrWhiteSpace(match.Map) ? "" : match.Map;
+        model.HasMap = MapThumbnails.Key(model.Map) is not null;
+        var missingMatch = match.TeamA.Concat(match.TeamB).All(r => string.IsNullOrWhiteSpace(r.Kills) || r.Kills is "—" or "?");
+        model.MatchNote = missingMatch ? "This Match fills in when the scoreboard OCR or replay includes K/D/A." : "";
         model.TeamA = match.TeamA.Select(Row).ToList();
         model.TeamB = match.TeamB.Select(Row).ToList();
         model.AvgA = "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm;
@@ -45,23 +48,33 @@ public static class UiMap
         Name = row.Unknown ? (string.IsNullOrWhiteSpace(row.Name) ? "?" : row.Name) : row.Name,
         ProfileId = row.ProfileId ?? "",
         Url = AvatarUrls.ForProfile(row.ProfileId) ?? "",
-        Flex = row.Flex,
+        Flex = Dash(row.Flex),
         FlexColor = row.FlexColor,
         Solo = row.Solo,
         SoloColor = row.SoloColor,
-        Level = row.Level,
-        Matches = row.Matches,
-        WinRate = row.Wr,
-        Kd = row.Kd,
-        Kpm = row.Kpm,
-        Hs = row.Hs,
+        Level = Dash(row.Level),
+        Matches = Dash(row.Matches),
+        WinRate = Dash(row.Wr),
+        Kd = Dash(row.Kd),
+        Kpm = Dash(row.Kpm),
+        Hs = Dash(row.Hs),
         Atk = Join(row.Atk1, row.Atk2),
         Def = Join(row.Def1, row.Def2),
-        Max = row.MaxRank,
+        Max = Dash(row.MaxRank),
         MaxColor = row.MaxColor,
         Ban = BanLabels.Row(row.UbisoftBan, row.ReputationBan),
         Hidden = row.Unknown,
+        Kills = Dash(row.Kills),
+        Deaths = Dash(row.Deaths),
+        Assists = Dash(row.Assists),
+        MatchKd = Dash(row.MatchKd),
+        Score = Dash(row.Score),
+        Ping = Dash(row.Ping),
+        Operator = Dash(row.Operator),
     };
+
+    static string Dash(string? value) =>
+        string.IsNullOrWhiteSpace(value) || value is "?" ? "—" : value;
 
     static string Join(string a, string b)
     {

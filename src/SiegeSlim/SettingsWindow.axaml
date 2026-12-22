@@ -85,6 +85,22 @@
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowLive}">
             <TextBlock Text="Live Match" FontSize="22" FontWeight="SemiBold"/>
             <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Default platform" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Classes="chip" Content="PC" Command="{Binding SetPlatformCommand}" CommandParameter="pc"/>
+                  <Button Classes="chip" Content="Xbox" Command="{Binding SetPlatformCommand}" CommandParameter="xbl"/>
+                  <Button Classes="chip" Content="PSN" Command="{Binding SetPlatformCommand}" CommandParameter="psn"/>
+                </StackPanel>
+                <TextBlock Text="Paste a lobby" FontWeight="SemiBold"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding PasteText}" Watermark="Paste up to ten names"/>
+                  <Button Grid.Column="1" Classes="chip" Content="Look up" Command="{Binding PasteCommand}" Margin="8,0,0,0"/>
+                </Grid>
+                <Button Classes="chip" Content="Toggle overlay" Command="{Binding ToggleOverlayCommand}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
               <StackPanel Spacing="14">
                 <ToggleSwitch Content="Auto-scan on match start" IsChecked="{Binding AutoScanOnMatch}"/>
                 <ToggleSwitch Content="Enable the scoreboard overlay" IsChecked="{Binding ScoreboardEnabled}"/>

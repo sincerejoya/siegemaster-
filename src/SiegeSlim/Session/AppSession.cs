@@ -26,6 +26,9 @@ public sealed class AppSession : IDisposable
     Timer? _updateTimer;
     bool _overlayHeld;
     Window? _settings;
+    CancellationTokenSource? _lobbyCts;
+    int _lobbyGen;
+    string? _seenMatch;
 
     AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
     {
@@ -79,6 +82,7 @@ public sealed class AppSession : IDisposable
         Shell.Live.ArmTabCommand = new RelayCommand(_ =>
         {
             _scan.ArmNextTab();
+            ClearLobbyForNewMatch();
             PublishScan();
         });
         Shell.Live.ToggleAutoScanCommand = new RelayCommand(_ =>
@@ -101,9 +105,11 @@ public sealed class AppSession : IDisposable
         {
             var key = GamePlatforms.Normalize(p as string);
             Shell.Live.Platform = key is "xbl" or "psn" ? key : "pc";
+            Settings.Platform = Shell.Live.Platform;
             Data.Preferences.LivePlatform = Shell.Live.Platform;
             Data.SavePreferences();
             Shell.Live.Refresh();
+            Settings.Refresh();
         });
         Settings.Edited = SaveSettings;
         Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
@@ -112,6 +118,13 @@ public sealed class AppSession : IDisposable
         Settings.BackLoginCommand = new RelayCommand(_ => BackToLogin());
         Settings.SaveAccountCommand = new RelayCommand(_ => SaveKey());
         Settings.SaveArenyzeCommand = new RelayCommand(_ => SaveArenyze());
+        Settings.SetPlatformCommand = Shell.Live.SetPlatformCommand;
+        Settings.PasteCommand = new RelayCommand(_ =>
+        {
+            Shell.Live.PasteText = Settings.PasteText;
+            _ = PasteAsync();
+        });
+        Settings.ToggleOverlayCommand = Shell.ToggleOverlayCommand;
         Settings.OpenArenyzeCommand = new RelayCommand(_ => OpenArenyze());
         Settings.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Settings.CheckUpdateCommand = new RelayCommand(_ => _ = CheckUpdateAsync());
@@ -149,9 +162,11 @@ public sealed class AppSession : IDisposable
         Settings.ReduceMotion = p.ReduceMotion;
         Settings.Lightweight = p.LiveLightweight;
         SiegeSlim.Controls.MotionBehaviors.ReduceMotion = p.ReduceMotion;
-        Shell.Live.StatsMode = LiveStatsMode.Normalize(p.LiveStatsMode);
+        Shell.Live.StatsMode = "lifetime";
         Shell.Live.Lightweight = p.LiveLightweight;
         Shell.Live.Platform = GamePlatforms.Normalize(p.LivePlatform) is "xbl" or "psn" ? GamePlatforms.Normalize(p.LivePlatform) : "pc";
+        Settings.Platform = Shell.Live.Platform;
+        Settings.PasteText = Shell.Live.PasteText;
         ApplyLook(false);
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
@@ -236,7 +251,7 @@ public sealed class AppSession : IDisposable
         catch (Exception ex)
         {
             AppLog.Write(ex.Message);
-            Note(ex, text => Shell.Live.Status = text, _ => { });
+            Note(ex, text => Shell.Live.Status = text, text => Shell.Live.Status = Friendly(ex));
             Shell.Live.Refresh();
         }
     }
@@ -301,6 +316,58 @@ public sealed class AppSession : IDisposable
         PublishScan();
     }
 
+    void ShowPlaceholderLobby(IReadOnlyList<string> names)
+    {
+        var rows = names.Take(10).Select(Placeholder).ToList();
+        while (rows.Count < 10) rows.Add(Placeholder("?"));
+        Shell.Live.TeamA = rows.Take(5).ToList();
+        Shell.Live.TeamB = rows.Skip(5).Take(5).ToList();
+        Shell.Live.Map = "";
+        Shell.Live.HasMap = false;
+        Shell.Live.AvgA = "";
+        Shell.Live.AvgB = "";
+        Shell.Live.Rounds = [];
+        Shell.Live.StatsMode = "lifetime";
+        Shell.Live.Status = "Loading lobby stats…";
+        Shell.Live.MatchNote = "";
+        Shell.Live.Refresh();
+    }
+
+    static LivePlayer Placeholder(string name) => new()
+    {
+        Name = name,
+        Level = "—",
+        Matches = "—",
+        WinRate = "—",
+        Kd = "—",
+        Hs = "—",
+        Flex = "—",
+        Kills = "—",
+        Deaths = "—",
+        Assists = "—",
+        MatchKd = "—",
+        Score = "—",
+        Ping = "—",
+        Operator = "—",
+    };
+
+    void ClearLobbyForNewMatch()
+    {
+        _lobbyCts?.Cancel();
+        Shell.Live.TeamA = [];
+        Shell.Live.TeamB = [];
+        Shell.Live.Map = "";
+        Shell.Live.HasMap = false;
+        Shell.Live.AvgA = "";
+        Shell.Live.AvgB = "";
+        Shell.Live.Rounds = [];
+        Shell.Live.StatsMode = "lifetime";
+        Shell.Live.Status = "New match detected. Press Tab to scan the lobby.";
+        Shell.Live.MatchNote = "";
+        Shell.Live.Loading = false;
+        Shell.Live.Refresh();
+    }
+
     async Task DelayedScanAsync()
     {
         try { await Task.Delay(250, _life.Token); }
@@ -310,27 +377,66 @@ public sealed class AppSession : IDisposable
 
     void PublishScan()
     {
+        if (!string.Equals(_seenMatch, _scan.MatchId, StringComparison.Ordinal))
+        {
+            var previous = _seenMatch;
+            _seenMatch = _scan.MatchId;
+            if (previous is not null && _scan.MatchId is not null)
+                ClearLobbyForNewMatch();
+        }
         Shell.Live.AutoScan = _scan.AutoScan;
         Shell.Live.ScanStatus = _scan.Status;
+        Shell.Live.StatusLabel = Shell.Live.Loading ? "Scanning…" : _scan.Scanned ? "Live" : "Ready";
         Shell.Live.Refresh();
         Shell.Refresh();
     }
 
     async Task FillNames(IReadOnlyList<string> names, string source)
     {
+        var gen = Interlocked.Increment(ref _lobbyGen);
+        _lobbyCts?.Cancel();
+        _lobbyCts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+        var ct = _lobbyCts.Token;
+        ShowPlaceholderLobby(names);
         Shell.Live.Loading = true;
+        Shell.Live.StatusLabel = "Scanning…";
         Shell.Live.Refresh();
+        Shell.Refresh();
         try
         {
-            var match = await Data.LookupNamesAsync(names, source, _life.Token, Shell.Live.Platform);
+            var match = await Data.LookupNamesAsync(names, source, ct, Shell.Live.Platform);
+            if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
             StampLive();
             var self = Data.SelfProfileId ?? "local";
             _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
         }
-        catch (Exception ex) { Shell.Live.Status = ex.Message; }
+        catch (OperationCanceledException) when (gen != _lobbyGen || _life.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (gen != _lobbyGen) return;
+            Shell.Live.Status = Friendly(ex);
+        }
+        if (gen != _lobbyGen) return;
         Shell.Live.Loading = false;
+        Shell.Live.StatusLabel = _scan.Scanned || source == "ocr" ? "Live" : "Ready";
         Shell.Live.Refresh();
+        Shell.Refresh();
+    }
+
+    static string Friendly(Exception ex)
+    {
+        var text = ex.Message ?? "";
+        if (ex is OperationCanceledException or TimeoutException
+            || text.Contains("HttpClient.Timeout", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("canceled", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("cancelled", StringComparison.OrdinalIgnoreCase))
+            return "Lobby stats took too long. Names are shown; ranks will fill in on the next scan.";
+        if (ex is ApiException api) return api.Friendly;
+        return string.IsNullOrWhiteSpace(text) ? "Lobby lookup failed." : text;
     }
 
     async Task PresenceAsync()
@@ -651,7 +757,7 @@ public sealed class AppSession : IDisposable
                 : "Rate limited — showing cached data (retry in " + seconds + "s)");
             return;
         }
-        hard(ex.Message);
+        hard(Friendly(ex));
     }
 
     static void OpenUbisoftAccount()
@@ -704,6 +810,7 @@ public sealed class AppSession : IDisposable
     public void Dispose()
     {
         _life.Cancel();
+        _lobbyCts?.Cancel();
         _presence?.Dispose();
         _updateTimer?.Dispose();
         _hotkeys.Dispose();
