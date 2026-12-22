@@ -17,6 +17,12 @@
     <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" Foreground="{DynamicResource Skin.Accent}" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <Panel>
+    <StackPanel Spacing="8" IsVisible="{Binding Loading}" Margin="0,8">
+      <c:SkeletonPulse Width="220"/>
+      <c:SkeletonPulse/>
+      <c:SkeletonPulse/>
+      <c:SkeletonPulse Width="280"/>
+    </StackPanel>
     <DockPanel IsVisible="{Binding ShowOverview}">
     <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="0,0,0,12">
       <Border Classes="card" Margin="0,0,8,0">

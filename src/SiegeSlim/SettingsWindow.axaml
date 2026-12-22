@@ -39,6 +39,15 @@
           <controls:AppearancePanel DataContext="{Binding Appearance}"/>
         </Border>
         <Border Classes="card">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Reduce motion"/>
+              <TextBlock Text="Turns off squash, magnetic pull, sliding pills, skeletons, and view handoffs." Classes="muted" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReduceMotion}" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <Border Classes="card">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="2">

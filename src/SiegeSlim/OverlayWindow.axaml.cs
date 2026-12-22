@@ -7,6 +7,7 @@ public partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+        SiegeSlim.Controls.MotionBehaviors.Attach(this);
         Closing += (_, e) =>
         {
             if (AppSession.Current is null || AppSession.Current.Shell.ExitRequested) return;

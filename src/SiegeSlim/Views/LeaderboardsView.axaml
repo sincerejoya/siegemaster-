@@ -12,6 +12,11 @@
       <TextBlock Text="{Binding PageLabel}" Classes="muted" VerticalAlignment="Center" Margin="16,0,0,0"/>
       <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
     </StackPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="8" IsVisible="{Binding Loading}" Margin="0,0,0,8">
+      <c:SkeletonPulse/>
+      <c:SkeletonPulse/>
+      <c:SkeletonPulse Width="260"/>
+    </StackPanel>
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,12">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Rank distribution" Classes="muted" Margin="0,0,0,8"/>

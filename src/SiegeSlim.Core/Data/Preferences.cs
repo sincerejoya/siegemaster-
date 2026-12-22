@@ -46,6 +46,7 @@ public sealed class AppPreferences
     public bool RollbackAlerts { get; set; } = true;
     public bool OpponentBanAlerts { get; set; }
     public bool StatsCcFallback { get; set; }
+    public bool ReduceMotion { get; set; }
 
     public static AppPreferences Load(LocalStore store)
     {

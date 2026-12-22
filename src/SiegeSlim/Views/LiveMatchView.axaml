@@ -185,6 +185,11 @@
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8" MinWidth="980">
+        <StackPanel Spacing="8" IsVisible="{Binding Loading}">
+          <c:SkeletonPulse/>
+          <c:SkeletonPulse/>
+          <c:SkeletonPulse Width="300"/>
+        </StackPanel>
         <TextBlock Text="Your team" Classes="muted"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>

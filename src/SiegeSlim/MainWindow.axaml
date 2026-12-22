@@ -33,17 +33,20 @@
     <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
       <Grid ColumnDefinitions="*,Auto">
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,0,6,0">
-          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-            <Image Width="18" Height="18" Margin="2,0,6,0" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
-            <TextBlock Text="SIEGEMASTER" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" Margin="0,0,12,0" VerticalAlignment="Center"/>
-            <Button Classes="nav" Content="Home" Command="{Binding ShowHomeCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=home}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=home}"/>
-            <Button Classes="nav" Content="Leaderboards" Command="{Binding ShowBoardsCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=boards}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=boards}"/>
-            <Button Classes="nav" Content="My Profile" Command="{Binding ShowProfileCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=profile}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=profile}"/>
-            <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
-            <Button Classes="nav" Content="Rollbacks" Command="{Binding ShowRollbacksCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=rollbacks}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=rollbacks}"/>
-          </StackPanel>
+          <Grid x:Name="NavHost" VerticalAlignment="Center">
+            <Border x:Name="NavPill" Background="{DynamicResource Skin.AccentSoft}" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <Image Width="18" Height="18" Margin="2,0,6,0" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
+              <TextBlock Text="SIEGEMASTER" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+              <Button x:Name="NavHome" Classes="nav" Content="Home" Command="{Binding ShowHomeCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=home}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=home}"/>
+              <Button x:Name="NavBoards" Classes="nav" Content="Leaderboards" Command="{Binding ShowBoardsCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=boards}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=boards}"/>
+              <Button x:Name="NavProfile" Classes="nav" Content="My Profile" Command="{Binding ShowProfileCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=profile}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=profile}"/>
+              <Button x:Name="NavLive" Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
+              <Button x:Name="NavRollbacks" Classes="nav" Content="Rollbacks" Command="{Binding ShowRollbacksCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=rollbacks}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=rollbacks}"/>
+            </StackPanel>
+          </Grid>
           <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBox x:Name="SearchBox" Watermark="Search a player" Width="280" KeyDown="SearchKey"/>
+            <TextBox x:Name="SearchBox" Watermark="Search a player" Width="280" KeyDown="SearchKey" GotFocus="SearchFocused" LostFocus="SearchBlurred"/>
             <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Margin="0,4,0,0">
               <Button Classes="nav" Content="All" Command="{Binding SearchPlatformCommand}" CommandParameter="all" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=all}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=all}"/>
               <Button Classes="nav" Content="PC" Command="{Binding SearchPlatformCommand}" CommandParameter="pc" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
@@ -114,10 +117,10 @@
             <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
           </Grid>
         </Border>
-        <ContentControl Content="{Binding Current}" Margin="16"/>
+        <ContentControl x:Name="ScreenHost" Content="{Binding Current}" Margin="16"/>
       </DockPanel>
       <Panel IsVisible="{Binding AppearanceOpen}">
-        <Border Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="400" Margin="12,8,12,8" Padding="14">
+        <Border x:Name="AppearanceCard" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="400" Margin="12,8,12,8" Padding="14">
           <DockPanel>
             <Button DockPanel.Dock="Top" Classes="nav" Content="✕" HorizontalAlignment="Right" Margin="0,0,0,4" Command="{Binding ToggleAppearanceCommand}" ToolTip.Tip="Close"/>
             <c:AppearancePanel DataContext="{Binding Appearance}"/>
@@ -125,7 +128,7 @@
         </Border>
       </Panel>
       <Panel Background="#99080a0e" IsVisible="{Binding Setup.Open}" PointerPressed="ScrimPressed">
-        <Border Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="440" MaxHeight="740" Margin="12,8,12,8" Padding="14">
+        <Border x:Name="AccountCard" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="440" MaxHeight="740" Margin="12,8,12,8" Padding="14">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="*,Auto">

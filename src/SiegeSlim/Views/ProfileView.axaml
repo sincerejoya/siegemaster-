@@ -48,18 +48,26 @@
         </StackPanel>
       </Grid>
     </Border>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-      <Button Classes="nav" Content="Home" Command="{Binding TabCommand}" CommandParameter="Home" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Home}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Home}"/>
-      <Button Classes="nav" Content="Seasons" Command="{Binding TabCommand}" CommandParameter="Seasons" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Seasons}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Seasons}"/>
-      <Button Classes="nav" Content="Matches" Command="{Binding TabCommand}" CommandParameter="Matches" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Matches}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Matches}"/>
-      <Button Classes="nav" Content="Encounters" Command="{Binding TabCommand}" CommandParameter="Encounters" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Encounters}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Encounters}"/>
-      <Button Classes="nav" Content="Operators" Command="{Binding TabCommand}" CommandParameter="Operators" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Operators}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Operators}"/>
-      <Button Classes="nav" Content="Maps" Command="{Binding TabCommand}" CommandParameter="Maps" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Maps}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Maps}"/>
-      <Button Classes="nav" Content="Alts" Command="{Binding TabCommand}" CommandParameter="Alts" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Alts}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Alts}"/>
-    </StackPanel>
+    <Grid x:Name="TabHost" DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Border x:Name="TabPill" Background="{DynamicResource Skin.AccentSoft}" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button x:Name="TabHome" Classes="nav" Content="Home" Command="{Binding TabCommand}" CommandParameter="Home" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Home}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Home}"/>
+        <Button x:Name="TabSeasons" Classes="nav" Content="Seasons" Command="{Binding TabCommand}" CommandParameter="Seasons" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Seasons}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Seasons}"/>
+        <Button x:Name="TabMatches" Classes="nav" Content="Matches" Command="{Binding TabCommand}" CommandParameter="Matches" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Matches}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Matches}"/>
+        <Button x:Name="TabEncounters" Classes="nav" Content="Encounters" Command="{Binding TabCommand}" CommandParameter="Encounters" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Encounters}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Encounters}"/>
+        <Button x:Name="TabOperators" Classes="nav" Content="Operators" Command="{Binding TabCommand}" CommandParameter="Operators" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Operators}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Operators}"/>
+        <Button x:Name="TabMaps" Classes="nav" Content="Maps" Command="{Binding TabCommand}" CommandParameter="Maps" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Maps}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Maps}"/>
+        <Button x:Name="TabAlts" Classes="nav" Content="Alts" Command="{Binding TabCommand}" CommandParameter="Alts" Background="{Binding Tab, Converter={StaticResource NavBg}, ConverterParameter=Alts}" Foreground="{Binding Tab, Converter={StaticResource NavFg}, ConverterParameter=Alts}"/>
+      </StackPanel>
+    </Grid>
     <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" Foreground="{DynamicResource Skin.Accent}" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <TextBlock DockPanel.Dock="Top" Text="{Binding TabNote}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <Panel>
+      <StackPanel Spacing="8" IsVisible="{Binding Loading}" Margin="0,8">
+        <c:SkeletonPulse Width="240"/>
+        <c:SkeletonPulse/>
+        <c:SkeletonPulse/>
+      </StackPanel>
       <Grid ColumnDefinitions="320,*" IsVisible="{Binding ShowHome}">
         <StackPanel Spacing="12" Margin="0,0,12,0">
           <Border Classes="card">

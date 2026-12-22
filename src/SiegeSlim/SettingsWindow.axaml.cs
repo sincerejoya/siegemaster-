@@ -11,6 +11,9 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        SiegeSlim.Controls.MotionBehaviors.Attach(this);
+        Activated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = true;
+        Deactivated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = false;
         DataContextChanged += (_, _) =>
         {
             if (_settings is not null) _settings.PropertyChanged -= SettingsChanged;
