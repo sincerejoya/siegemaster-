@@ -129,7 +129,9 @@ public sealed class MatchScanController
 public static class LiveStatsMode
 {
     public static string Normalize(string? mode) =>
-        string.Equals(mode, "match", StringComparison.OrdinalIgnoreCase) ? "match" : "lifetime";
+        string.Equals(mode, "match", StringComparison.OrdinalIgnoreCase) ? "match"
+        : string.Equals(mode, "lightweight", StringComparison.OrdinalIgnoreCase) ? "lightweight"
+        : "lifetime";
 }
 
 public static class MatchReplay
