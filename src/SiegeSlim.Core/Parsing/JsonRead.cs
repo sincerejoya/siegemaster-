@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace SiegeSlim.Core;
@@ -17,8 +18,13 @@ public static class JsonRead
     {
         var n = o?[name];
         if (n is null) return null;
-        if (n is JsonValue v && v.TryGetValue<string>(out var s)) return s;
-        return n.ToString();
+        if (n is JsonValue v)
+        {
+            if (v.GetValueKind() is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+            if (v.TryGetValue<string>(out var s)) return string.IsNullOrWhiteSpace(s) ? null : s;
+        }
+        var text = n.ToString();
+        return string.IsNullOrWhiteSpace(text) || text == "null" ? null : text;
     }
 
     public static int Int(JsonObject? o, string name, int fallback = 0)
