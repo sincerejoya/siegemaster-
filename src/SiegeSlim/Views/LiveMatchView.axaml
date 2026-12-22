@@ -25,13 +25,13 @@
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
                     <StackPanel Orientation="Horizontal">
-                      <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
-                        <Button.ContextMenu>
+                      <TextBlock Classes="player" Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
+                        <TextBlock.ContextMenu>
                           <ContextMenu>
                             <c:PlayerLinkMenu/>
                           </ContextMenu>
-                        </Button.ContextMenu>
-                      </Button>
+                        </TextBlock.ContextMenu>
+                      </TextBlock>
                       <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-4,0,0" IsVisible="{Binding HasReactions}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="1"/></ItemsPanelTemplate>
@@ -87,13 +87,13 @@
                 <Grid ColumnDefinitions="2*,1.4*,80,90" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <StackPanel Orientation="Horizontal">
-                      <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
-                        <Button.ContextMenu>
+                      <TextBlock Classes="player" Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
+                        <TextBlock.ContextMenu>
                           <ContextMenu>
                             <c:PlayerLinkMenu/>
                           </ContextMenu>
-                        </Button.ContextMenu>
-                      </Button>
+                        </TextBlock.ContextMenu>
+                      </TextBlock>
                       <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-4,0,0" IsVisible="{Binding HasReactions}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="1"/></ItemsPanelTemplate>
@@ -145,13 +145,13 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="2*,1.2*,1*,60,60,60,70,70,70,70" Margin="0,6">
-                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
-                    <Button.ContextMenu>
+                  <TextBlock Classes="player" Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
+                    <TextBlock.ContextMenu>
                       <ContextMenu>
                         <c:PlayerLinkMenu/>
                       </ContextMenu>
-                    </Button.ContextMenu>
-                  </Button>
+                    </TextBlock.ContextMenu>
+                  </TextBlock>
                   <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="28" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Operator}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Kills}" FontSize="12" VerticalAlignment="Center"/>

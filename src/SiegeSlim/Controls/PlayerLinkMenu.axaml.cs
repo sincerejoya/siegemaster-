@@ -52,14 +52,22 @@ public partial class PlayerLinkMenu : UserControl
 
     void RefreshChecks()
     {
-        if (!Target(out var player)) return;
+        if (!Target(out var player))
+        {
+            Clear.IsVisible = false;
+            return;
+        }
+        var any = false;
         foreach (var button in new[] { Toxic, Annoying, Sucks, Good, Cracked, Sus, Baiter, Earrape })
         {
             if (button.Tag is not string id) continue;
             var active = AppSession.Current?.HasReaction(player.Name, player.ProfileId, id) == true;
-            button.Content = (active ? "✓ " : "") + PlayerNotesStore.FullLabel(id);
+            button.Classes.Set("on", active);
             button.IsEnabled = player.CanOpenStats;
+            any |= active;
         }
+        Clear.IsVisible = any;
+        Clear.IsEnabled = player.CanOpenStats;
     }
 
     bool Target(out LivePlayer player)

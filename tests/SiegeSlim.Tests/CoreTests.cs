@@ -1307,6 +1307,10 @@ public class LiveMatchFixTests
         Assert.Contains("watch flank", again.Reactions("profile-9", "Alpha"));
         again.Clear("profile-9", "Alpha");
         Assert.Empty(again.Reactions("profile-9", "Alpha"));
+        Assert.Equal("Toxic", PlayerNotesStore.TipLabel("toxic"));
+        Assert.Equal("Sucks ass", PlayerNotesStore.TipLabel("sucks"));
+        Assert.Equal("Good tm8", PlayerNotesStore.TipLabel("good"));
+        Assert.Equal("Ear-rape", PlayerNotesStore.TipLabel("earrape"));
     }
 
     [Fact]
