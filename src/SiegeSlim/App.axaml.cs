@@ -38,13 +38,13 @@ public partial class App : Application
             {
                 ToolTipText = "SiegeMaster",
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SiegeSlim/Assets/siegemaster.ico"))),
-                Command = session.Shell.ShowHomeCommand,
+                Command = new RelayCommand(_ => { window.Show(); window.Activate(); }),
             };
             var menu = new Avalonia.Controls.NativeMenu();
             var show = new Avalonia.Controls.NativeMenuItem("Show");
             show.Click += (_, _) => { window.Show(); window.Activate(); };
             var settings = new Avalonia.Controls.NativeMenuItem("Settings");
-            settings.Click += (_, _) => session.OpenSettings("General");
+            settings.Click += (_, _) => session.OpenSettings("Account");
             var exit = new Avalonia.Controls.NativeMenuItem("Exit");
             exit.Click += (_, _) => session.Exit();
             menu.Add(show);

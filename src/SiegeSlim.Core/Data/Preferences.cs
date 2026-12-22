@@ -40,6 +40,8 @@ public sealed class AppPreferences
     public double SkinGlow { get; set; } = -1;
     public bool AutoScanOnMatch { get; set; } = true;
     public string LiveStatsMode { get; set; } = "lifetime";
+    public bool LiveLightweight { get; set; }
+    public string LivePlatform { get; set; } = "pc";
     public string GraphMetric { get; set; } = "rp";
     public string GraphRange { get; set; } = "30d";
     public string GraphSeason { get; set; } = "All Seasons";
