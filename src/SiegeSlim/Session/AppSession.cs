@@ -153,12 +153,8 @@ public sealed class AppSession : IDisposable
             Data.SavePreferences();
             Shell.Live.Refresh();
         });
-        Shell.ReactCommand = new RelayCommand(p => OpenReact(p as LivePlayer));
-        Shell.Live.ReactCommand = Shell.ReactCommand;
-        Shell.Profile.ReactCommand = new RelayCommand(_ => OpenReact(new LivePlayer { Name = Shell.Profile.Name, ProfileId = Shell.Profile.ProfileId }));
-        Shell.Live.ToggleReactCommand = new RelayCommand(p => ToggleReact(p as string));
-        Shell.Live.SaveCustomReactCommand = new RelayCommand(_ => SaveCustomReact());
-        Shell.Live.CloseReactCommand = new RelayCommand(_ => { Shell.Live.ReactOpen = false; Shell.Live.Refresh(); });
+        Shell.RemoveReactionCommand = new RelayCommand(p => RemoveReaction(p as ReactionChip));
+        Shell.Profile.RemoveReactionCommand = Shell.RemoveReactionCommand;
         foreach (var player in _store.AllPlayers())
             _notes.RecordMatch(player.ProfileId, player.Name);
         Shell.Profile.SetPlatformCommand = new RelayCommand(p => SelectPlatform(p as string));
@@ -1285,6 +1281,7 @@ public sealed class AppSession : IDisposable
             row.NameTip = change.Tip;
             row.Reactions = _notes.Chips(row.ProfileId, row.Name);
             row.ReactionTip = _notes.Tip(row.ProfileId, row.Name);
+            row.ReactionChips = ChipsFor(row.Name, row.ProfileId);
         }
     }
 
@@ -1295,40 +1292,48 @@ public sealed class AppSession : IDisposable
         Shell.Profile.NameTip = change.Tip;
         Shell.Profile.Reactions = _notes.Chips(Shell.Profile.ProfileId, Shell.Profile.Name);
         Shell.Profile.ReactionTip = _notes.Tip(Shell.Profile.ProfileId, Shell.Profile.Name);
+        Shell.Profile.ReactionChips = ChipsFor(Shell.Profile.Name, Shell.Profile.ProfileId);
+        Shell.Profile.MenuPlayer = new LivePlayer { Name = Shell.Profile.Name, ProfileId = Shell.Profile.ProfileId };
     }
 
-    void OpenReact(LivePlayer? player)
-    {
-        if (player is null || !PlayerLinks.IsKnown(player.Name)) return;
-        Shell.Live.ReactOpen = true;
-        Shell.Live.ReactName = player.Name;
-        Shell.Live.ReactProfileId = player.ProfileId;
-        Shell.Live.CustomReact = "";
-        Shell.Nav = "live";
-        Shell.Current = Shell.Live;
-        Shell.Refresh();
-        Shell.Live.Refresh();
-    }
+    List<ReactionChip> ChipsFor(string? name, string? profileId) =>
+        _notes.Reactions(profileId, name).Select(id => new ReactionChip
+        {
+            Id = id,
+            Emoji = PlayerNotesStore.Label(id),
+            Tip = PlayerNotesStore.FullLabel(id) + " · click to remove",
+            Name = name ?? "",
+            ProfileId = profileId ?? "",
+        }).ToList();
 
-    void ToggleReact(string? reaction)
-    {
-        if (string.IsNullOrWhiteSpace(reaction) || string.IsNullOrWhiteSpace(Shell.Live.ReactName)) return;
-        _notes.Toggle(Shell.Live.ReactProfileId, Shell.Live.ReactName, reaction);
-        StampLive();
-        if (Shell.Profile.ProfileId == Shell.Live.ReactProfileId || Shell.Profile.Name == Shell.Live.ReactName)
-            StampProfile();
-        Shell.Live.Refresh();
-        Shell.Profile.Refresh();
-    }
+    public bool HasReaction(string? name, string? profileId, string reaction) =>
+        _notes.Has(profileId, name, reaction);
 
-    void SaveCustomReact()
+    public void ToggleReaction(string? name, string? profileId, string reaction)
     {
-        if (string.IsNullOrWhiteSpace(Shell.Live.ReactName)) return;
-        _notes.SetCustom(Shell.Live.ReactProfileId, Shell.Live.ReactName, Shell.Live.CustomReact);
+        if (!PlayerLinks.IsKnown(name) || string.IsNullOrWhiteSpace(reaction)) return;
+        _notes.Toggle(profileId, name, reaction);
         StampLive();
         StampProfile();
         Shell.Live.Refresh();
         Shell.Profile.Refresh();
+    }
+
+    public void ClearReactions(string? name, string? profileId)
+    {
+        if (!PlayerLinks.IsKnown(name)) return;
+        _notes.Clear(profileId, name);
+        StampLive();
+        StampProfile();
+        Shell.Live.Refresh();
+        Shell.Profile.Refresh();
+    }
+
+    void RemoveReaction(ReactionChip? chip)
+    {
+        if (chip is null || string.IsNullOrWhiteSpace(chip.Id)) return;
+        if (_notes.Has(chip.ProfileId, chip.Name, chip.Id))
+            ToggleReaction(chip.Name, chip.ProfileId, chip.Id);
     }
 
     public void OpenStatsLink(string? url) => OpenStats(url);

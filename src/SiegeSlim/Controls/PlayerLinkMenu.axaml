@@ -8,5 +8,16 @@
     <Border Height="1" Margin="8,4" Background="{DynamicResource Skin.CardBorder}"/>
     <Button Classes="accountrow" Content="View profile in SiegeMaster" IsEnabled="{Binding CanViewProfile}" Click="OpenProfile"/>
     <Button Classes="accountrow" Content="Copy username" IsEnabled="{Binding CanOpenStats}" Click="CopyName"/>
+    <Border Height="1" Margin="8,4" Background="{DynamicResource Skin.CardBorder}"/>
+    <TextBlock Text="React" Classes="muted" Margin="8,2"/>
+    <Button x:Name="Toxic" Classes="accountrow" Tag="toxic" Click="ToggleReact"/>
+    <Button x:Name="Annoying" Classes="accountrow" Tag="annoying" Click="ToggleReact"/>
+    <Button x:Name="Sucks" Classes="accountrow" Tag="sucks" Click="ToggleReact"/>
+    <Button x:Name="Good" Classes="accountrow" Tag="good" Click="ToggleReact"/>
+    <Button x:Name="Cracked" Classes="accountrow" Tag="cracked" Click="ToggleReact"/>
+    <Button x:Name="Sus" Classes="accountrow" Tag="sus" Click="ToggleReact"/>
+    <Button x:Name="Baiter" Classes="accountrow" Tag="baiter" Click="ToggleReact"/>
+    <Button x:Name="Earrape" Classes="accountrow" Tag="earrape" Click="ToggleReact"/>
+    <Button Classes="accountrow" Content="Clear reactions" Click="ClearReact"/>
   </StackPanel>
 </UserControl>

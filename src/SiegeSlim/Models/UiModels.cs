@@ -71,7 +71,7 @@ public sealed class ShellModel : UiObject
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenLivePlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
-    public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RemoveReactionCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAppearanceCommand { get; set; } = RelayCommand.Noop;
     public AppearanceModel Appearance { get; } = new();
     public bool AppearanceOpen { get; set; }
@@ -223,12 +223,14 @@ public sealed class ProfileModel : UiObject
     public string ReputationUrl { get; set; } = "";
     public ICommand OpenLinkCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
-    public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RemoveReactionCommand { get; set; } = RelayCommand.Noop;
     public string NameBadge { get; set; } = "";
     public string NameTip { get; set; } = "";
     public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
     public string Reactions { get; set; } = "";
     public string ReactionTip { get; set; } = "";
+    public List<ReactionChip> ReactionChips { get; set; } = [];
+    public LivePlayer MenuPlayer { get; set; } = new();
     public List<ModeRow> Modes { get; set; } = [];
     public List<ChartPoint> Sessions { get; set; } = [];
     public List<GraphSample> GraphSamples { get; set; } = [];
@@ -499,9 +501,19 @@ public sealed class LivePlayer
     public string ReputationUrl => PlayerLinks.Reputation(Name, ProfileId) ?? "";
     public string Reactions { get; set; } = "";
     public string ReactionTip { get; set; } = "";
+    public List<ReactionChip> ReactionChips { get; set; } = [];
     public string NameBadge { get; set; } = "";
     public string NameTip { get; set; } = "";
     public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
+}
+
+public sealed class ReactionChip
+{
+    public string Id { get; set; } = "";
+    public string Emoji { get; set; } = "";
+    public string Tip { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string ProfileId { get; set; } = "";
 }
 
 public sealed class RoundMarkVm

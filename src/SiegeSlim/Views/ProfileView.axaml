@@ -9,15 +9,29 @@
           <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="72" Height="72"/>
           <Button Classes="chip" Content="stats.cc" Command="{Binding OpenStatsCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Open this profile on stats.cc"/>
           <Button Classes="chip" Content="reputation.gg" Command="{Binding OpenLinkCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Open this profile on reputation.gg"/>
-          <Button Classes="chip" Content="+ React" Command="{Binding ReactCommand}" HorizontalAlignment="Stretch"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="6">
           <WrapPanel>
             <Border Background="#101114" CornerRadius="10" Padding="8,2" Margin="0,0,10,4">
               <TextBlock Text="{Binding Level}" Foreground="{DynamicResource Skin.Accent}"/>
             </Border>
-            <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,4"/>
-            <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+            <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,4">
+              <TextBlock.ContextMenu>
+                <ContextMenu DataContext="{Binding $parent[TextBlock].DataContext}">
+                  <c:PlayerLinkMenu/>
+                </ContextMenu>
+              </TextBlock.ContextMenu>
+            </TextBlock>
+            <ItemsControl ItemsSource="{Binding ReactionChips}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" Padding="2" Command="{Binding $parent[UserControl].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
           </WrapPanel>
           <WrapPanel>

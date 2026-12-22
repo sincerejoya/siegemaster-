@@ -1493,5 +1493,7 @@ public class LiveMatchFixTests
         var again = new PlayerNotesStore(path);
         Assert.Contains("cracked", again.Reactions(null, "Bravo"));
         Assert.Contains("watch flank", again.Reactions("profile-9", "Alpha"));
+        again.Clear("profile-9", "Alpha");
+        Assert.Empty(again.Reactions("profile-9", "Alpha"));
     }
 }
