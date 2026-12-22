@@ -124,6 +124,9 @@
     <Style Selector="Button.accountrow:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
     </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+    </Style>
     <Style Selector="ContextMenu">
       <Setter Property="Background" Value="{DynamicResource Skin.Card}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>

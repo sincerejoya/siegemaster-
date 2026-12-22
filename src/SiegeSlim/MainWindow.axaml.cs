@@ -15,9 +15,32 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => WatchSetup();
+        SiegeSlim.Controls.MotionBehaviors.Attach(this);
+        Activated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = true;
+        Deactivated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = false;
+        DataContextChanged += (_, _) =>
+        {
+            WatchSetup();
+            if (DataContext is ShellModel shell)
+                shell.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(ShellModel.Nav)) SlideNav();
+                    if (e.PropertyName == nameof(ShellModel.Current)) SiegeSlim.Controls.MotionBehaviors.Handoff(ScreenHost);
+                    if (e.PropertyName == nameof(ShellModel.AppearanceOpen) && shell.AppearanceOpen)
+                    {
+                        var card = this.FindControl<Border>("AppearanceCard");
+                        if (card is not null) SiegeSlim.Controls.MotionBehaviors.Pop(card, 1, 0);
+                    }
+                    if (e.PropertyName == nameof(ShellModel.Setup) || shell.Setup.Open)
+                    {
+                        if (shell.Setup.Open)
+                            SiegeSlim.Controls.MotionBehaviors.Pop(AccountCard, 1, 0);
+                    }
+                };
+        };
         Opened += async (_, _) =>
         {
+            SlideNav();
             if (AppSession.Current is { } session)
                 await session.OfferHistoryImport();
         };
@@ -101,6 +124,32 @@ public partial class MainWindow : Window
     {
         if (e.Key != Key.Enter || DataContext is not ShellModel shell) return;
         shell.Setup.TwoFactorCommand.Execute(null);
+    }
+
+    void SlideNav()
+    {
+        if (DataContext is not ShellModel shell) return;
+        var button = shell.Nav switch
+        {
+            "boards" => NavBoards,
+            "profile" => NavProfile,
+            "live" => NavLive,
+            "rollbacks" => NavRollbacks,
+            _ => NavHome,
+        };
+        SiegeSlim.Controls.MotionBehaviors.SlidePill(NavPill, NavHost, button);
+    }
+
+    void SearchFocused(object? sender, GotFocusEventArgs e)
+    {
+        SearchBox.Width = 360;
+        SearchBox.BorderBrush = Avalonia.Media.Brush.Parse("#e0c48a");
+    }
+
+    void SearchBlurred(object? sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(SearchBox.Text)) SearchBox.Width = 280;
+        SearchBox.ClearValue(TextBox.BorderBrushProperty);
     }
 
     void UsernameKey(object? sender, KeyEventArgs e)

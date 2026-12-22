@@ -11,7 +11,11 @@ public partial class PlayerLinkMenu : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => RefreshChecks();
-        AttachedToVisualTree += (_, _) => RefreshChecks();
+        AttachedToVisualTree += (_, _) =>
+        {
+            RefreshChecks();
+            MotionBehaviors.Pop(this, 0, 0);
+        };
     }
 
     void OpenStats(object? sender, RoutedEventArgs e)

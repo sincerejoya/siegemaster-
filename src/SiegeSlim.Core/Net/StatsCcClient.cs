@@ -18,7 +18,7 @@ public sealed class StatsCcClient : IDisposable
         Cache = new StatsCache(cacheDirectory);
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.18");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.19");
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 

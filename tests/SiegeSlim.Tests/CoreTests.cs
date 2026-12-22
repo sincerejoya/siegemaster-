@@ -1094,6 +1094,19 @@ public class MapThumbnailTests
         Assert.Null(MapThumbnails.Key("Bartlett U."));
 }
 
+public class MotionPolicyTests
+{
+    [Fact]
+    public void Motion_stops_for_reduce_motion_inactive_window_or_siege_in_front()
+    {
+        Assert.True(MotionPolicy.Allow(false, true, false));
+        Assert.False(MotionPolicy.Allow(true, true, false));
+        Assert.False(MotionPolicy.Allow(false, false, false));
+        Assert.False(MotionPolicy.Allow(false, true, true));
+        Assert.False(new AppPreferences().ReduceMotion);
+    }
+}
+
 public class UbisoftBackendTests
 {
     const string NamesJson = """

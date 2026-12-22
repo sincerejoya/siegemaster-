@@ -305,6 +305,8 @@ public sealed class AppSession : IDisposable
         Settings.Version = AppUpdates.AssemblyVersion;
         Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
+        Settings.ReduceMotion = p.ReduceMotion;
+        SiegeSlim.Controls.MotionBehaviors.ReduceMotion = p.ReduceMotion;
         Shell.Live.StatsMode = LiveStatsMode.Normalize(p.LiveStatsMode);
         Shell.Profile.GraphMetric = p.GraphMetric;
         Shell.Profile.GraphRange = p.GraphRange;
@@ -346,6 +348,8 @@ public sealed class AppSession : IDisposable
         p.SkinHue = Shell.Appearance.Hue;
         p.SkinGlow = Shell.Appearance.Glow;
         p.AutoScanOnMatch = Settings.AutoScanOnMatch;
+        p.ReduceMotion = Settings.ReduceMotion;
+        SiegeSlim.Controls.MotionBehaviors.ReduceMotion = Settings.ReduceMotion;
         p.LiveStatsMode = LiveStatsMode.Normalize(Shell.Live.StatsMode);
         p.GraphMetric = Shell.Profile.GraphMetric;
         p.GraphRange = Shell.Profile.GraphRange;
@@ -402,10 +406,13 @@ public sealed class AppSession : IDisposable
     {
         Shell.Nav = "home";
         Shell.Current = Shell.Home;
+        Shell.Home.Loading = true;
+        Shell.Home.Refresh();
         Shell.Refresh();
         if (Data.SelfProfileId is null)
         {
             Shell.Home.Status = "Search for your account and open it once so SiegeMaster knows which profile is yours.";
+            Shell.Home.Loading = false;
             Shell.Home.Refresh();
             return;
         }
@@ -418,6 +425,7 @@ public sealed class AppSession : IDisposable
             Shell.Home.Notice = Data.StatsNotice ?? "";
         }
         catch (Exception ex) { Note(ex, text => Shell.Home.Notice = text, text => Shell.Home.Status = text); }
+        Shell.Home.Loading = false;
         Shell.Home.Refresh();
     }
 
@@ -425,10 +433,13 @@ public sealed class AppSession : IDisposable
     {
         Shell.Nav = "boards";
         Shell.Current = Shell.Boards;
+        Shell.Boards.Loading = true;
+        Shell.Boards.Refresh();
         Shell.Refresh();
         if (!Data.HasArenyzeKey && !(Data.StatsCcFallback && Data.HasStatsKey))
         {
             Shell.Boards.Notice = "Leaderboards need a free Arenyze API key in Settings. Ubisoft does not publish a global board.";
+            Shell.Boards.Loading = false;
             Shell.Boards.Refresh();
             return;
         }
@@ -440,10 +451,12 @@ public sealed class AppSession : IDisposable
             var page = await Data.LeaderboardAsync(board.Id, board.Stats.FirstOrDefault()?.Slug ?? "rp", "pc", 1, _life.Token);
             var dist = await Data.DistributionAsync(cat.CurrentSeason, "pc", board.Playlist, _life.Token);
             UiMap.ApplyBoard(Shell.Boards, page, dist);
+            Shell.Boards.Loading = false;
             Shell.Boards.Refresh();
         }
         catch (Exception ex)
         {
+            Shell.Boards.Loading = false;
             AppLog.Write(ex.Message);
             Note(ex, text => Shell.Boards.Notice = text, _ => { });
         }
@@ -460,10 +473,17 @@ public sealed class AppSession : IDisposable
     async Task LoadLiveAsync()
     {
         if (Data.SelfProfileId is null) return;
+        Shell.Live.Loading = true;
+        Shell.Live.Refresh();
         try
         {
             var match = await Data.LatestMatchAsync(Data.SelfProfileId, _life.Token);
-            if (match is null) return;
+            if (match is null)
+            {
+                Shell.Live.Loading = false;
+                Shell.Live.Refresh();
+                return;
+            }
             match.Source = "api";
             UiMap.ApplyLive(Shell.Live, match);
             StampLive();
@@ -476,6 +496,8 @@ public sealed class AppSession : IDisposable
             AppLog.Write(ex.Message);
             Note(ex, text => Shell.Live.Status = text, _ => { });
         }
+        Shell.Live.Loading = false;
+        Shell.Live.Refresh();
     }
 
     async Task OpenLivePlayerAsync(LivePlayer? player)
@@ -520,9 +542,12 @@ public sealed class AppSession : IDisposable
         Shell.Profile.ProfileId = id;
         if (!string.IsNullOrWhiteSpace(expectedName)) Shell.Profile.Name = expectedName;
         UiMap.ApplyMet(Shell.Profile, LocalEncounters.FromRosters(id, _store.Rosters(id)));
+        Shell.Profile.Loading = true;
+        Shell.Profile.Refresh();
         Shell.Refresh();
         if (!Data.CanLoadRemote)
         {
+            Shell.Profile.Loading = false;
             Shell.Profile.BanText = DataSources.Prompt;
             Shell.Profile.SeasonEmpty = Shell.Profile.OperatorEmpty = Shell.Profile.MapEmpty = Shell.Profile.AltEmpty = DataSources.Prompt;
             Shell.Profile.Refresh();
@@ -535,6 +560,7 @@ public sealed class AppSession : IDisposable
                 && !page.Header.ProfileId.Equals(id, StringComparison.OrdinalIgnoreCase))
             {
                 Shell.Profile.Notice = "Ubisoft returned a different profile than the player you clicked.";
+                Shell.Profile.Loading = false;
                 Shell.Profile.Refresh();
                 return;
             }
@@ -561,6 +587,7 @@ public sealed class AppSession : IDisposable
             if (Data.SelfProfileId is null) Data.SetSelf(id);
         }
         catch (Exception ex) { Note(ex, text => Shell.Profile.Notice = text, text => Shell.Profile.BanText = text); }
+        Shell.Profile.Loading = false;
         Shell.Profile.Refresh();
     }
 
@@ -719,6 +746,8 @@ public sealed class AppSession : IDisposable
 
     async Task FillNames(IReadOnlyList<string> names, string source)
     {
+        Shell.Live.Loading = true;
+        Shell.Live.Refresh();
         try
         {
             var match = await Data.LookupNamesAsync(names, source, _life.Token);
@@ -728,6 +757,7 @@ public sealed class AppSession : IDisposable
             _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
         }
         catch (Exception ex) { Shell.Live.Status = ex.Message; }
+        Shell.Live.Loading = false;
         Shell.Live.Refresh();
     }
 

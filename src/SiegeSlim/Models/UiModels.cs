@@ -101,6 +101,7 @@ public sealed class HomeModel : UiObject
     public string Tab { get; set; } = "Overview";
     public string Status { get; set; } = "";
     public string Notice { get; set; } = "";
+    public bool Loading { get; set; }
     public bool ShowOverview => Tab is "Overview" or "";
     public bool ShowMatches => Tab == "Matches";
     public bool ShowOperators => Tab == "Operators";
@@ -168,6 +169,7 @@ public sealed class BoardModel : UiObject
     public string Platform { get; set; } = "PC";
     public string PageLabel { get; set; } = "1  2  3  …  100";
     public string Notice { get; set; } = "";
+    public bool Loading { get; set; }
     public List<RankBarVm> Bars { get; set; } = [];
     public List<BoardRow> Rows { get; set; } = [];
 }
@@ -293,6 +295,7 @@ public sealed class ProfileModel : UiObject
     public string WeekKd { get; set; } = "";
     public string WeekKpm { get; set; } = "";
     public string Tab { get; set; } = "Home";
+    public bool Loading { get; set; }
     public bool ShowHome => Tab is "Home" or "";
     public bool ShowSeasons => Tab == "Seasons";
     public bool ShowEncounters => Tab == "Encounters";
@@ -453,6 +456,7 @@ public sealed class LiveModel : UiObject
     public string AutoScanLabel => AutoScan ? "Auto-scan on" : "Auto-scan off";
     public string ScanStatus { get; set; } = "Idle";
     public string Status { get; set; } = "Sample roster — paste a scoreboard or press Tab once in a match.";
+    public bool Loading { get; set; }
     public string PasteText { get; set; } = "";
     public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
     public ICommand ScanCommand { get; set; } = RelayCommand.Noop;
@@ -666,6 +670,7 @@ public sealed class SettingsModel : UiObject
     public string ApiKey { get; set; } = "";
     public string ArenyzeKey { get; set; } = "";
     public bool StatsCcFallback { get; set; }
+    public bool ReduceMotion { get; set; }
     public string AccountStatus { get; set; } = "Not signed in.";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
