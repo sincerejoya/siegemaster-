@@ -14,6 +14,7 @@ public sealed class AppSession : IDisposable
     public OverlayWindow Overlay { get; }
     public MainWindow? Main { get; set; }
     readonly LocalStore _store;
+    readonly PlayerNotesStore _notes = new(PlayerNotesStore.DefaultPath());
     readonly ISecretStore _secrets;
     readonly AppUpdates _updates;
     readonly HotkeyService _hotkeys = new();
@@ -149,6 +150,14 @@ public sealed class AppSession : IDisposable
             Data.SavePreferences();
             Shell.Live.Refresh();
         });
+        Shell.ReactCommand = new RelayCommand(p => OpenReact(p as LivePlayer));
+        Shell.Live.ReactCommand = Shell.ReactCommand;
+        Shell.Profile.ReactCommand = new RelayCommand(_ => OpenReact(new LivePlayer { Name = Shell.Profile.Name, ProfileId = Shell.Profile.ProfileId }));
+        Shell.Live.ToggleReactCommand = new RelayCommand(p => ToggleReact(p as string));
+        Shell.Live.SaveCustomReactCommand = new RelayCommand(_ => SaveCustomReact());
+        Shell.Live.CloseReactCommand = new RelayCommand(_ => { Shell.Live.ReactOpen = false; Shell.Live.Refresh(); });
+        foreach (var player in _store.AllPlayers())
+            _notes.Record(player.ProfileId, player.Name);
         Shell.Profile.SetPlatformCommand = new RelayCommand(p => SelectPlatform(p as string));
         Shell.SearchPlatformCommand = new RelayCommand(p =>
         {
@@ -457,6 +466,7 @@ public sealed class AppSession : IDisposable
             if (match is null) return;
             match.Source = "api";
             UiMap.ApplyLive(Shell.Live, match);
+            StampLive();
             if (!string.IsNullOrEmpty(match.MatchId))
                 _store.SaveRoster(Data.SelfProfileId, UiMap.RosterFrom(match, match.MatchId, ""));
             Shell.Live.Refresh();
@@ -489,6 +499,8 @@ public sealed class AppSession : IDisposable
         {
             var page = await Data.ProfileAsync(id, _life.Token);
             UiMap.ApplyProfile(Shell.Profile, page);
+            _notes.Record(page.Header.ProfileId, page.Header.Username);
+            StampProfile();
             UiMap.ApplyPlatforms(Shell.Profile, page);
             UiMap.ApplyAlts(Shell.Profile, page);
             UiMap.ApplySeasons(Shell.Profile, await Data.SeasonsAsync(id, _life.Token));
@@ -672,6 +684,7 @@ public sealed class AppSession : IDisposable
         {
             var match = await Data.LookupNamesAsync(names, source, _life.Token);
             UiMap.ApplyLive(Shell.Live, match);
+            StampLive();
             var self = Data.SelfProfileId ?? "local";
             _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
         }
@@ -1162,6 +1175,62 @@ public sealed class AppSession : IDisposable
         Shell.SourceNoticeVisible = Data.NeedsSourcePrompt;
         Shell.SourceNotice = Data.NeedsSourcePrompt ? DataSources.Prompt : "";
         Shell.Refresh();
+    }
+
+    void StampLive()
+    {
+        foreach (var row in Shell.Live.TeamA.Concat(Shell.Live.TeamB))
+        {
+            _notes.Record(row.ProfileId, row.Name);
+            var change = _notes.Change(row.ProfileId, row.Name);
+            row.NameBadge = change.Badge;
+            row.NameTip = change.Tip;
+            row.Reactions = _notes.Chips(row.ProfileId, row.Name);
+            row.ReactionTip = _notes.Tip(row.ProfileId, row.Name);
+        }
+    }
+
+    void StampProfile()
+    {
+        var change = _notes.Change(Shell.Profile.ProfileId, Shell.Profile.Name);
+        Shell.Profile.NameBadge = change.Badge;
+        Shell.Profile.NameTip = change.Tip;
+        Shell.Profile.Reactions = _notes.Chips(Shell.Profile.ProfileId, Shell.Profile.Name);
+        Shell.Profile.ReactionTip = _notes.Tip(Shell.Profile.ProfileId, Shell.Profile.Name);
+    }
+
+    void OpenReact(LivePlayer? player)
+    {
+        if (player is null || !PlayerLinks.IsKnown(player.Name)) return;
+        Shell.Live.ReactOpen = true;
+        Shell.Live.ReactName = player.Name;
+        Shell.Live.ReactProfileId = player.ProfileId;
+        Shell.Live.CustomReact = "";
+        Shell.Nav = "live";
+        Shell.Current = Shell.Live;
+        Shell.Refresh();
+        Shell.Live.Refresh();
+    }
+
+    void ToggleReact(string? reaction)
+    {
+        if (string.IsNullOrWhiteSpace(reaction) || string.IsNullOrWhiteSpace(Shell.Live.ReactName)) return;
+        _notes.Toggle(Shell.Live.ReactProfileId, Shell.Live.ReactName, reaction);
+        StampLive();
+        if (Shell.Profile.ProfileId == Shell.Live.ReactProfileId || Shell.Profile.Name == Shell.Live.ReactName)
+            StampProfile();
+        Shell.Live.Refresh();
+        Shell.Profile.Refresh();
+    }
+
+    void SaveCustomReact()
+    {
+        if (string.IsNullOrWhiteSpace(Shell.Live.ReactName)) return;
+        _notes.SetCustom(Shell.Live.ReactProfileId, Shell.Live.ReactName, Shell.Live.CustomReact);
+        StampLive();
+        StampProfile();
+        Shell.Live.Refresh();
+        Shell.Profile.Refresh();
     }
 
     public void OpenStatsLink(string? url) => OpenStats(url);

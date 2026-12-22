@@ -7,6 +7,8 @@ namespace SiegeSlim;
 
 public static class Program
 {
+    public static SiegeSlim.Core.SingleInstance? Lock { get; private set; }
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -19,7 +21,15 @@ public static class Program
             return;
         }
 
-        BuildDesktop().StartWithClassicDesktopLifetime(args);
+        if (!SiegeSlim.Core.SingleInstance.TryAcquire(out var instance))
+        {
+            SiegeSlim.Core.SingleInstance.SignalExisting();
+            SingleInstanceFocus.Existing();
+            return;
+        }
+        Lock = instance;
+        using (instance)
+            BuildDesktop().StartWithClassicDesktopLifetime(args);
     }
 
     public static AppBuilder BuildDesktop()
