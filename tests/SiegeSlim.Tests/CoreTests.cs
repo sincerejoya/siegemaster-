@@ -601,30 +601,31 @@ public class UbiLoginTests
     [Fact]
     public void Failure_messages_do_not_ask_for_a_code()
     {
-        Assert.Equal("Ubisoft rejected that email or password.",
+        Assert.Equal("Invalid credentials (HTTP 401, error 1100)",
             UbiClient.LoginFailureMessage(401, """{"message":"Invalid credentials","errorCode":1100}"""));
-        Assert.Equal("Ubisoft rejected the sign-in: Malformed request",
+        Assert.Equal("Malformed request (HTTP 400, error 10)",
             UbiClient.LoginFailureMessage(400, """{"message":"Malformed request","errorCode":10}"""));
         var captcha = UbiClient.LoginFailureMessage(403, """{"message":"Captcha required","errorCode":1200}""");
         Assert.Contains("captcha", captcha, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("2FA", captcha);
+        Assert.Contains("HTTP 403", captcha);
         var refused = UbiClient.LoginFailureMessage(403, """{"message":"Forbidden","errorCode":1}""");
-        Assert.Equal("Ubisoft refused the login: Forbidden", refused);
-        Assert.DoesNotContain("2FA", refused);
-        Assert.Contains("rate limited", UbiClient.LoginFailureMessage(429, ""), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Forbidden (HTTP 403, error 1)", refused);
+        Assert.Contains("Too many requests", UbiClient.LoginFailureMessage(429, ""));
     }
 
     [Fact]
     public async Task Step_one_with_a_ticket_and_no_session_asks_for_the_code()
     {
         var handler = new RecordingHandler(_ => JsonResponse("""
-            {"ticket":null,"twoFactorAuthenticationTicket":"abc-ticket","sessionId":null}
+            {"ticket":null,"twoFactorAuthenticationTicket":"abc-ticket","sessionId":null,"codeGenerationPreference":"GoogleAuthenticator"}
             """));
         using var client = new UbiClient(handler);
         var session = await client.LoginAsync("player@example.com", "secret", CancellationToken.None);
         Assert.True(session.NeedsTwoFactor);
         Assert.Null(session.Ticket);
         Assert.Equal("abc-ticket", session.TwoFactorTicket);
+        Assert.Equal("GoogleAuthenticator", session.CodePreference);
+        Assert.Equal(UbiClient.SessionUserAgent, handler.Requests[0].Headers.UserAgent.ToString());
         var auth = handler.Requests[0].Headers.GetValues("Authorization").Single();
         Assert.StartsWith("Basic ", auth);
         Assert.Equal("uplay", handler.Requests[0].Headers.GetValues("Ubi-RequestedPlatformType").Single());
@@ -635,14 +636,56 @@ public class UbiLoginTests
     public async Task Step_two_sends_the_ticket_and_the_code()
     {
         var handler = new RecordingHandler(_ => JsonResponse("""
-            {"ticket":"session-ticket","sessionId":"sid","userId":"uid","nameOnPlatform":"jumpmaster-"}
+            {"ticket":"session-ticket","sessionId":"sid","rememberMeTicket":"remember-1","userId":"uid","nameOnPlatform":"jumpmaster-"}
             """));
         using var client = new UbiClient(handler);
-        var session = await client.CompleteTwoFactorAsync("abc-ticket", "123456", CancellationToken.None);
+        var session = await client.CompleteTwoFactorAsync("abc-ticket", "12 34-56", CancellationToken.None);
         Assert.False(session.NeedsTwoFactor);
         Assert.Equal("jumpmaster-", session.Name);
+        Assert.Equal("session-ticket", session.Ticket);
+        Assert.Equal("sid", session.SessionId);
+        Assert.Equal("remember-1", session.RememberTicket);
         Assert.Equal("ubi_2fa_v1 t=abc-ticket", handler.Requests[0].Headers.GetValues("Authorization").Single());
         Assert.Equal("123456", handler.Requests[0].Headers.GetValues("Ubi-2faCode").Single());
+    }
+
+    [Fact]
+    public async Task Invalid_two_factor_keeps_the_pending_ticket()
+    {
+        var calls = 0;
+        var handler = new RecordingHandler(_ =>
+        {
+            calls++;
+            if (calls == 1)
+                return JsonResponse("""{"ticket":null,"twoFactorAuthenticationTicket":"abc-ticket","sessionId":null}""");
+            return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("""{"message":"Invalid 2FA code","errorCode":1201}""", System.Text.Encoding.UTF8, "application/json"),
+            };
+        });
+        using var client = new UbiClient(handler);
+        var storePath = Path.Combine(Path.GetTempPath(), "siege-2fa-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(storePath);
+        var data = new SiegeData(new StatsCcClient(() => null), client, store, new MemorySecretStore(), new ArenyzeClient(() => null));
+        await data.SignInAsync("player@example.com", "secret", CancellationToken.None);
+        Assert.True(data.NeedsTwoFactor);
+        var ex = await Assert.ThrowsAsync<ApiException>(() => data.CompleteTwoFactorAsync("000000", CancellationToken.None));
+        Assert.Contains("Invalid 2FA code", ex.Message);
+        Assert.Contains("HTTP 401", ex.Message);
+        Assert.True(data.NeedsTwoFactor);
+    }
+
+    [Fact]
+    public async Task Remember_me_refresh_uses_rm_v1()
+    {
+        var handler = new RecordingHandler(_ => JsonResponse("""
+            {"ticket":"fresh-ticket","sessionId":"sid-2","rememberMeTicket":"remember-2","userId":"uid","nameOnPlatform":"jumpmaster-"}
+            """));
+        using var client = new UbiClient(handler);
+        var session = await client.RememberAsync("remember-1", CancellationToken.None);
+        Assert.Equal("fresh-ticket", session.Ticket);
+        Assert.Equal("rm_v1 t=remember-1", handler.Requests[0].Headers.GetValues("Authorization").Single());
+        Assert.Equal(UbiClient.MainAppId, handler.Requests[0].Headers.GetValues("Ubi-AppId").Single());
     }
 
     static HttpResponseMessage JsonResponse(string json) =>
@@ -1384,13 +1427,12 @@ public class LiveMatchFixTests
     }
 
     [Fact]
-    public void Live_name_click_opens_that_players_stats_cc_page()
+    public void Live_name_click_targets_the_clicked_player_not_the_signed_in_profile()
     {
-        var url = PlayerLinks.Stats("Alpha", "p-alpha");
-        Assert.Equal("https://stats.cc/siege/Alpha/p-alpha", url);
-        Assert.DoesNotContain("self-profile", url);
-        Assert.Equal("https://stats.cc/siege/Alpha", PlayerLinks.Stats("Alpha", null));
-        Assert.Null(PlayerLinks.Stats("?", "p-alpha"));
+        Assert.Equal("p-alpha", LiveProfileTarget.ProfileId("p-alpha", "self-profile"));
+        Assert.NotEqual("self-profile", LiveProfileTarget.ProfileId("p-alpha", "self-profile"));
+        Assert.Null(LiveProfileTarget.ProfileId("", "self-profile"));
+        Assert.Equal("https://stats.cc/siege/Alpha/p-alpha", PlayerLinks.Stats("Alpha", "p-alpha"));
     }
 
     [Fact]
@@ -1412,14 +1454,28 @@ public class LiveMatchFixTests
         var path = Path.Combine(Path.GetTempPath(), "siege-notes-" + Guid.NewGuid().ToString("N") + ".json");
         var store = new PlayerNotesStore(path);
         var seen = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
-        store.Record("profile-1", "OldName", seen);
+        store.RecordMatch("profile-1", "OldName", seen);
         Assert.False(store.Change("profile-1", "OldName").Changed);
-        store.Record("profile-1", "NewName", seen.AddDays(3));
+        store.RecordMatch("profile-1", "NewName", seen.AddDays(3));
         var change = store.Change("profile-1", "NewName");
         Assert.True(change.Changed);
         Assert.Contains("OldName", change.Badge);
         Assert.Contains("OldName", change.Tip);
         Assert.Contains("NewName", change.Tip);
+    }
+
+    [Fact]
+    public void Viewing_a_profile_does_not_create_a_name_change_badge()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-notes-view-" + Guid.NewGuid().ToString("N") + ".json");
+        var store = new PlayerNotesStore(path);
+        store.Record("profile-2", "SearchName");
+        store.Record("profile-2", "ProfileName");
+        Assert.False(store.Change("profile-2", "ProfileName").Changed);
+        store.RecordMatch("profile-2", "MatchName");
+        var change = store.Change("profile-2", "LaterName");
+        Assert.True(change.Changed);
+        Assert.Contains("MatchName", change.Badge);
     }
 
     [Fact]

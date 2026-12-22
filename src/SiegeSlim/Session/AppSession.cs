@@ -118,10 +118,13 @@ public sealed class AppSession : IDisposable
             _ = TwoFactorAsync();
         });
         Shell.Setup.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
+        Shell.Setup.BackLoginCommand = new RelayCommand(_ => BackToLogin());
+        Shell.OpenLoginCommand = new RelayCommand(_ => OpenLogin());
         Shell.Setup.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Settings.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Shell.SearchCommand = new RelayCommand(p => _ = SearchAsync(p as string));
         Shell.OpenPlayerCommand = new RelayCommand(p => _ = OpenPlayerAsync(p as string));
+        Shell.OpenLivePlayerCommand = new RelayCommand(p => _ = OpenLivePlayerAsync(p as LivePlayer));
         Shell.Profile.OpenLinkCommand = new RelayCommand(_ => OpenHttps(Shell.Profile.ReputationUrl));
         Shell.Profile.OpenStatsCommand = new RelayCommand(_ => OpenStats(StatsCcLinks.Profile(Shell.Profile.Name, Shell.Profile.ProfileId)));
         Shell.Profile.OpenMatchLinkCommand = new RelayCommand(p => OpenStats(p as string));
@@ -157,7 +160,7 @@ public sealed class AppSession : IDisposable
         Shell.Live.SaveCustomReactCommand = new RelayCommand(_ => SaveCustomReact());
         Shell.Live.CloseReactCommand = new RelayCommand(_ => { Shell.Live.ReactOpen = false; Shell.Live.Refresh(); });
         foreach (var player in _store.AllPlayers())
-            _notes.Record(player.ProfileId, player.Name);
+            _notes.RecordMatch(player.ProfileId, player.Name);
         Shell.Profile.SetPlatformCommand = new RelayCommand(p => SelectPlatform(p as string));
         Shell.SearchPlatformCommand = new RelayCommand(p =>
         {
@@ -169,6 +172,7 @@ public sealed class AppSession : IDisposable
         Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
         Settings.TwoFactorCommand = new RelayCommand(_ => _ = TwoFactorAsync());
         Settings.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
+        Settings.BackLoginCommand = new RelayCommand(_ => BackToLogin());
         Settings.SaveAccountCommand = new RelayCommand(_ => SaveKey());
         Settings.SaveArenyzeCommand = new RelayCommand(_ => SaveArenyze());
         Settings.OpenArenyzeCommand = new RelayCommand(_ => OpenArenyze());
@@ -478,7 +482,39 @@ public sealed class AppSession : IDisposable
         }
     }
 
-    async Task OpenPlayerAsync(string? id)
+    async Task OpenLivePlayerAsync(LivePlayer? player)
+    {
+        if (player is null || !PlayerLinks.IsKnown(player.Name)) return;
+        var id = LiveProfileTarget.ProfileId(player.ProfileId, Data.SelfProfileId);
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            try
+            {
+                var hits = await Data.SearchAsync(player.Name, _life.Token);
+                id = hits.Select(hit => hit.Player).FirstOrDefault(hit =>
+                    hit.Username.Equals(player.Name, StringComparison.OrdinalIgnoreCase))?.ProfileId
+                    ?? hits.FirstOrDefault()?.Player.ProfileId;
+            }
+            catch (Exception ex)
+            {
+                Shell.Profile.Notice = ex.Message;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            Shell.Nav = "profile";
+            Shell.Current = Shell.Profile;
+            Shell.Profile.Name = player.Name;
+            Shell.Profile.ProfileId = "";
+            Shell.Profile.Notice = "No profile id is known for " + player.Name + " yet.";
+            Shell.Refresh();
+            Shell.Profile.Refresh();
+            return;
+        }
+        await OpenPlayerAsync(id, player.Name);
+    }
+
+    async Task OpenPlayerAsync(string? id, string? expectedName = null)
     {
         if (string.IsNullOrWhiteSpace(id)) return;
         Shell.SearchHits = [];
@@ -486,6 +522,7 @@ public sealed class AppSession : IDisposable
         Shell.Current = Shell.Profile;
         Shell.Profile.Tab = "Home";
         Shell.Profile.ProfileId = id;
+        if (!string.IsNullOrWhiteSpace(expectedName)) Shell.Profile.Name = expectedName;
         UiMap.ApplyMet(Shell.Profile, LocalEncounters.FromRosters(id, _store.Rosters(id)));
         Shell.Refresh();
         if (!Data.CanLoadRemote)
@@ -498,8 +535,14 @@ public sealed class AppSession : IDisposable
         try
         {
             var page = await Data.ProfileAsync(id, _life.Token);
+            if (!string.IsNullOrWhiteSpace(page.Header.ProfileId)
+                && !page.Header.ProfileId.Equals(id, StringComparison.OrdinalIgnoreCase))
+            {
+                Shell.Profile.Notice = "Ubisoft returned a different profile than the player you clicked.";
+                Shell.Profile.Refresh();
+                return;
+            }
             UiMap.ApplyProfile(Shell.Profile, page);
-            _notes.Record(page.Header.ProfileId, page.Header.Username);
             StampProfile();
             UiMap.ApplyPlatforms(Shell.Profile, page);
             UiMap.ApplyAlts(Shell.Profile, page);
@@ -902,54 +945,109 @@ public sealed class AppSession : IDisposable
         catch (Exception ex) { AppLog.Write("Presence: " + ex.Message); }
     }
 
+    void OpenLogin()
+    {
+        Shell.Setup.Open = true;
+        Shell.Setup.Refresh();
+        OpenSettings("Account");
+    }
+
+    void BackToLogin()
+    {
+        Data.CancelTwoFactor();
+        Settings.TwoFactorNeeded = false;
+        Shell.Setup.TwoFactorNeeded = false;
+        Settings.TwoFactor = "";
+        Shell.Setup.TwoFactor = "";
+        Settings.AccountStatus = "Enter your Ubisoft email and password, then click Login.";
+        Shell.Setup.PresenceStatus = Settings.AccountStatus;
+        Settings.Refresh();
+        Shell.Setup.Refresh();
+    }
+
+    static string TwoFactorPrompt(string? preference) => preference switch
+    {
+        "Email" => "Enter your 6-digit Ubisoft 2FA code from email.",
+        "GoogleAuthenticator" => "Enter your 6-digit Ubisoft 2FA code from your authenticator app.",
+        _ => "Enter your 6-digit Ubisoft 2FA code.",
+    };
+
     async Task SignInAsync()
     {
+        Settings.SigningIn = true;
+        Shell.Setup.SigningIn = true;
+        Settings.AccountStatus = "Signing in…";
+        Shell.Setup.PresenceStatus = "Signing in…";
+        Settings.Refresh();
+        Shell.Setup.Refresh();
         try
         {
-            await Data.SignInAsync(Settings.Email, Settings.Password, _life.Token);
+            var email = string.IsNullOrWhiteSpace(Settings.Email) ? Shell.Setup.Email : Settings.Email;
+            var password = string.IsNullOrWhiteSpace(Settings.Password) ? Shell.Setup.Password : Settings.Password;
+            await Data.SignInAsync(email, password, _life.Token);
             Settings.Password = "";
             Shell.Setup.Password = "";
             var needsCode = Data.NeedsTwoFactor;
             Settings.TwoFactorNeeded = needsCode;
             Shell.Setup.TwoFactorNeeded = needsCode;
+            var prompt = TwoFactorPrompt(Data.TwoFactorPreference);
+            Settings.TwoFactorPrompt = prompt;
+            Shell.Setup.TwoFactorPrompt = prompt;
             Settings.AccountStatus = needsCode
-                ? "2FA code required — enter the 6-digit code from your authenticator app or email."
-                : "Signed in as " + (Data.UbisoftName ?? "your account") + ". Ubisoft Direct is the primary stats source.";
+                ? prompt
+                : "Signed in as " + (Data.UbisoftName ?? "your account") + ".";
             Shell.Setup.PresenceStatus = Settings.AccountStatus;
-            if (!needsCode) PublishAccountLabel();
-            Settings.Refresh();
-            Shell.Setup.Refresh();
-            Shell.Refresh();
+            if (!needsCode)
+            {
+                PublishAccountLabel();
+                if (Data.SelfProfileId is not null) _ = ShowHomeAsync();
+                _ = LoadLiveAsync();
+            }
         }
         catch (Exception ex)
         {
             Settings.AccountStatus = ex.Message;
             Shell.Setup.PresenceStatus = ex.Message;
-            Settings.Refresh();
-            Shell.Setup.Refresh();
         }
+        Settings.SigningIn = false;
+        Shell.Setup.SigningIn = false;
+        Settings.Refresh();
+        Shell.Setup.Refresh();
+        Shell.Refresh();
     }
 
     async Task TwoFactorAsync()
     {
+        Settings.SigningIn = true;
+        Shell.Setup.SigningIn = true;
+        Settings.Refresh();
+        Shell.Setup.Refresh();
         try
         {
-            await Data.CompleteTwoFactorAsync(Settings.TwoFactor, _life.Token);
+            var code = string.IsNullOrWhiteSpace(Settings.TwoFactor) ? Shell.Setup.TwoFactor : Settings.TwoFactor;
+            await Data.CompleteTwoFactorAsync(code, _life.Token);
             Settings.TwoFactor = "";
             Shell.Setup.TwoFactor = "";
-            Settings.AccountStatus = "Signed in as " + Data.UbisoftName + ". Ubisoft Direct is the primary stats source.";
+            Settings.TwoFactorNeeded = false;
+            Shell.Setup.TwoFactorNeeded = false;
+            Settings.AccountStatus = "Signed in as " + (Data.UbisoftName ?? "your account") + ".";
             Shell.Setup.PresenceStatus = Settings.AccountStatus;
             PublishAccountLabel();
-            Settings.Refresh();
-            Shell.Setup.Refresh();
+            if (Data.SelfProfileId is not null) _ = ShowHomeAsync();
+            _ = LoadLiveAsync();
         }
         catch (Exception ex)
         {
             Settings.AccountStatus = ex.Message;
             Shell.Setup.PresenceStatus = ex.Message;
-            Settings.Refresh();
-            Shell.Setup.Refresh();
+            Settings.TwoFactorNeeded = Data.NeedsTwoFactor;
+            Shell.Setup.TwoFactorNeeded = Data.NeedsTwoFactor;
         }
+        Settings.SigningIn = false;
+        Shell.Setup.SigningIn = false;
+        Settings.Refresh();
+        Shell.Setup.Refresh();
+        Shell.Refresh();
     }
 
     async Task SignOutAsync()
@@ -1181,7 +1279,7 @@ public sealed class AppSession : IDisposable
     {
         foreach (var row in Shell.Live.TeamA.Concat(Shell.Live.TeamB))
         {
-            _notes.Record(row.ProfileId, row.Name);
+            _notes.RecordMatch(row.ProfileId, row.Name);
             var change = _notes.Change(row.ProfileId, row.Name);
             row.NameBadge = change.Badge;
             row.NameTip = change.Tip;

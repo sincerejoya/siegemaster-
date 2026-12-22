@@ -65,3 +65,13 @@ public static class PlayerLinks
     public static string? Reputation(string? name, string? profileId) =>
         HasProfile(name, profileId) ? ReputationLinks.Profile(name, profileId) : null;
 }
+
+/// <summary>Live Match left-click opens the clicked player, never a fallback to the signed-in profile.</summary>
+public static class LiveProfileTarget
+{
+    public static string? ProfileId(string? clickedProfileId, string? selfProfileId)
+    {
+        if (string.IsNullOrWhiteSpace(clickedProfileId)) return null;
+        return clickedProfileId.Trim();
+    }
+}

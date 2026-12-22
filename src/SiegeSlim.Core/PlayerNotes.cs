@@ -7,6 +7,7 @@ public sealed class SeenName
     public string Name { get; set; } = "";
     public DateTimeOffset FirstSeen { get; set; }
     public DateTimeOffset LastSeen { get; set; }
+    public bool FromMatch { get; set; }
 }
 
 public sealed class PlayerNote
@@ -54,7 +55,13 @@ public sealed class PlayerNotesStore
     public static string DefaultPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SiegeMaster", "player-notes.json");
 
-    public void Record(string? profileId, string? username, DateTimeOffset? at = null)
+    public void Record(string? profileId, string? username, DateTimeOffset? at = null) =>
+        Remember(profileId, username, at, fromMatch: false);
+
+    public void RecordMatch(string? profileId, string? username, DateTimeOffset? at = null) =>
+        Remember(profileId, username, at, fromMatch: true);
+
+    void Remember(string? profileId, string? username, DateTimeOffset? at, bool fromMatch)
     {
         var name = (username ?? "").Trim();
         if (name.Length == 0 || name is "?" or "—") return;
@@ -66,9 +73,12 @@ public sealed class PlayerNotesStore
             note.Username = name;
             var seen = note.Names.FirstOrDefault(n => n.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (seen is null)
-                note.Names.Add(new SeenName { Name = name, FirstSeen = when, LastSeen = when });
+                note.Names.Add(new SeenName { Name = name, FirstSeen = when, LastSeen = when, FromMatch = fromMatch });
             else
+            {
                 seen.LastSeen = when;
+                if (fromMatch) seen.FromMatch = true;
+            }
             Index(note);
             Save();
         }
@@ -79,14 +89,15 @@ public sealed class PlayerNotesStore
         lock (_gate)
         {
             var note = Find(profileId, username);
-            if (note is null || note.Names.Count < 2) return new NameChange();
+            var matchNames = note?.Names.Where(n => n.FromMatch).ToList() ?? [];
+            if (note is null || matchNames.Count == 0) return new NameChange();
             var current = (username ?? note.Username).Trim();
-            var previous = note.Names
+            var previous = matchNames
                 .Where(n => !n.Name.Equals(current, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(n => n.LastSeen)
                 .FirstOrDefault();
             if (previous is null) return new NameChange();
-            var tip = string.Join('\n', note.Names.OrderBy(n => n.FirstSeen).Select(n =>
+            var tip = string.Join('\n', matchNames.OrderBy(n => n.FirstSeen).Select(n =>
                 n.Name + " · " + n.FirstSeen.ToLocalTime().ToString("MMM d yyyy") + " – " + n.LastSeen.ToLocalTime().ToString("MMM d yyyy")));
             return new NameChange
             {

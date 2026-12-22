@@ -47,6 +47,8 @@ public interface ISiegeData
     string Hotkey { get; set; }
     double OverlayOpacity { get; set; }
     bool NeedsTwoFactor { get; }
+    string? TwoFactorPreference { get; }
+    void CancelTwoFactor();
     string? StatsNotice { get; }
 }
 
@@ -100,6 +102,7 @@ public sealed class SiegeData : ISiegeData
     public string? AccountName => UbisoftName ?? Blank(_store.Get("display-name"));
     public string? SelfProfileId => _store.Get("self") ?? _session.ProfileId;
     public bool NeedsTwoFactor => _pendingTwoFactor is not null;
+    public string? TwoFactorPreference => _session.CodePreference;
     public string? StatsNotice => _ubi.Notice ?? _arenyze.Notice ?? (UseStatsCc ? _stats.Notice : null);
     public event Action? AccountChanged;
 
@@ -195,8 +198,11 @@ public sealed class SiegeData : ISiegeData
         {
             _pendingTwoFactor = session.TwoFactorTicket;
             _session = session;
+            AccountChanged?.Invoke();
             return;
         }
+        if (string.IsNullOrWhiteSpace(session.Ticket) || string.IsNullOrWhiteSpace(session.SessionId))
+            throw new ApiException("Ubisoft did not return a session ticket.", 502);
         _pendingTwoFactor = null;
         Adopt(session);
     }
@@ -206,8 +212,18 @@ public sealed class SiegeData : ISiegeData
         if (_pendingTwoFactor is null) throw new ApiException("Enter your email and password first.", 400);
         var session = await _ubi.CompleteTwoFactorAsync(_pendingTwoFactor, code, ct).ConfigureAwait(false);
         session.Email = _session.Email;
+        if (string.IsNullOrWhiteSpace(session.Ticket) || string.IsNullOrWhiteSpace(session.SessionId))
+            throw new ApiException("Ubisoft did not return a session ticket.", 502);
         _pendingTwoFactor = null;
         Adopt(session);
+    }
+
+    public void CancelTwoFactor()
+    {
+        _pendingTwoFactor = null;
+        if (string.IsNullOrWhiteSpace(_session.Ticket))
+            _session = new UbiSession();
+        AccountChanged?.Invoke();
     }
 
     public Task SignOutAsync()

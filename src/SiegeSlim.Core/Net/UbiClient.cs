@@ -13,6 +13,7 @@ public sealed class UbiClient : IDisposable
     public const string MainAppId = "4391c956-8943-48eb-8859-07b0778f47b9";
     public const string TrackerAppId = "39baebad-39e5-4552-8c25-2c9b919064e2";
     public const string R6SpaceId = "0d2ae42d-4c27-4cb7-af6c-2099062302bb";
+    public const string SessionUserAgent = "UbiServices_SDK_2020.Release.58_PC64_ansi_static";
     const string Host = "https://public-ubiservices.ubi.com";
 
     readonly HttpClient _http;
@@ -24,7 +25,7 @@ public sealed class UbiClient : IDisposable
         Cache = new StatsCache(cacheDirectory) { HostName = "Ubisoft", Spacing = TimeSpan.FromMilliseconds(120) };
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("SiegeMaster/0.1.16");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(SessionUserAgent);
     }
 
     public string? Notice => Cache.Notice;
@@ -36,10 +37,13 @@ public sealed class UbiClient : IDisposable
     }
 
     public Task<UbiSession> CompleteTwoFactorAsync(string twoFactorTicket, string code, CancellationToken ct) =>
-        SessionAsync(MainAppId, "ubi_2fa_v1 t=" + twoFactorTicket, code.Trim(), ct);
+        SessionAsync(MainAppId, "ubi_2fa_v1 t=" + twoFactorTicket, NormalizeCode(code), ct);
 
     public Task<UbiSession> RememberAsync(string rememberTicket, CancellationToken ct) =>
-        SessionAsync(MainAppId, "ubi_v1 t=" + rememberTicket, null, ct);
+        SessionAsync(MainAppId, "rm_v1 t=" + rememberTicket, null, ct);
+
+    public static string NormalizeCode(string? code) =>
+        new string((code ?? "").Where(char.IsDigit).ToArray());
 
     public async Task<UbiSession> ExchangeAsync(UbiSession session, string appId, CancellationToken ct)
     {
@@ -265,6 +269,7 @@ public sealed class UbiClient : IDisposable
         req.Headers.TryAddWithoutValidation("Ubi-AppId", appId);
         req.Headers.TryAddWithoutValidation("Authorization", authorization);
         req.Headers.TryAddWithoutValidation("Ubi-RequestedPlatformType", "uplay");
+        req.Headers.TryAddWithoutValidation("User-Agent", SessionUserAgent);
         if (!string.IsNullOrEmpty(twoFactorCode))
             req.Headers.TryAddWithoutValidation("Ubi-2faCode", twoFactorCode);
         req.Content = new StringContent("{\"rememberMe\":true}", Encoding.UTF8, "application/json");
@@ -280,10 +285,14 @@ public sealed class UbiClient : IDisposable
             SessionId = JsonRead.Str(o, "sessionId"),
             RememberTicket = JsonRead.Str(o, "rememberMeTicket"),
             TwoFactorTicket = JsonRead.Str(o, "twoFactorAuthenticationTicket"),
+            CodePreference = JsonRead.Str(o, "codeGenerationPreference"),
             UserId = JsonRead.Str(o, "userId"),
             Name = JsonRead.Str(o, "nameOnPlatform"),
             Expiration = JsonRead.Time(o, "expiration"),
         };
+        if (session.NeedsTwoFactor) return session;
+        if (string.IsNullOrWhiteSpace(session.Ticket) || string.IsNullOrWhiteSpace(session.SessionId))
+            throw new ApiException("Ubisoft did not return a session ticket.", 502);
         if (session.Ticket is not null && session.UserId is null)
         {
             try
@@ -328,20 +337,11 @@ public sealed class UbiClient : IDisposable
         var (code, message) = ReadError(body);
         var blob = ((message ?? "") + " " + (body.Length > 800 ? body[..800] : body)).ToLowerInvariant();
         var readable = Readable(message);
-        if (status == 429 || blob.Contains("rate limit") || blob.Contains("too many"))
-            return "Ubisoft rate limited this sign-in. Wait a few minutes and try again.";
-        if (blob.Contains("captcha") || blob.Contains("recaptcha") || blob.Contains("challenge")
-            || blob.Contains("bot") || blob.Contains("suspicious"))
-            return "Ubisoft's captcha blocked this sign-in. Open account.ubisoft.com and sign in there. This app cannot complete that check.";
-        if (status == 401 || blob.Contains("credential") || blob.Contains("password") || blob.Contains("invalid email"))
-            return "Ubisoft rejected that email or password.";
-        if (status == 400)
-            return readable is null ? "Ubisoft rejected that email or password." : "Ubisoft rejected the sign-in: " + readable;
-        if (status == 403)
-            return readable is null ? "Ubisoft refused the login." : "Ubisoft refused the login: " + readable;
-        if (readable is not null)
-            return "Ubisoft login failed (" + status + (code is null ? "" : ", " + code) + "): " + readable;
-        return "Ubisoft login failed (" + status + ").";
+        var detail = readable ?? (status == 429 ? "Too many requests" : "Sign-in failed");
+        var codes = "HTTP " + status + (code is null ? "" : ", error " + code);
+        if (blob.Contains("captcha") || blob.Contains("recaptcha") || blob.Contains("challenge"))
+            return detail + " (" + codes + "). Ubisoft asked for a captcha. Open account.ubisoft.com and sign in there.";
+        return detail + " (" + codes + ")";
     }
 
     static (int? Code, string? Message) ReadError(string body)
@@ -377,11 +377,12 @@ public sealed class UbiSession
     public string? SessionId { get; set; }
     public string? RememberTicket { get; set; }
     public string? TwoFactorTicket { get; set; }
+    public string? CodePreference { get; set; }
     public string? UserId { get; set; }
     public string? ProfileId { get; set; }
     public string? Name { get; set; }
     public string? Email { get; set; }
     public DateTimeOffset? Expiration { get; set; }
-    public bool NeedsTwoFactor => Ticket is null && !string.IsNullOrEmpty(TwoFactorTicket);
-    public bool IsFresh => Ticket is not null && (Expiration is null || Expiration > DateTimeOffset.UtcNow.AddMinutes(2));
+    public bool NeedsTwoFactor => string.IsNullOrWhiteSpace(Ticket) && !string.IsNullOrWhiteSpace(TwoFactorTicket);
+    public bool IsFresh => !string.IsNullOrWhiteSpace(Ticket) && (Expiration is null || Expiration > DateTimeOffset.UtcNow.AddMinutes(2));
 }

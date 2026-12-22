@@ -21,8 +21,7 @@ public partial class SettingsWindow : Window
 
     void SettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_settings?.TwoFactorNeeded != true) return;
-        _settings.TwoFactorNeeded = false;
+        if (e.PropertyName != nameof(SettingsModel.TwoFactorNeeded) || _settings?.TwoFactorNeeded != true) return;
         SettingsTwoFactor.BringIntoView();
         SettingsTwoFactor.Focus();
     }

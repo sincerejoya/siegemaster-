@@ -102,7 +102,10 @@
     <Grid Grid.Row="1">
       <DockPanel>
         <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-          <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
+          </Grid>
         </Border>
         <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
           <Grid ColumnDefinitions="*,Auto,Auto">
@@ -159,20 +162,25 @@
               <TextBlock Text="{Binding Setup.Status}" TextWrapping="Wrap"/>
               <Border Background="{DynamicResource Skin.Card}" CornerRadius="8" Padding="12">
                 <StackPanel Spacing="10">
-                  <TextBlock Text="Optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-                  <TextBlock TextWrapping="Wrap" Text="Only needed for live match presence (automatically detecting when you're in a Ranked match and which round you're on) and direct Ubisoft name-to-ID lookups. Stats, profiles, match history, and reputation.gg bans all work without signing into Ubisoft."/>
-                  <Button Classes="chip" Content="account.ubisoft.com" HorizontalAlignment="Left" Command="{Binding Setup.OpenUbisoftCommand}"/>
-                  <TextBox Watermark="Ubisoft email" Text="{Binding Setup.Email}"/>
-                  <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Setup.Password}"/>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="chip" Content="Sign in" Command="{Binding Setup.SignInCommand}"/>
-                    <Button Classes="chip" Content="Sign out" Command="{Binding Setup.SignOutCommand}"/>
+                  <TextBlock Text="Sign in with Ubisoft" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+                  <TextBlock TextWrapping="Wrap" Text="Email and password first. If Ubisoft asks for a code, the 6-digit box appears after Login."/>
+                  <StackPanel Spacing="10" IsVisible="{Binding Setup.ShowCredentials}">
+                    <TextBox Watermark="Ubisoft email" Text="{Binding Setup.Email}"/>
+                    <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Setup.Password}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="chip" Content="{Binding Setup.LoginLabel}" Command="{Binding Setup.SignInCommand}" IsEnabled="{Binding !Setup.SigningIn}"/>
+                      <Button Classes="chip" Content="Sign out" Command="{Binding Setup.SignOutCommand}"/>
+                    </StackPanel>
                   </StackPanel>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBox x:Name="AccountTwoFactor" Watermark="6-digit code" Text="{Binding Setup.TwoFactor}"/>
-                    <Button Grid.Column="1" Classes="chip" Content="Confirm 2FA" Margin="8,0,0,0" Command="{Binding Setup.TwoFactorCommand}"/>
-                  </Grid>
-                  <TextBlock Text="{Binding Setup.PresenceStatus}" Classes="muted" TextWrapping="Wrap"/>
+                  <StackPanel Spacing="10" IsVisible="{Binding Setup.TwoFactorNeeded}">
+                    <TextBlock Text="{Binding Setup.TwoFactorPrompt}" TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <TextBox x:Name="AccountTwoFactor" Watermark="6-digit code" Text="{Binding Setup.TwoFactor}" KeyDown="TwoFactorKey"/>
+                      <Button Grid.Column="1" Classes="chip" Content="Verify 2FA" Margin="8,0,0,0" Command="{Binding Setup.TwoFactorCommand}"/>
+                      <Button Grid.Column="2" Classes="chip" Content="Back" Margin="8,0,0,0" Command="{Binding Setup.BackLoginCommand}"/>
+                    </Grid>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Setup.PresenceStatus}" TextWrapping="Wrap"/>
                 </StackPanel>
               </Border>
             </StackPanel>
