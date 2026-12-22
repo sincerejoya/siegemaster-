@@ -4,7 +4,7 @@ using System.Text;
 namespace SiegeSlim.Core;
 
 /// <summary>
-/// Memory and disk cache for stats.cc GET bodies, with one in-flight call per key,
+/// Memory and disk cache for remote GET bodies, with one in-flight call per key,
 /// a slow send pace, and a host-wide cooldown after HTTP 429.
 /// </summary>
 public sealed class StatsCache
@@ -28,7 +28,8 @@ public sealed class StatsCache
     public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
     public Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = Task.Delay;
     public TimeSpan Spacing { get; set; } = TimeSpan.FromMilliseconds(550);
-    public string? Notice { get; private set; }
+    public string HostName { get; set; } = "stats.cc";
+    public string? Notice { get; set; }
 
     public static string CacheDirectory() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SiegeMaster", "cache");
@@ -110,7 +111,7 @@ public sealed class StatsCache
             var wait = ex.RetryAfter ?? Backoff();
             _blockedUntil = Clock() + wait;
             _strikes++;
-            Notice = "Rate limited by stats.cc — showing cached data (retry in " + Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) + "s)";
+            Notice = "Rate limited by " + HostName + " — showing cached data (retry in " + Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) + "s)";
             if (TryAny(key, out var stale)) return stale;
             throw new ApiException(Notice, 429, ex.Kind, wait);
         }
@@ -127,7 +128,7 @@ public sealed class StatsCache
     {
         var wait = _blockedUntil - Clock();
         if (wait < TimeSpan.Zero) wait = TimeSpan.Zero;
-        Notice = "Rate limited by stats.cc — showing cached data (retry in " + Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) + "s)";
+        Notice = "Rate limited by " + HostName + " — showing cached data (retry in " + Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) + "s)";
         return new ApiException(Notice, 429, "rate_limited", wait);
     }
 
