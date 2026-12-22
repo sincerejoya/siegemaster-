@@ -1,10 +1,6 @@
-Unranked and Copper V through Champion I are the Ranked 3.0 emblems published
-by stats.cc at https://static.stats.cc/siege/ranks/v7-{tier}-{division}-small.webp
-(240×240 WebP, Unranked is v7-unranked-small.webp). They are scaled to 500×500
-PNG so every badge in the app uses one set. Ubisoft's older Ranked 2.0 CDN
-files are no longer used.
+Copper V through Champion I and the single Legend crest are the official
+Ranked 3.0 emblems supplied for this build. Each file is a 500×500 transparent
+RGBA PNG. Legend has no divisions. Unranked stays the fallback emblem.
 
-Legend V–I are not published on stats.cc, Ubisoft's CDN, the Rainbow Six Wiki,
-or Liquipedia. Each one is the matching Champion division recolored gold, so
-the Roman numeral or star stays the Ranked 3.0 shape. Rainbow Six and the
-official emblems are trademarks and copyright of Ubisoft Entertainment.
+Rainbow Six and the official emblems are trademarks and copyright of Ubisoft
+Entertainment.

@@ -79,3 +79,8 @@ jobs:
           if ($channel -eq "beta") { $upload += "--pre" }
           & $vpk @upload
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/SiegeSlim/SiegeSlim.csproj -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -o publish-single -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item publish-single/SiegeSlim.exe SiegeMaster.exe
+          $env:GH_TOKEN = $env:VPK_TOKEN
+          gh release upload "v$version" SiegeMaster.exe --clobber
