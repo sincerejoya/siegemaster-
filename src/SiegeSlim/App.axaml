@@ -58,6 +58,10 @@
       <Setter Property="Padding" Value="12,6"/>
       <Setter Property="CornerRadius" Value="6"/>
     </Style>
+    <Style Selector="TextBlock.player">
+      <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
     <Style Selector="Button.player">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>

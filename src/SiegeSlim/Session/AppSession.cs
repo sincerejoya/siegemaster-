@@ -81,7 +81,6 @@ public sealed class AppSession : IDisposable
         Shell.Notifications.CheckNowCommand = new RelayCommand(_ => _ = CheckNowAsync());
         Settings.Appearance = Shell.Appearance;
         Shell.Appearance.Changed = () => ApplyLook(true);
-        Shell.OpenLivePlayerCommand = new RelayCommand(p => OpenLivePlayer(p as LivePlayer));
         Shell.RemoveReactionCommand = new RelayCommand(p => RemoveReaction(p as ReactionChip));
         Shell.ToggleOverlayCommand = new RelayCommand(_ => ToggleOverlay());
         Shell.OpenLoginCommand = new RelayCommand(_ => OpenSettings("Account"));
@@ -264,12 +263,6 @@ public sealed class AppSession : IDisposable
             Note(ex, text => Shell.Live.Status = text, text => Shell.Live.Status = Friendly(ex));
             Shell.Live.Refresh();
         }
-    }
-
-    void OpenLivePlayer(LivePlayer? player)
-    {
-        if (player is null || !player.CanOpenStats) return;
-        OpenStats(player.StatsUrl);
     }
 
     async Task PasteAsync()
