@@ -633,9 +633,17 @@ public sealed class SiegeData : ISiegeData
             try
             {
                 var found = await _ubi.LookupNamesAsync(session, observed, "uplay", ct).ConfigureAwait(false);
-                var boards = await _ubi.FullProfilesAsync(session, found.Select(p => p.ProfileId).ToList(), ct).ConfigureAwait(false);
+                var ids = found.Select(p => p.ProfileId).ToList();
+                var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, ct).ConfigureAwait(false), ids);
                 foreach (var profile in found)
-                    resolved[profile.Name] = Remember(UbiSkillParser.Header(profile, boards));
+                {
+                    var level = await _ubi.LevelSafeAsync(session, profile.ProfileId, ct).ConfigureAwait(false);
+                    var hs = await _ubi.SummarySafeAsync(session, profile.ProfileId, profile.Platform, ct).ConfigureAwait(false);
+                    var header = UbiSkillParser.Header(profile, boards, level, hs);
+                    if (header.Ranked is null && boards.Count > 0)
+                        header = UbiSkillParser.Header(profile, boards, level, hs ?? boards.FirstOrDefault(b => b.BoardId == "ranked")?.Hs);
+                    resolved[profile.Name] = Remember(header);
+                }
             }
             catch (ApiException) { /* Arenyze or local names can still fill the board */ }
         }
@@ -661,10 +669,10 @@ public sealed class SiegeData : ISiegeData
     async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
     {
         if (resolved.TryGetValue(observed, out var direct))
-            return (CopySelf(StatsParser.RowFromProfile(direct, direct.Username, direct.Hidden), direct.ProfileId), false);
+            return (await RowAsync(direct, ct).ConfigureAwait(false), false);
         var closeHit = resolved.FirstOrDefault(kv => ScoreboardText.TryMatch(observed, [(kv.Key, kv.Value.ProfileId)], out _, out _, out _));
         if (closeHit.Value is not null && ScoreboardText.TryMatch(observed, [(closeHit.Key, closeHit.Value.ProfileId)], out _, out _, out var closeFuzzy))
-            return (CopySelf(StatsParser.RowFromProfile(closeHit.Value, closeHit.Value.Username, closeHit.Value.Hidden), closeHit.Value.ProfileId), closeFuzzy);
+            return (await RowAsync(closeHit.Value, ct).ConfigureAwait(false), closeFuzzy);
 
         var have = ScoreboardText.TryMatch(observed, known, out var matchedName, out var matchedId, out var fuzzy);
         var query = have ? matchedName : observed;
@@ -699,6 +707,17 @@ public sealed class SiegeData : ISiegeData
         if (have && !string.IsNullOrWhiteSpace(matchedId))
             return (NamedUnknown(matchedName, matchedId), fuzzy);
         return (NamedUnknown(observed, null), false);
+    }
+
+    async Task<LiveRow> RowAsync(PlayerHeader header, CancellationToken ct)
+    {
+        IReadOnlyList<OperatorStat> ops = [];
+        if (HasArenyzeKey && !string.IsNullOrWhiteSpace(header.Username))
+        {
+            try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, PlatformType(header.Platform), null, "ranked", ct).ConfigureAwait(false)); }
+            catch (ApiException) { /* operators stay blank when Arenyze is unavailable */ }
+        }
+        return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, ops), header.ProfileId);
     }
 
     static LiveRow NamedUnknown(string name, string? profileId) => new()

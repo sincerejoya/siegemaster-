@@ -92,8 +92,8 @@ public sealed class RateLine
             Losses = losses,
             Kills = kills,
             Deaths = deaths,
-            Kd = deaths == 0 ? kills : Math.Round(kills / (double)deaths, 2),
-            Wr = played == 0 ? null : Math.Round(100.0 * wins / played, 2),
+            Kd = Math.Round(kills / (double)Math.Max(1, deaths), 2),
+            Wr = wins + losses == 0 ? null : Math.Round(100.0 * wins / (wins + losses), 2),
         };
     }
 }

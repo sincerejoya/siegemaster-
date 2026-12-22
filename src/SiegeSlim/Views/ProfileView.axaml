@@ -3,35 +3,34 @@
              xmlns:c="using:SiegeSlim.Controls"
              x:Class="SiegeSlim.Views.ProfileView">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Height="132" CornerRadius="10" Margin="0,0,0,12" ClipToBounds="True">
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-          <GradientStop Color="#1a2744" Offset="0"/>
-          <GradientStop Color="#3a2a18" Offset="1"/>
-        </LinearGradientBrush>
-      </Border.Background>
-      <Grid ColumnDefinitions="Auto,*" Margin="18">
-        <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="72" Height="72" VerticalAlignment="Center"/>
-        <StackPanel Grid.Column="1" Margin="16,8,0,0" VerticalAlignment="Center" Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Border Background="#101114" CornerRadius="10" Padding="8,2">
+    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,12" Padding="14">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto">
+        <StackPanel Spacing="8" VerticalAlignment="Top">
+          <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="72" Height="72"/>
+          <Button Classes="chip" Content="stats.cc" Command="{Binding OpenStatsCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Open this profile on stats.cc"/>
+          <Button Classes="chip" Content="reputation.gg" Command="{Binding OpenLinkCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Open this profile on reputation.gg"/>
+          <Button Classes="chip" Content="+ React" Command="{Binding ReactCommand}" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="6">
+          <WrapPanel>
+            <Border Background="#101114" CornerRadius="10" Padding="8,2" Margin="0,0,10,4">
               <TextBlock Text="{Binding Level}" Foreground="{DynamicResource Skin.Accent}"/>
             </Border>
-            <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Classes="nav" Content="PC" Command="{Binding SetPlatformCommand}" CommandParameter="pc" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
-            <Button Classes="nav" Content="Xbox" Command="{Binding SetPlatformCommand}" CommandParameter="xbl" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=xbl}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=xbl}"/>
-            <Button Classes="nav" Content="PSN" Command="{Binding SetPlatformCommand}" CommandParameter="psn" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=psn}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=psn}"/>
+            <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,4"/>
+            <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+            <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
+          </WrapPanel>
+          <WrapPanel>
+            <Button Classes="nav" Content="PC" Margin="0,0,6,4" Command="{Binding SetPlatformCommand}" CommandParameter="pc" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
+            <Button Classes="nav" Content="Xbox" Margin="0,0,6,4" Command="{Binding SetPlatformCommand}" CommandParameter="xbl" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=xbl}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=xbl}"/>
+            <Button Classes="nav" Content="PSN" Margin="0,0,6,4" Command="{Binding SetPlatformCommand}" CommandParameter="psn" Background="{Binding PlatformKey, Converter={StaticResource NavBg}, ConverterParameter=psn}" Foreground="{Binding PlatformKey, Converter={StaticResource NavFg}, ConverterParameter=psn}"/>
             <TextBlock Text="{Binding PlatformNote}" Classes="muted" VerticalAlignment="Center"/>
-          </StackPanel>
-          <TextBlock Text="{Binding LastPlayed}" Classes="muted"/>
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Classes="chip" Content="Update"/>
-            <TextBlock Text="{Binding BanText}" Foreground="{Binding BanColor, Converter={StaticResource Hex}}" VerticalAlignment="Center"/>
-            <Button Classes="player" Content="View on reputation.gg" Command="{Binding OpenLinkCommand}" VerticalAlignment="Center"/>
-            <Button Classes="player" Content="stats.cc" Command="{Binding OpenStatsCommand}" VerticalAlignment="Center" ToolTip.Tip="Open this profile on stats.cc"/>
-          </StackPanel>
+          </WrapPanel>
+          <TextBlock Text="{Binding LastPlayed}" Classes="muted" TextWrapping="Wrap"/>
+          <WrapPanel>
+            <Button Classes="chip" Content="Update" Margin="0,0,8,4"/>
+            <TextBlock Text="{Binding BanText}" Foreground="{Binding BanColor, Converter={StaticResource Hex}}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </WrapPanel>
         </StackPanel>
       </Grid>
     </Border>

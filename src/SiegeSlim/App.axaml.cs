@@ -24,6 +24,15 @@ public partial class App : Application
             var window = new MainWindow { DataContext = session.Shell };
             session.Main = window;
             desktop.MainWindow = window;
+            if (Program.Lock is not null)
+            {
+                Program.Lock.FocusRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                    window.Show();
+                    window.Activate();
+                });
+            }
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             var tray = new Avalonia.Controls.TrayIcon
             {

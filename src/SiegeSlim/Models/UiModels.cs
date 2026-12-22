@@ -65,6 +65,7 @@ public sealed class ShellModel : UiObject
     public ICommand SearchPlatformCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenPlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAppearanceCommand { get; set; } = RelayCommand.Noop;
     public AppearanceModel Appearance { get; } = new();
     public bool AppearanceOpen { get; set; }
@@ -215,6 +216,12 @@ public sealed class ProfileModel : UiObject
     public string ReputationUrl { get; set; } = "";
     public ICommand OpenLinkCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenStatsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
+    public string NameBadge { get; set; } = "";
+    public string NameTip { get; set; } = "";
+    public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
+    public string Reactions { get; set; } = "";
+    public string ReactionTip { get; set; } = "";
     public List<ModeRow> Modes { get; set; } = [];
     public List<ChartPoint> Sessions { get; set; } = [];
     public List<GraphSample> GraphSamples { get; set; } = [];
@@ -422,8 +429,17 @@ public sealed class LiveModel : UiObject
     public string Playlist { get; set; } = "Quick Match";
     public string Map { get; set; } = "";
     public string StatsMode { get; set; } = "lifetime";
-    public bool ShowLifetime => !string.Equals(StatsMode, "match", StringComparison.OrdinalIgnoreCase);
-    public bool ShowMatch => !ShowLifetime;
+    public bool ShowLifetime => string.Equals(StatsMode, "lifetime", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(StatsMode);
+    public bool ShowMatch => string.Equals(StatsMode, "match", StringComparison.OrdinalIgnoreCase);
+    public bool ShowLight => string.Equals(StatsMode, "lightweight", StringComparison.OrdinalIgnoreCase);
+    public bool ReactOpen { get; set; }
+    public string ReactName { get; set; } = "";
+    public string ReactProfileId { get; set; } = "";
+    public string CustomReact { get; set; } = "";
+    public ICommand ReactCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ToggleReactCommand { get; set; } = RelayCommand.Noop;
+    public ICommand SaveCustomReactCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CloseReactCommand { get; set; } = RelayCommand.Noop;
     public bool AutoScan { get; set; } = true;
     public string AutoScanLabel => AutoScan ? "Auto-scan on" : "Auto-scan off";
     public string ScanStatus { get; set; } = "Idle";
@@ -474,6 +490,11 @@ public sealed class LivePlayer
     public bool CanViewProfile => CanOpenReputation;
     public string StatsUrl => PlayerLinks.Stats(Name, ProfileId) ?? "";
     public string ReputationUrl => PlayerLinks.Reputation(Name, ProfileId) ?? "";
+    public string Reactions { get; set; } = "";
+    public string ReactionTip { get; set; } = "";
+    public string NameBadge { get; set; } = "";
+    public string NameTip { get; set; } = "";
+    public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
 }
 
 public sealed class RoundMarkVm

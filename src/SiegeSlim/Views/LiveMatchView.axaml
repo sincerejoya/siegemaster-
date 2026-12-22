@@ -7,7 +7,7 @@
     <DataTemplate x:Key="TeamTable">
       <Border Classes="card" Padding="10">
         <StackPanel>
-          <Grid ColumnDefinitions="140,118,118,40,52,40,40,40,40,100,100,108,56">
+          <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11"/>
@@ -25,19 +25,28 @@
           <ItemsControl ItemsSource="{Binding}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="140,118,118,40,52,40,40,40,40,100,100,108,56" Margin="0,5">
+                <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <c:PlayerLinkMenu/>
                         </ContextMenu>
                       </Button.ContextMenu>
                     </Button>
+                    <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
+                    <Button Classes="chip" Content="+" Padding="6,2" Command="{Binding $parent[Window].DataContext.ReactCommand}" CommandParameter="{Binding}" ToolTip.Tip="React to this player"/>
                   </StackPanel>
-                  <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Flex}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                    <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Solo}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </StackPanel>
                   <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="12"/>
                   <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="12"/>
                   <TextBlock Grid.Column="5" Text="{Binding WinRate}" FontSize="12"/>
@@ -48,6 +57,44 @@
                   <c:OperatorPair Grid.Column="10" Names="{Binding Def}" Height="18"/>
                   <c:RankBadge Grid.Column="11" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="12" Text="{Binding Ban}" Foreground="#f05252" FontSize="12"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="LightTable">
+      <Border Classes="card" Padding="10">
+        <StackPanel>
+          <Grid ColumnDefinitions="*,160,70,70">
+            <TextBlock Text="Player" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="1" Text="Rank" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="2" Text="K/D" Classes="muted" FontSize="11"/>
+            <TextBlock Grid.Column="3" Text="Matches" Classes="muted" FontSize="11"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,160,70,70" Margin="0,4">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center">
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <c:PlayerLinkMenu/>
+                        </ContextMenu>
+                      </Button.ContextMenu>
+                    </Button>
+                    <TextBlock Text="{Binding Reactions}" ToolTip.Tip="{Binding ReactionTip}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
+                    <Button Classes="chip" Content="+" Padding="6,2" Command="{Binding $parent[Window].DataContext.ReactCommand}" CommandParameter="{Binding}"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="22" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Flex}" FontSize="11" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding Kd}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="12" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -74,7 +121,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70" Margin="0,5">
-                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}" VerticalAlignment="Center">
+                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                     <Button.ContextMenu>
                       <ContextMenu>
                         <c:PlayerLinkMenu/>
@@ -103,6 +150,7 @@
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}"/>
         <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
+        <Button Classes="nav" Content="Lightweight" Command="{Binding SetStatsModeCommand}" CommandParameter="lightweight" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lightweight}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lightweight}"/>
         <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="10" Padding="10,4" VerticalAlignment="Center">
           <TextBlock Text="{Binding ScanStatus}" Foreground="{DynamicResource Skin.Accent}" FontSize="12"/>
         </Border>
@@ -120,13 +168,35 @@
       </StackPanel>
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="8" MinWidth="1180">
+      <StackPanel Spacing="8" MinWidth="980">
+        <Border Classes="card" IsVisible="{Binding ReactOpen}" Padding="10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding ReactName}" FontWeight="SemiBold"/>
+            <WrapPanel>
+              <Button Classes="chip" Content="🤬 Toxic" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="toxic"/>
+              <Button Classes="chip" Content="🤡 Annoying" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="annoying"/>
+              <Button Classes="chip" Content="💩 Sucks ass" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="sucks"/>
+              <Button Classes="chip" Content="🐐 Good tm8" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="good"/>
+              <Button Classes="chip" Content="🎯 Cracked" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="cracked"/>
+              <Button Classes="chip" Content="🤖 Sus" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="sus"/>
+              <Button Classes="chip" Content="😴 Baiter" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="baiter"/>
+              <Button Classes="chip" Content="🔊 Ear-rape" Margin="0,0,6,6" Command="{Binding ToggleReactCommand}" CommandParameter="earrape"/>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding CustomReact}" Watermark="Custom note" Width="180"/>
+              <Button Classes="chip" Content="Save note" Command="{Binding SaveCustomReactCommand}"/>
+              <Button Classes="chip" Content="Close" Command="{Binding CloseReactCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
         <TextBlock Text="Your team" Classes="muted"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
+        <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
         <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
         <TextBlock Text="{Binding AvgA}" Margin="0,0,0,6"/>
         <TextBlock Text="Enemy team" Classes="muted"/>
         <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
+        <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
         <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
         <TextBlock Text="{Binding AvgB}"/>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
