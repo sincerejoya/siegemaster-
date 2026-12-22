@@ -41,6 +41,7 @@ public sealed class AppSession : IDisposable
         _tabs = new MatchTabWatch(_scan);
         _tabs.ScanRequested += () => Ui(() => _ = DelayedScanAsync());
         _tabs.Changed += () => Ui(PublishScan);
+        _tabs.ReplayReady += path => Ui(() => _ = LoadReplayAsync(path));
         Overlay = new OverlayWindow { DataContext = Shell };
         Wire();
         LoadSettings();
@@ -278,42 +279,91 @@ public sealed class AppSession : IDisposable
     {
         if (!OperatingSystem.IsWindows() || !_ocr.Available)
         {
+            _scan.FailScan();
             Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build. Paste names in the box until then.";
             Shell.Live.Refresh();
+            PublishScan();
             return;
         }
-        byte[]? png;
-        try { png = DesktopCapture.CaptureScoreboardPng(); }
-        catch (Exception ex)
+        var names = await ReadScoreboardNamesAsync();
+        if (names.Count == 0 && _tabs.TabHeld)
         {
-            AppLog.Write("Capture: " + ex.Message);
-            png = null;
+            try { await Task.Delay(100, _life.Token); }
+            catch (OperationCanceledException) { return; }
+            names = await ReadScoreboardNamesAsync();
         }
-        if (png is null)
-        {
-            Shell.Live.Status = "Could not capture the desktop. Paste the names instead.";
-            Shell.Live.Refresh();
-            return;
-        }
-        string text;
-        try { text = await _ocr.ReadAsync(png, _life.Token); }
-        catch (Exception ex)
-        {
-            AppLog.Write("OCR: " + ex.Message);
-            Shell.Live.Status = "Windows OCR could not read that capture. Paste the names instead.";
-            Shell.Live.Refresh();
-            return;
-        }
-        var names = ScoreboardText.ExtractNames(text);
         if (names.Count == 0)
         {
-            Shell.Live.Status = "OCR did not find player names in the scoreboard region. Paste them instead. The capture reads the desktop, not the game.";
+            _scan.FailScan();
+            Shell.Live.Status = "No scoreboard read — hold Tab a moment (use Borderless)";
             Shell.Live.Refresh();
+            PublishScan();
             return;
         }
         await FillNames(names, "ocr");
         _scan.MarkScanned();
         PublishScan();
+    }
+
+    async Task<IReadOnlyList<string>> ReadScoreboardNamesAsync()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        byte[]? png;
+        try { png = DesktopCapture.CaptureScoreboardPng(); }
+        catch (Exception ex)
+        {
+            AppLog.Write("Capture: " + ex.Message);
+            return [];
+        }
+        if (png is null) return [];
+        try
+        {
+            var text = await _ocr.ReadAsync(png, _life.Token);
+            return ScoreboardText.ExtractNames(text);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("OCR: " + ex.Message);
+            return [];
+        }
+    }
+
+    async Task LoadReplayAsync(string path)
+    {
+        var lobby = await Task.Run(() => MatchReplayParser.TryRead(path)).ConfigureAwait(true);
+        if (lobby is null || lobby.Players.Count == 0) return;
+        var selfTeam = lobby.Players.GroupBy(p => p.TeamIndex).OrderByDescending(g => g.Count()).First().Key;
+        var yours = lobby.Players.Where(p => p.TeamIndex == selfTeam).Select(p => p.Username).ToList();
+        var enemy = lobby.Players.Where(p => p.TeamIndex != selfTeam).Select(p => p.Username).ToList();
+        var names = yours.Concat(enemy).Take(10).ToList();
+        if (names.Count == 0) return;
+        await FillNames(names, "replay");
+        if (!string.IsNullOrWhiteSpace(lobby.Map))
+        {
+            Shell.Live.Map = lobby.Map;
+            Shell.Live.HasMap = MapThumbnails.Key(lobby.Map) is not null;
+        }
+        if (!string.IsNullOrWhiteSpace(lobby.Playlist)) Shell.Live.Playlist = lobby.Playlist;
+        ApplyReplayStats(lobby);
+        Shell.Live.Status = "Replay · " + lobby.TeamScore0 + "-" + lobby.TeamScore1;
+        Shell.Live.Refresh();
+        _scan.MarkScanned();
+        PublishScan();
+    }
+
+    void ApplyReplayStats(ReplayLobby lobby)
+    {
+        foreach (var row in Shell.Live.TeamA.Concat(Shell.Live.TeamB))
+        {
+            var player = lobby.Players.FirstOrDefault(p => p.Username.Equals(row.Name, StringComparison.OrdinalIgnoreCase));
+            if (player is null) continue;
+            if (!string.IsNullOrWhiteSpace(player.Operator)) row.Operator = player.Operator;
+            if (!string.IsNullOrWhiteSpace(player.Kills)) row.Kills = player.Kills;
+            if (!string.IsNullOrWhiteSpace(player.Deaths)) row.Deaths = player.Deaths;
+            if (!string.IsNullOrWhiteSpace(player.Assists)) row.Assists = player.Assists;
+            if (!string.IsNullOrWhiteSpace(player.Score)) row.Score = player.Score;
+            if (!string.IsNullOrWhiteSpace(player.ProfileId)) row.ProfileId = player.ProfileId!;
+        }
     }
 
     void ShowPlaceholderLobby(IReadOnlyList<string> names)
@@ -370,7 +420,7 @@ public sealed class AppSession : IDisposable
 
     async Task DelayedScanAsync()
     {
-        try { await Task.Delay(250, _life.Token); }
+        try { await Task.Delay(120, _life.Token); }
         catch (OperationCanceledException) { return; }
         await ScanAsync();
     }

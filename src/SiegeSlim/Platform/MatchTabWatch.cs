@@ -16,6 +16,9 @@ public sealed class MatchTabWatch : IDisposable
 
     public event Action? ScanRequested;
     public event Action? Changed;
+    public event Action<string>? ReplayReady;
+    public bool TabHeld { get; private set; }
+    string? _replayStamp;
 
     public MatchTabWatch(MatchScanController scan)
     {
@@ -39,16 +42,33 @@ public sealed class MatchTabWatch : IDisposable
         {
             _scan.SetGameRunning(ProcessWatch.GameIsOpen());
             if (_scan.GameRunning)
-                _scan.ObserveMatch(MatchReplay.Newest(Directory.Exists(MatchReplay.Folder())
+            {
+                var newest = MatchReplay.Newest(Directory.Exists(MatchReplay.Folder())
                     ? Directory.EnumerateDirectories(MatchReplay.Folder()).Select(Path.GetFileName)
-                    : []));
+                    : []);
+                _scan.ObserveMatch(newest);
+                if (!string.IsNullOrWhiteSpace(newest))
+                {
+                    var rec = MatchReplay.NewestReplay(Path.Combine(MatchReplay.Folder(), newest));
+                    if (!string.IsNullOrWhiteSpace(rec) && !string.Equals(_replayStamp, rec + File.GetLastWriteTimeUtc(rec).Ticks, StringComparison.Ordinal))
+                    {
+                        _replayStamp = rec + File.GetLastWriteTimeUtc(rec).Ticks;
+                        ReplayReady?.Invoke(rec);
+                    }
+                }
+            }
             Changed?.Invoke();
         }
-        if (!_scan.Armed) return;
+        var tab = Down(0x09);
+        TabHeld = tab;
+        if (!_scan.Armed && !_scan.Scanning)
+        {
+            _tabDown = tab;
+            return;
+        }
         var mods = Down(0x12) || Down(0x11) || Down(0x5B) || Down(0x5C) || Down(0xA4) || Down(0xA5);
         _scan.NoteModifiers(mods, now);
         _scan.NoteForeground(SiegeIsForeground(), now);
-        var tab = Down(0x09);
         var edge = tab && !_tabDown;
         _tabDown = tab;
         if (edge && _scan.TryConsumeTab(now))
@@ -68,7 +88,7 @@ public sealed class MatchTabWatch : IDisposable
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById((int)pid);
-            return process.ProcessName.Equals("RainbowSix", StringComparison.OrdinalIgnoreCase);
+            return MatchScanController.IsSiegeProcess(process.ProcessName);
         }
         catch (Exception)
         {

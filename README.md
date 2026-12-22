@@ -42,7 +42,7 @@ Versions are semantic. 0.2.1 is the current build.
 
 Pushing the tag runs `.github/workflows/release.yml`. The workflow builds a self-contained `win-x64` app, packs it with Velopack (`vpk` 1.2.161), and uploads the installer, the full package, and a delta when an older release exists on the same channel. The first release on a channel is a full installer only.
 
-The pack bakes `sincerejoya/siegemaster-` into the exe, so the installed app checks that repository. Settings can override the owner/name or the feed URL, and can switch between stable and beta. Check for updates shows the current version, the latest version, and the release notes. Update & restart downloads and applies the package. It waits while `RainbowSix.exe` is open, and looks at the process name only. A quiet check runs on startup and then at most every four hours. Auto-apply on startup is off, so a package is not installed until you ask.
+The pack bakes `sincerejoya/siegemaster-` into the exe, so the installed app checks that repository. Settings can override the owner/name or the feed URL, and can switch between stable and beta. Check for updates shows the current version, the latest version, and the release notes. Update & restart downloads and applies the package immediately, including while Siege is open. A quiet check runs on startup and then at most every four hours. Auto-apply on startup is off, so a package is not installed until you ask.
 
 ### Publishing a release
 

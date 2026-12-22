@@ -2,7 +2,6 @@ namespace SiegeSlim.Core;
 
 /// <summary>
 /// Decides when a packaged build may look for a release and when it may install one.
-/// Installing is refused while Rainbow Six is running. The process check itself stays in the app.
 /// </summary>
 public static class UpdatePolicy
 {
@@ -15,9 +14,6 @@ public static class UpdatePolicy
 
     public static bool Due(DateTimeOffset? lastCheck, DateTimeOffset now) =>
         lastCheck is null || now - lastCheck >= QuietInterval;
-
-    /// <summary>True only when the game process is not running. Download may still wait for that too.</summary>
-    public static bool MayApply(bool gameRunning) => !gameRunning;
 
     /// <summary>
     /// First non-empty value wins: an explicit feed URL, then owner/name, then the repository baked in by CI.
