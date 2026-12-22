@@ -29,7 +29,7 @@ public interface ISiegeData
     Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct);
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
-    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct);
+    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc");
     Task<PresenceSnapshot> PresenceAsync(CancellationToken ct);
     Task RequestUpdateAsync(string profileId, CancellationToken ct);
     Task SignInAsync(string email, string password, CancellationToken ct);
@@ -635,8 +635,9 @@ public sealed class SiegeData : ISiegeData
         return names.Count == 0 ? null : await LookupNamesAsync(names, "local", ct).ConfigureAwait(false);
     }
 
-    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct)
+    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc")
     {
+        var platformType = PlatformType(platform);
         var known = _store.AllPlayers()
             .Where(player => !string.IsNullOrWhiteSpace(player.Name))
             .Select(player => (player.Name, player.ProfileId))
@@ -648,7 +649,7 @@ public sealed class SiegeData : ISiegeData
         {
             try
             {
-                var found = await _ubi.LookupNamesAsync(session, observed, "uplay", ct).ConfigureAwait(false);
+                var found = await _ubi.LookupNamesAsync(session, observed, platformType, ct).ConfigureAwait(false);
                 var ids = found.Select(p => p.ProfileId).ToList();
                 var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, ct).ConfigureAwait(false), ids);
                 foreach (var profile in found)
@@ -667,7 +668,7 @@ public sealed class SiegeData : ISiegeData
         var fuzzy = 0;
         foreach (var name in observed)
         {
-            var (row, close) = await ResolveNameAsync(name, known, resolved, ct).ConfigureAwait(false);
+            var (row, close) = await ResolveNameAsync(name, known, resolved, platformType, ct).ConfigureAwait(false);
             if (close) fuzzy++;
             rows.Add(row);
         }
@@ -682,7 +683,7 @@ public sealed class SiegeData : ISiegeData
         return StatsParser.FromNames(rows, source, status);
     }
 
-    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
+    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string platformType, CancellationToken ct)
     {
         if (resolved.TryGetValue(observed, out var direct))
             return (await RowAsync(direct, ct).ConfigureAwait(false), false);
@@ -696,12 +697,12 @@ public sealed class SiegeData : ISiegeData
         {
             try
             {
-                var json = await _arenyze.ProfileAsync(query, "uplay", ct).ConfigureAwait(false);
+                var json = await _arenyze.ProfileAsync(query, platformType, ct).ConfigureAwait(false);
                 var header = ArenyzeParser.Profile(json);
                 if (header is not null)
                 {
                     IReadOnlyList<OperatorStat> ops = [];
-                    try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, "uplay", null, "ranked", ct).ConfigureAwait(false)); }
+                    try { ops = ArenyzeParser.Operators(await _arenyze.OperatorsAsync(header.Username, platformType, null, "ranked", ct).ConfigureAwait(false)); }
                     catch (ApiException) { /* operators are extra */ }
                     return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden, ops), header.ProfileId), fuzzy);
                 }

@@ -1,18 +1,20 @@
 # SiegeMaster
 
-SiegeMaster is a lightweight desktop app for Rainbow Six Siege on PC. It is meant for personal, non-commercial use and for running beside OBS: a normal window and a separate scoreboard window you can capture in a scene. It does not draw inside the game.
+SiegeMaster is a lightweight Live Match tracker for Rainbow Six Siege on PC. It is meant for personal, non-commercial use and for running beside OBS: a normal window and a separate scoreboard window you can capture in a scene. It does not draw inside the game.
 
-Version 0.1.21.
+Version 0.2.0.
 
 ## What it shows
 
-- Live match ranks, K/D, and the current roster
-- Seasonal stats and session tracking
-- A local cache so repeat views stay on this PC
+- The current 5v5 Live Match roster, with Ranked 3.0 emblems, K/D, and matches
+- Lifetime or This Match stats, plus a Lightweight table
+- A local cache so repeat lookups stay on this PC
 - An Alt+X scoreboard window, and a hold key for the in-game scoreboard capture
-- Three skins, plus a hue and backdrop-glow customizer in the top bar and in Settings
+- Three skins, plus a hue and backdrop-glow customizer in Settings
 
-Stats stay on your machine. The Account button lists Siege profiles found under Documents\My Games\Rainbow Six - Siege, and you can type a Ubisoft username there. Settings → Data Sources is where you sign in to Ubisoft Connect, which is the primary source for ranks, seasons, and batched Live Match lookups. An Arenyze API key is optional, for leaderboards and lookups without Ubisoft. stats.cc is an optional fallback and is off until you turn it on. On Windows those secrets are stored with DPAPI for the current user. The password is not saved.
+Detection stays passive: a MatchReplay folder watch, Ubisoft presence, and a one-shot Tab OCR scan. Left-click a player to open stats.cc. Right-click for stats.cc, reputation.gg, and local emoji reactions.
+
+Sign in to Ubisoft Connect in Settings. That is the primary source for batched Live Match lookups. An Arenyze API key is optional. On Windows those secrets are stored with DPAPI for the current user. The password is not saved.
 
 ## Run it
 
@@ -33,7 +35,7 @@ The portable exe does not receive delta updates. Install `Setup.exe` from a GitH
 
 Updates are published to [github.com/sincerejoya/siegemaster-](https://github.com/sincerejoya/siegemaster-).
 
-Versions are semantic. 0.1.21 is the current build.
+Versions are semantic. 0.2.0 is the current build.
 
 - A tag `v1.2.3` publishes the stable channel.
 - A tag `v1.2.3-beta.1` publishes the beta channel and marks the GitHub release as a pre-release.
@@ -46,7 +48,7 @@ The pack bakes `sincerejoya/siegemaster-` into the exe, so the installed app che
 
 1. The GitHub repository is [sincerejoya/siegemaster-](https://github.com/sincerejoya/siegemaster-). Actions needs permission to write contents. The workflow requests `contents: write`.
 2. A public repository lets installs check for updates with no token. If the repository is private, paste a fine-grained personal access token with read access to contents into Settings. It is stored with DPAPI and is not written into the repo. The Actions token that publishes the release stays in GitHub.
-3. Tag the commit and push the tag: `git tag v0.1.21 && git push origin v0.1.21`.
+3. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 4. When the workflow finishes, download `Setup.exe` from the GitHub release and install that. Later tags on the same channel produce a delta.
 
 A local `dotnet run` is not an installed copy. Update & restart stays off until the app was installed by `Setup.exe`.

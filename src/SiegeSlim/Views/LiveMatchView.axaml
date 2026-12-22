@@ -28,7 +28,7 @@
                 <Grid ColumnDefinitions="280,150,150,40,52,40,40,40,40,100,100,120,56" Margin="0,5">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <c:PlayerLinkMenu/>
@@ -86,7 +86,7 @@
               <DataTemplate>
                 <Grid ColumnDefinitions="*,160,70,70" Margin="0,4">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
+                    <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <c:PlayerLinkMenu/>
@@ -137,7 +137,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="150,100,90,44,44,44,56,60,52,70" Margin="0,5">
-                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player in SiegeMaster">
+                  <Button Classes="player" Content="{Binding Name}" Command="{Binding $parent[Window].DataContext.OpenLivePlayerCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc">
                     <Button.ContextMenu>
                       <ContextMenu>
                         <c:PlayerLinkMenu/>
@@ -162,26 +162,11 @@
     </DataTemplate>
   </UserControl.Resources>
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}"/>
-        <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
-        <Button Classes="nav" Content="Lightweight" Command="{Binding SetStatsModeCommand}" CommandParameter="lightweight" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lightweight}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lightweight}"/>
-        <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="10" Padding="10,4" VerticalAlignment="Center">
-          <TextBlock Text="{Binding ScanStatus}" Foreground="{DynamicResource Skin.Accent}" FontSize="12"/>
-        </Border>
-        <Button Classes="chip" Content="{Binding AutoScanLabel}" Command="{Binding ToggleAutoScanCommand}" ToolTip.Tip="Auto-scan on match start"/>
-        <Button Classes="chip" Content="Arm next Tab" Command="{Binding ArmTabCommand}" ToolTip.Tip="Not detecting match? Arm a one-shot Tab scan"/>
-        <Button Classes="chip" Content="Scan now" Command="{Binding ScanCommand}"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <c:MapThumb Map="{Binding Map}" Width="160" Height="90"/>
-        <TextBlock Text="{Binding Map}" VerticalAlignment="Center" FontWeight="SemiBold"/>
-        <Button Classes="chip" Content="{Binding Playlist}"/>
-        <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"/>
-        <TextBox Text="{Binding PasteText}" Watermark="Paste names" Width="160"/>
-        <Button Classes="chip" Content="Use names" Command="{Binding PasteCommand}"/>
-      </StackPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <c:MapThumb Map="{Binding Map}" Width="120" Height="68"/>
+      <TextBlock Text="{Binding Map}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Playlist}" Classes="muted" VerticalAlignment="Center"/>
+      <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"/>
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8" MinWidth="980">

@@ -13,14 +13,6 @@ public static class Program
     public static void Main(string[] args)
     {
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
-        if (args.Length >= 2 && args[0] == "--screenshots")
-        {
-            App.HeadlessShots = true;
-            BuildHeadless().SetupWithoutStarting();
-            Shot.Run(args[1]);
-            return;
-        }
-
         if (!SiegeSlim.Core.SingleInstance.TryAcquire(out var instance))
         {
             SiegeSlim.Core.SingleInstance.SignalExisting();

@@ -30,12 +30,6 @@ public partial class PlayerLinkMenu : UserControl
         AppSession.Current?.OpenReputationLink(player.ReputationUrl);
     }
 
-    void OpenProfile(object? sender, RoutedEventArgs e)
-    {
-        if (!Target(out var player) || !player.CanViewProfile) return;
-        AppSession.Current?.Shell.OpenPlayerCommand.Execute(player.ProfileId);
-    }
-
     void CopyName(object? sender, RoutedEventArgs e)
     {
         if (!Target(out var player) || !player.CanOpenStats) return;
@@ -74,13 +68,6 @@ public partial class PlayerLinkMenu : UserControl
         {
             player = live;
             return PlayerLinks.IsKnown(live.Name);
-        }
-        if (DataContext is ProfileModel profile)
-        {
-            player = profile.MenuPlayer;
-            player.Name = profile.Name;
-            player.ProfileId = profile.ProfileId;
-            return PlayerLinks.IsKnown(profile.Name);
         }
         player = new LivePlayer();
         return false;

@@ -4,7 +4,7 @@
         x:Class="SiegeSlim.SettingsWindow"
         Title="SiegeMaster Settings"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
-        Width="1100" Height="720"
+        Width="860" Height="640"
         Background="{DynamicResource Skin.Window}"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
@@ -12,264 +12,121 @@
         ExtendClientAreaTitleBarHeightHint="40">
   <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
     <controls:WindowCaption Title="Settings"/>
-    <Grid Grid.Row="1" ColumnDefinitions="250,*">
-    <Border Background="{DynamicResource Skin.Nav}" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,1,0" Padding="16,18">
-      <StackPanel Spacing="4">
-        <TextBlock Text="ACCOUNT" Classes="muted" Margin="8,4,0,6" FontSize="11"/>
-        <Button Classes="nav" Content="Data Sources" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Linked Accounts" Command="{Binding ShowSectionCommand}" CommandParameter="Linked" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Linked}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Linked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <TextBlock Text="APP" Classes="muted" Margin="8,16,0,6" FontSize="11"/>
-        <Button Classes="nav" Content="General" Command="{Binding ShowSectionCommand}" CommandParameter="General" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=General}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=General}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Hotkeys" Command="{Binding ShowSectionCommand}" CommandParameter="Hotkeys" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Hotkeys}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Hotkeys}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <TextBlock Text="RAINBOW SIX" Classes="muted" Margin="8,16,0,6" FontSize="11"/>
-        <Button Classes="nav" Content="My Profiles" Command="{Binding ShowSectionCommand}" CommandParameter="Profiles" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Profiles}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Profiles}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Scoreboard" Command="{Binding ShowSectionCommand}" CommandParameter="Scoreboard" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Scoreboard}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Scoreboard}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Damage Report" Command="{Binding ShowSectionCommand}" CommandParameter="Damage" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Damage}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Damage}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Defuser" Command="{Binding ShowSectionCommand}" CommandParameter="Defuser" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Defuser}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Defuser}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Discord Activity" Command="{Binding ShowSectionCommand}" CommandParameter="Discord" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Discord}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Discord}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
-        <Button Classes="nav" Content="Advanced" Command="{Binding ShowSectionCommand}" CommandParameter="Advanced" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Advanced}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Advanced}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,16,0,0"/>
-      </StackPanel>
-    </Border>
-    <ScrollViewer Grid.Column="1">
-      <StackPanel>
-      <StackPanel Margin="28,22" Spacing="18" MaxWidth="720" HorizontalAlignment="Left" IsVisible="{Binding ShowGeneral}">
-        <TextBlock Text="General" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="Local preferences only. Nothing here reports crashes or usage." Classes="muted" TextWrapping="Wrap"/>
-        <Border Classes="card">
-          <controls:AppearancePanel DataContext="{Binding Appearance}"/>
-        </Border>
-        <Border Classes="card">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="2">
-              <TextBlock Text="Reduce motion"/>
-              <TextBlock Text="Turns off squash, magnetic pull, sliding pills, skeletons, and view handoffs." Classes="muted" TextWrapping="Wrap"/>
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReduceMotion}" VerticalAlignment="Center"/>
-          </Grid>
-        </Border>
-        <Border Classes="card">
-          <StackPanel Spacing="16">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Start on system startup"/>
-                <TextBlock Text="Adds a current-user Run key. Off until you turn it on." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Start minimized to tray"/>
-                <TextBlock Text="The window stays hidden until you open it from the tray." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartMinimized}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Auto-scan on match start"/>
-                <TextBlock Text="When a new MatchReplay folder appears, the next Tab in Siege scans the scoreboard once. Alt+Tab does not." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoScanOnMatch}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Open overlay on game launch"/>
-                <TextBlock Text="Looks for the RainbowSix.exe process name only. No process handle." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding OpenOverlayOnGameLaunch}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Streamer mode"/>
-                <TextBlock Text="Hides your email and saved secrets in this window." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding StreamerMode}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Rollback alerts"/>
-                <TextBlock Text="Slow check of your ranked RP and match list. Notifies when a rollback is inferred." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding RollbackAlerts}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Past opponent banned"/>
-                <TextBlock Text="Optional. Tells you if a stored opponent later shows a stats.cc ban, even before your RP moves." Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding OpponentBanAlerts}" VerticalAlignment="Center"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Zoom for overlay windows"/>
-                <TextBlock Text="{Binding Zoom}" Classes="muted"/>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Classes="chip" Content="−"/>
-                <TextBlock Text="{Binding Zoom}" VerticalAlignment="Center" MinWidth="36" HorizontalAlignment="Center"/>
-                <Button Classes="chip" Content="+"/>
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-        </Border>
-        <Border Classes="card">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Hotkeys" FontWeight="SemiBold"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap">
-              <Run Text="Toggle this window: "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/>
-              <Run Text="    Scoreboard overlay: "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/>
-              <Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/>
-            </TextBlock>
-            <TextBlock Text="Damage Report and Defuser stay off. They need events from inside the game, and this app does not inject." Classes="muted" TextWrapping="Wrap"/>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowAccount}">
-        <TextBlock Text="Data Sources" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="SiegeMaster reads stats in this order. Nothing here is sent anywhere except the service you sign in to or paste a key for."/>
-        <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="1. Ubisoft Direct API — Primary" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-            <TextBlock TextWrapping="Wrap" Text="Sign in with Ubisoft Connect for batched 10-player Live Match lookups, PC, Xbox, and PSN ranks, and season history. The password is not saved. The session ticket refreshes on its own."/>
-            <StackPanel Spacing="10" IsVisible="{Binding ShowCredentials}">
-              <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
-              <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="chip" Content="{Binding LoginLabel}" Command="{Binding SignInCommand}"/>
-                <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
-              </StackPanel>
-            </StackPanel>
-            <StackPanel Spacing="10" IsVisible="{Binding TwoFactorNeeded}">
-              <TextBlock Text="{Binding TwoFactorPrompt}" TextWrapping="Wrap"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox x:Name="SettingsTwoFactor" Watermark="6-digit code" Text="{Binding TwoFactor}" Width="140"/>
-                <Button Classes="chip" Content="Verify 2FA" Command="{Binding TwoFactorCommand}"/>
-                <Button Classes="chip" Content="Back" Command="{Binding BackLoginCommand}"/>
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-        </Border>
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="2. Arenyze API — Optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-            <TextBlock TextWrapping="Wrap" Text="Free keys from workbench.arenyze.com cover global leaderboards, extra operator stats, and lookups when Ubisoft is not signed in. The key stays on this PC."/>
-            <Button Classes="chip" Content="workbench.arenyze.com" Command="{Binding OpenArenyzeCommand}" HorizontalAlignment="Left"/>
-            <TextBox Watermark="Arenyze API key" PasswordChar="•" Text="{Binding ArenyzeKey}"/>
-            <Button Classes="chip" Content="Save Arenyze key" Command="{Binding SaveArenyzeCommand}" HorizontalAlignment="Left"/>
-          </StackPanel>
-        </Border>
-        <Border Classes="card">
-          <StackPanel Spacing="8">
-            <TextBlock Text="3. Local Match Store / Replays — Automatic" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Match history from local Siege replays and saved scoreboards stays on this PC, even with no sign-in and no key."/>
-          </StackPanel>
-        </Border>
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="4. stats.cc API — Optional fallback" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Off by default. SiegeMaster does not call api.stats.cc unless you turn this on and paste a key. Profile links still open stats.cc in the browser."/>
-            <ToggleSwitch Content="Use stats.cc as an optional fallback" IsChecked="{Binding StatsCcFallback}"/>
-            <TextBox Watermark="stats.cc API key" PasswordChar="•" Text="{Binding ApiKey}"/>
-            <Button Classes="chip" Content="Save stats.cc key" Command="{Binding SaveAccountCommand}" HorizontalAlignment="Left"/>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowLinked}">
-        <TextBlock Text="Linked accounts" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Local Siege profile folders are listed under My Profiles. They are read from GameSettings.ini and are not a login."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowHotkeys}">
-        <TextBlock Text="Hotkeys" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/></TextBlock>
-        <Button Classes="chip" Content="Click, then press the main-window chord" Command="{Binding RecordMainCommand}" HorizontalAlignment="Left"/>
-        <TextBlock TextWrapping="Wrap"><Run Text="Scoreboard "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
-        <Button Classes="chip" Content="Click, then press the scoreboard key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
-        <ToggleSwitch Content="Hold the scoreboard key (off = toggle)" IsChecked="{Binding ScoreboardHold}"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Toggle chords use RegisterHotKey. Hold uses a short GetAsyncKeyState poll. There is no keyboard hook."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowProfiles}">
-        <TextBlock Text="My Profiles" FontSize="22" FontWeight="SemiBold"/>
-        <TextBox Text="{Binding ProfilesRoot}"/>
-        <Button Classes="chip" Content="Detect" Command="{Binding DetectProfilesCommand}" HorizontalAlignment="Left"/>
-        <ListBox ItemsSource="{Binding Profiles}" SelectedValue="{Binding SelectedProfileId}" SelectedValueBinding="{Binding Id}" Height="140">
-          <ListBox.ItemTemplate>
-            <DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="chip" Content="View ini" Command="{Binding ViewIniCommand}"/>
-          <Button Classes="chip" Content="Copy to next profile" Command="{Binding CopyIniCommand}"/>
-          <Button Classes="chip" Content="Remove from list" Command="{Binding RemoveProfileCommand}"/>
+    <Grid Grid.Row="1" ColumnDefinitions="180,*">
+      <Border Background="{DynamicResource Skin.Nav}" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,1,0" Padding="12,16">
+        <StackPanel Spacing="4">
+          <Button Classes="nav" Content="Account" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+          <Button Classes="nav" Content="Appearance" Command="{Binding ShowSectionCommand}" CommandParameter="Appearance" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Appearance}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Appearance}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+          <Button Classes="nav" Content="Live Match" Command="{Binding ShowSectionCommand}" CommandParameter="Live" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Live}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Live}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+          <Button Classes="nav" Content="Updates" Command="{Binding ShowSectionCommand}" CommandParameter="Updates" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Updates}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Updates}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
         </StackPanel>
-        <TextBox Watermark="New profile UUID" Text="{Binding NewProfileId}"/>
-        <Button Classes="chip" Content="Add profile folder" Command="{Binding AddProfileCommand}" HorizontalAlignment="Left"/>
-        <ToggleSwitch Content="I understand this deletes the game folder" IsChecked="{Binding ConfirmDelete}"/>
-        <Button Classes="chip" Content="Delete game files" Command="{Binding DeleteProfileCommand}" HorizontalAlignment="Left"/>
-        <TextBox Text="{Binding IniText}" IsReadOnly="True" AcceptsReturn="True" Height="160" TextWrapping="Wrap"/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowScoreboard}">
-        <TextBlock Text="Scoreboard" FontSize="22" FontWeight="SemiBold"/>
-        <ToggleSwitch Content="Enable the scoreboard window" IsChecked="{Binding ScoreboardEnabled}"/>
-        <ToggleSwitch Content="Hold instead of toggle" IsChecked="{Binding ScoreboardHold}"/>
-        <ToggleSwitch Content="Show when a match starts" IsChecked="{Binding AutoShowOnMatch}"/>
-        <ToggleSwitch Content="Switch the main window to Live Match" IsChecked="{Binding SwapToLiveOnMatch}"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Names come from a desktop capture plus Windows OCR, or from names you paste. The capture does not read the game process."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowDamage}">
-        <TextBlock Text="Damage Report" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap" Text="Not available. A live damage report needs events from inside Rainbow Six, and SiegeMaster does not inject into the game."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowDefuser}">
-        <TextBlock Text="Defuser" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap" Text="Not available. Defuser timing needs the same in-round feed, which only exists inside the game process."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowDiscord}">
-        <TextBlock Text="Discord Activity" FontSize="22" FontWeight="SemiBold"/>
-        <ToggleSwitch Content="Enable" IsChecked="{Binding DiscordEnabled}"/>
-        <TextBox Watermark="Discord application id (yours)" Text="{Binding DiscordApplicationId}"/>
-        <ToggleSwitch Content="Show queue" IsChecked="{Binding DiscordShowQueue}"/>
-        <ToggleSwitch Content="Show rank" IsChecked="{Binding DiscordShowRank}"/>
-        <ToggleSwitch Content="Show match" IsChecked="{Binding DiscordShowScore}"/>
-        <ToggleSwitch Content="Show map text" IsChecked="{Binding DiscordShowMap}"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Uses the local Discord pipe and only the id you type here. Nothing is built in."/>
-      </StackPanel>
-      <StackPanel Margin="28,22" Spacing="12" MaxWidth="720" IsVisible="{Binding ShowAdvanced}">
-        <TextBlock Text="Advanced" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="Import stats.cc history" FontSize="16" FontWeight="SemiBold"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Reads the match files already on this PC. Default folder is Documents\stats.cc-matches-backup. Originals are in %AppData%\stats.cc\matches. Nothing is uploaded."/>
-        <TextBox Watermark="Folder of match JSON files" Text="{Binding HistoryFolder}"/>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="chip" Content="Import stats.cc history" Command="{Binding ImportHistoryCommand}" HorizontalAlignment="Left"/>
-          <Button Classes="chip" Content="Choose folder" Command="{Binding BrowseHistoryCommand}" HorizontalAlignment="Left"/>
+      </Border>
+      <ScrollViewer Grid.Column="1">
+        <StackPanel>
+          <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowAccount}">
+            <TextBlock Text="Account" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Ubisoft Connect" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+                <TextBlock TextWrapping="Wrap" Text="Email and password first. If Ubisoft asks for a code, the 6-digit box appears after Login. The password is not saved. The session ticket refreshes on its own."/>
+                <StackPanel Spacing="10" IsVisible="{Binding ShowCredentials}">
+                  <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
+                  <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="chip" Content="{Binding LoginLabel}" Command="{Binding SignInCommand}"/>
+                    <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel Spacing="10" IsVisible="{Binding TwoFactorNeeded}">
+                  <TextBlock Text="{Binding TwoFactorPrompt}" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox x:Name="SettingsTwoFactor" Watermark="6-digit code" Text="{Binding TwoFactor}" Width="140"/>
+                    <Button Classes="chip" Content="Verify 2FA" Command="{Binding TwoFactorCommand}"/>
+                    <Button Classes="chip" Content="Back" Command="{Binding BackLoginCommand}"/>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Arenyze API — optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+                <TextBlock TextWrapping="Wrap" Text="A free key covers lookups when Ubisoft is not signed in. The key stays on this PC."/>
+                <Button Classes="chip" Content="workbench.arenyze.com" Command="{Binding OpenArenyzeCommand}" HorizontalAlignment="Left"/>
+                <TextBox Watermark="Arenyze API key" PasswordChar="•" Text="{Binding ArenyzeKey}"/>
+                <Button Classes="chip" Content="Save Arenyze key" Command="{Binding SaveArenyzeCommand}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowAppearance}">
+            <TextBlock Text="Appearance" FontSize="22" FontWeight="SemiBold"/>
+            <Border Classes="card">
+              <controls:AppearancePanel DataContext="{Binding Appearance}"/>
+            </Border>
+            <Border Classes="card">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Lightweight Live Match"/>
+                  <TextBlock Text="Shows name, rank, K/D, and matches only." Classes="muted" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Lightweight}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <Border Classes="card">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Reduce motion"/>
+                  <TextBlock Text="Turns off squash, magnetic pull, skeletons, and view motion. Animations also pause while Siege is focused." Classes="muted" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReduceMotion}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+          <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowLive}">
+            <TextBlock Text="Live Match" FontSize="22" FontWeight="SemiBold"/>
+            <Border Classes="card">
+              <StackPanel Spacing="14">
+                <ToggleSwitch Content="Auto-scan on match start" IsChecked="{Binding AutoScanOnMatch}"/>
+                <ToggleSwitch Content="Enable the scoreboard overlay" IsChecked="{Binding ScoreboardEnabled}"/>
+                <ToggleSwitch Content="Hold the scoreboard key (off = toggle)" IsChecked="{Binding ScoreboardHold}"/>
+                <ToggleSwitch Content="Show overlay when a match starts" IsChecked="{Binding AutoShowOnMatch}"/>
+                <ToggleSwitch Content="Open overlay on game launch" IsChecked="{Binding OpenOverlayOnGameLaunch}"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Detection is passive: MatchReplay folder watch, Ubisoft presence, and a one-shot Tab OCR scan. Alt+Tab does not scan. There is no game-memory read."/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Hotkeys" FontWeight="SemiBold"/>
+                <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/></TextBlock>
+                <Button Classes="chip" Content="Click, then press the main-window chord" Command="{Binding RecordMainCommand}" HorizontalAlignment="Left"/>
+                <TextBlock TextWrapping="Wrap"><Run Text="Scoreboard "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
+                <Button Classes="chip" Content="Click, then press the scoreboard key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowUpdates}">
+            <TextBlock Text="Updates" FontSize="22" FontWeight="SemiBold"/>
+            <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+              <TextBlock Text="Current version" Classes="muted" Margin="0,0,0,6"/>
+              <TextBlock Grid.Column="1" Text="{Binding Version}" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="1" Text="Latest version" Classes="muted" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestVersion}" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="2" Text="Release channel" Classes="muted" VerticalAlignment="Center"/>
+              <ToggleSwitch Grid.Row="2" Grid.Column="1" OnContent="Beta" OffContent="Stable" IsChecked="{Binding BetaChannel}" HorizontalAlignment="Left"/>
+            </Grid>
+            <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap"/>
+            <TextBox Watermark="sincerejoya/siegemaster-" Text="{Binding UpdateRepository}"/>
+            <TextBox Watermark="Feed URL override (optional)" Text="{Binding UpdateFeedUrl}"/>
+            <TextBox Watermark="GitHub token, only for a private repository" PasswordChar="*" Text="{Binding UpdateToken}"/>
+            <TextBlock Text="{Binding UpdateTokenHint}" Classes="muted" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="chip" Content="Check for updates" Command="{Binding CheckUpdateCommand}"/>
+              <Button Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" IsEnabled="{Binding CanApplyUpdate}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap"/>
+          </StackPanel>
         </StackPanel>
-        <TextBlock Text="{Binding HistoryStatus}" TextWrapping="Wrap"/>
-        <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold"/>
-        <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
-          <TextBlock Text="Current version" Classes="muted" Margin="0,0,0,6"/>
-          <TextBlock Grid.Column="1" Text="{Binding Version}" Margin="0,0,0,6"/>
-          <TextBlock Grid.Row="1" Text="Latest version" Classes="muted" Margin="0,0,0,6"/>
-          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestVersion}" Margin="0,0,0,6"/>
-          <TextBlock Grid.Row="2" Text="Release channel" Classes="muted" VerticalAlignment="Center"/>
-          <ToggleSwitch Grid.Row="2" Grid.Column="1" OnContent="Beta" OffContent="Stable" IsChecked="{Binding BetaChannel}" HorizontalAlignment="Left"/>
-        </Grid>
-        <TextBlock Text="Release notes" Classes="muted"/>
-        <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap"/>
-        <TextBox Watermark="sincerejoya/siegemaster-" Text="{Binding UpdateRepository}"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Updates are published at https://github.com/sincerejoya/siegemaster-."/>
-        <TextBox Watermark="Feed URL override (optional)" Text="{Binding UpdateFeedUrl}"/>
-        <TextBox Watermark="GitHub token, only for a private repository" PasswordChar="*" Text="{Binding UpdateToken}"/>
-        <TextBlock Text="{Binding UpdateTokenHint}" Classes="muted" TextWrapping="Wrap"/>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="chip" Content="Check for updates" Command="{Binding CheckUpdateCommand}" HorizontalAlignment="Left"/>
-          <Button Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" IsEnabled="{Binding CanApplyUpdate}" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap"/>
-        <Button Classes="chip" Content="Zip logs on this PC" Command="{Binding ZipLogsCommand}" HorizontalAlignment="Left"/>
-        <TextBlock Text="{Binding LogStatus}" TextWrapping="Wrap"/>
-      </StackPanel>
-      </StackPanel>
-    </ScrollViewer>
+      </ScrollViewer>
     </Grid>
   </Grid>
 </Window>

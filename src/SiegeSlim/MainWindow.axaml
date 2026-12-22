@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:SiegeSlim.Models"
         xmlns:v="using:SiegeSlim.Views"
-        xmlns:c="using:SiegeSlim.Controls"
         x:Class="SiegeSlim.MainWindow"
         Title="SiegeMaster"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
@@ -12,77 +11,29 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="40">
-  <Window.DataTemplates>
-    <DataTemplate DataType="m:HomeModel">
-      <v:HomeView/>
-    </DataTemplate>
-    <DataTemplate DataType="m:BoardModel">
-      <v:LeaderboardsView/>
-    </DataTemplate>
-    <DataTemplate DataType="m:ProfileModel">
-      <v:ProfileView/>
-    </DataTemplate>
-    <DataTemplate DataType="m:LiveModel">
-      <v:LiveMatchView/>
-    </DataTemplate>
-    <DataTemplate DataType="m:RollbackPageModel">
-      <v:RollbacksView/>
-    </DataTemplate>
-  </Window.DataTemplates>
   <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
     <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
       <Grid ColumnDefinitions="*,Auto">
-        <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,0,6,0">
-          <Grid x:Name="NavHost" VerticalAlignment="Center">
-            <Border x:Name="NavPill" Background="{DynamicResource Skin.AccentSoft}" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
-            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-              <Image Width="18" Height="18" Margin="2,0,6,0" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
-              <TextBlock Text="SIEGEMASTER" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" Margin="0,0,12,0" VerticalAlignment="Center"/>
-              <Button x:Name="NavHome" Classes="nav" Content="Home" Command="{Binding ShowHomeCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=home}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=home}"/>
-              <Button x:Name="NavBoards" Classes="nav" Content="Leaderboards" Command="{Binding ShowBoardsCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=boards}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=boards}"/>
-              <Button x:Name="NavProfile" Classes="nav" Content="My Profile" Command="{Binding ShowProfileCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=profile}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=profile}"/>
-              <Button x:Name="NavLive" Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
-              <Button x:Name="NavRollbacks" Classes="nav" Content="Rollbacks" Command="{Binding ShowRollbacksCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=rollbacks}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=rollbacks}"/>
-            </StackPanel>
-          </Grid>
-          <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBox x:Name="SearchBox" Watermark="Search a player" Width="280" KeyDown="SearchKey" GotFocus="SearchFocused" LostFocus="SearchBlurred"/>
-            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Margin="0,4,0,0">
-              <Button Classes="nav" Content="All" Command="{Binding SearchPlatformCommand}" CommandParameter="all" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=all}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=all}"/>
-              <Button Classes="nav" Content="PC" Command="{Binding SearchPlatformCommand}" CommandParameter="pc" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=pc}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=pc}"/>
-              <Button Classes="nav" Content="Xbox" Command="{Binding SearchPlatformCommand}" CommandParameter="xbl" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=xbl}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=xbl}"/>
-              <Button Classes="nav" Content="PSN" Command="{Binding SearchPlatformCommand}" CommandParameter="psn" Background="{Binding SearchPlatform, Converter={StaticResource NavBg}, ConverterParameter=psn}" Foreground="{Binding SearchPlatform, Converter={StaticResource NavFg}, ConverterParameter=psn}"/>
-            </StackPanel>
-            <ItemsControl ItemsSource="{Binding SearchHits}" IsVisible="{Binding HasSearch}" Background="#18191d" Margin="0,4,0,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <Button Classes="player" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding $parent[Window].DataContext.OpenPlayerCommand}" CommandParameter="{Binding ProfileId}">
-                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,0,8,0">
-                        <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="22" Height="22"/>
-                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Grid.Column="1" Classes="chip" Content="stats.cc" Padding="8,4" Margin="0,2,4,2" VerticalAlignment="Center" ToolTip.Tip="Open this player on stats.cc" Command="{Binding $parent[Window].DataContext.OpenStatsCommand}" CommandParameter="{Binding StatsUrl}"/>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-            <Button Classes="chip" Command="{Binding Setup.ToggleCommand}" ToolTip.Tip="Choose your Siege profile or Ubisoft username">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding AccountName}" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="▾" Foreground="#9a9aa3" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-            <Button Classes="chip" Content="{Binding Appearance.SkinName}" Command="{Binding ToggleAppearanceCommand}" ToolTip.Tip="Appearance" Margin="0,0,4,0" Padding="8,4"/>
-            <Button Classes="iconbtn" Command="{Binding ShowSettingsCommand}" ToolTip.Tip="Settings — Ubisoft sign-in and optional API keys">
-              <Path Width="16" Height="16" Stretch="Uniform" Fill="#c8c8ce" Data="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
-            </Button>
-          </StackPanel>
-        </Grid>
+        <WrapPanel Margin="10,6,6,6" VerticalAlignment="Center">
+          <Image Width="18" Height="18" Margin="2,0,6,0" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
+          <TextBlock Text="SIEGEMASTER" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="10" Padding="10,4" Margin="0,0,8,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Live.ScanStatus}" Foreground="{DynamicResource Skin.Accent}" FontSize="12"/>
+          </Border>
+          <Button Classes="nav" Content="Lifetime" Command="{Binding Live.SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding Live.StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding Live.StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}" Margin="0,0,4,0"/>
+          <Button Classes="nav" Content="This Match" Command="{Binding Live.SetStatsModeCommand}" CommandParameter="match" Background="{Binding Live.StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding Live.StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}" Margin="0,0,8,0"/>
+          <Button Classes="chip" Content="PC" Command="{Binding Live.SetPlatformCommand}" CommandParameter="pc" Margin="0,0,4,0"/>
+          <Button Classes="chip" Content="Xbox" Command="{Binding Live.SetPlatformCommand}" CommandParameter="xbl" Margin="0,0,4,0"/>
+          <Button Classes="chip" Content="PSN" Command="{Binding Live.SetPlatformCommand}" CommandParameter="psn" Margin="0,0,8,0"/>
+          <Button Classes="chip" Content="Arm next Tab" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Not detecting match? Arm a one-shot Tab scan" Margin="0,0,4,0"/>
+          <Button Classes="chip" Content="Scan now" Command="{Binding Live.ScanCommand}" Margin="0,0,4,0"/>
+          <TextBox Text="{Binding Live.PasteText}" Watermark="Paste lobby" Width="140" Margin="0,0,4,0"/>
+          <Button Classes="chip" Content="Use names" Command="{Binding Live.PasteCommand}" Margin="0,0,8,0"/>
+          <Button Classes="chip" Content="Overlay" Command="{Binding ToggleOverlayCommand}" Margin="0,0,4,0"/>
+          <Button Classes="iconbtn" Command="{Binding ShowSettingsCommand}" ToolTip.Tip="Settings">
+            <Path Width="16" Height="16" Stretch="Uniform" Fill="#c8c8ce" Data="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+          </Button>
+        </WrapPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
           <Button Classes="caption" Click="MinimizeWindow" ToolTip.Tip="Minimize">
             <Border Width="10" Height="1" Background="#d8d8de"/>
@@ -102,94 +53,21 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Grid Grid.Row="1">
-      <DockPanel>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
-          </Grid>
-        </Border>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-          <Grid ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
-            <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
-          </Grid>
-        </Border>
-        <ContentControl x:Name="ScreenHost" Content="{Binding Current}" Margin="16"/>
-      </DockPanel>
-      <Panel IsVisible="{Binding AppearanceOpen}">
-        <Border x:Name="AppearanceCard" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="400" Margin="12,8,12,8" Padding="14">
-          <DockPanel>
-            <Button DockPanel.Dock="Top" Classes="nav" Content="✕" HorizontalAlignment="Right" Margin="0,0,0,4" Command="{Binding ToggleAppearanceCommand}" ToolTip.Tip="Close"/>
-            <c:AppearancePanel DataContext="{Binding Appearance}"/>
-          </DockPanel>
-        </Border>
-      </Panel>
-      <Panel Background="#99080a0e" IsVisible="{Binding Setup.Open}" PointerPressed="ScrimPressed">
-        <Border x:Name="AccountCard" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Top" Width="440" MaxHeight="740" Margin="12,8,12,8" Padding="14">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="12">
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="Account" FontSize="20" FontWeight="SemiBold"/>
-                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pick a Siege profile on this PC, or type your Ubisoft username."/>
-                  <TextBlock Foreground="{DynamicResource Skin.Accent}" TextWrapping="Wrap" Text="Stats, profiles, and matches work without a Ubisoft password."/>
-                </StackPanel>
-                <Button Grid.Column="1" Classes="nav" Content="✕" Command="{Binding Setup.CloseCommand}" VerticalAlignment="Top" ToolTip.Tip="Close"/>
-              </Grid>
-              <TextBlock Text="ON THIS PC" Classes="muted" FontSize="11"/>
-              <TextBlock Text="{Binding Setup.ProfilesRoot}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Setup.HasDetected}"/>
-              <TextBlock Text="{Binding Setup.EmptyDetected}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Setup.NoDetected}"/>
-              <ItemsControl ItemsSource="{Binding Setup.Detected}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Classes="accountrow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding $parent[Window].DataContext.Setup.PickCommand}" CommandParameter="{Binding Id}">
-                      <Grid ColumnDefinitions="22,*">
-                        <TextBlock Text="{Binding Mark}" Foreground="{Binding MarkColor, Converter={StaticResource Hex}}" VerticalAlignment="Center" FontSize="14"/>
-                        <StackPanel Grid.Column="1" Spacing="1">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                          <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11" IsVisible="{Binding HasDetail}"/>
-                        </StackPanel>
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Text="UBISOFT USERNAME" Classes="muted" FontSize="11"/>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBox Watermark="Your Ubisoft username" Text="{Binding Setup.Username}" KeyDown="UsernameKey"/>
-                <Button Grid.Column="1" Classes="chip" Content="Use name" Margin="8,0,0,0" Command="{Binding Setup.UseUsernameCommand}"/>
-              </Grid>
-              <TextBlock Text="{Binding Setup.Status}" TextWrapping="Wrap"/>
-              <Border Background="{DynamicResource Skin.Card}" CornerRadius="8" Padding="12">
-                <StackPanel Spacing="10">
-                  <TextBlock Text="Sign in with Ubisoft" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
-                  <TextBlock TextWrapping="Wrap" Text="Email and password first. If Ubisoft asks for a code, the 6-digit box appears after Login."/>
-                  <StackPanel Spacing="10" IsVisible="{Binding Setup.ShowCredentials}">
-                    <TextBox Watermark="Ubisoft email" Text="{Binding Setup.Email}"/>
-                    <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Setup.Password}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Button Classes="chip" Content="{Binding Setup.LoginLabel}" Command="{Binding Setup.SignInCommand}" IsEnabled="{Binding !Setup.SigningIn}"/>
-                      <Button Classes="chip" Content="Sign out" Command="{Binding Setup.SignOutCommand}"/>
-                    </StackPanel>
-                  </StackPanel>
-                  <StackPanel Spacing="10" IsVisible="{Binding Setup.TwoFactorNeeded}">
-                    <TextBlock Text="{Binding Setup.TwoFactorPrompt}" TextWrapping="Wrap"/>
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                      <TextBox x:Name="AccountTwoFactor" Watermark="6-digit code" Text="{Binding Setup.TwoFactor}" KeyDown="TwoFactorKey"/>
-                      <Button Grid.Column="1" Classes="chip" Content="Verify 2FA" Margin="8,0,0,0" Command="{Binding Setup.TwoFactorCommand}"/>
-                      <Button Grid.Column="2" Classes="chip" Content="Back" Margin="8,0,0,0" Command="{Binding Setup.BackLoginCommand}"/>
-                    </Grid>
-                  </StackPanel>
-                  <TextBlock Text="{Binding Setup.PresenceStatus}" TextWrapping="Wrap"/>
-                </StackPanel>
-              </Border>
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
-      </Panel>
-    </Grid>
+    <DockPanel Grid.Row="1">
+      <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
+        </Grid>
+      </Border>
+      <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
+          <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
+        </Grid>
+      </Border>
+      <v:LiveMatchView Margin="12" DataContext="{Binding Live}"/>
+    </DockPanel>
   </Grid>
 </Window>
