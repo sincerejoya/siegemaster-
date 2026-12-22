@@ -11,6 +11,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        SkinTheme.ApplyWindow(this);
         SiegeSlim.Controls.MotionBehaviors.Attach(this);
         Activated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = true;
         Deactivated += (_, _) => SiegeSlim.Controls.MotionBehaviors.WindowActive = false;

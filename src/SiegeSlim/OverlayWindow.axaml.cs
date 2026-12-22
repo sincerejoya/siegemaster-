@@ -7,6 +7,7 @@ public partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+        SkinTheme.ApplyWindow(this);
         SiegeSlim.Controls.MotionBehaviors.Attach(this);
         Closing += (_, e) =>
         {

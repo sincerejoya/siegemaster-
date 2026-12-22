@@ -10,57 +10,58 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="40">
-  <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
-    <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,0,8,0" VerticalAlignment="Center">
-          <Image Width="18" Height="18" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
-          <TextBlock Text="Live Match" FontWeight="Bold" Foreground="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
-          <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="7" Height="7" Fill="{DynamicResource Skin.Accent}" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding Live.StatusLabel}" Foreground="{DynamicResource Skin.Accent}" FontSize="12" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Border>
-          <Button Classes="chip" Content="Arm next scan" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Arm a one-shot Tab scan for the next lobby"/>
-          <Button Classes="iconbtn" Command="{Binding ShowSettingsCommand}" ToolTip.Tip="Settings">
-            <TextBlock Text="⚙" FontSize="16" Foreground="#c8c8ce" VerticalAlignment="Center"/>
-          </Button>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
-          <Button Classes="caption" Click="MinimizeWindow" ToolTip.Tip="Minimize">
-            <Border Width="10" Height="1" Background="#d8d8de"/>
-          </Button>
-          <Button Classes="caption" Click="ToggleMax" ToolTip.Tip="Maximize">
-            <Panel Width="12" Height="12">
-              <Border x:Name="MaxGlyph" Width="10" Height="10" BorderBrush="#d8d8de" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              <Panel x:Name="RestoreGlyph" IsVisible="False">
-                <Border Width="8" Height="8" BorderBrush="#d8d8de" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                <Border Width="8" Height="8" BorderBrush="#d8d8de" BorderThickness="1" Background="#141518" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
-              </Panel>
-            </Panel>
-          </Button>
-          <Button Classes="caption close" Click="CloseWindow" ToolTip.Tip="Close">
-            <Path Stroke="#d8d8de" StrokeThickness="1.2" Width="10" Height="10" Stretch="Uniform" Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
-          </Button>
-        </StackPanel>
-      </Grid>
-    </Border>
-    <DockPanel Grid.Row="1">
-      <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+  <Border Background="{DynamicResource Skin.Root}">
+    <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
+      <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,8,0" VerticalAlignment="Center">
+            <Image Width="18" Height="18" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
+            <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
+            <Panel>
+              <Button Classes="nav" Content="Notifications" Command="{Binding ShowNotificationsCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=notifications}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=notifications}"/>
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource Skin.Accent}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,6,0" IsVisible="{Binding HasUnreadNotifications}"/>
+            </Panel>
+            <Button Classes="chip" Content="Arm next scan" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Arm a one-shot Tab scan for the next lobby"/>
+            <Button Classes="iconbtn" Command="{Binding ShowSettingsCommand}" ToolTip.Tip="Settings">
+              <TextBlock Text="⚙" FontSize="16" Foreground="#c8c8ce" VerticalAlignment="Center"/>
+            </Button>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
+            <Button Classes="caption" Click="MinimizeWindow" ToolTip.Tip="Minimize">
+              <Border Width="10" Height="1" Background="#d8d8de"/>
+            </Button>
+            <Button Classes="caption" Click="ToggleMax" ToolTip.Tip="Maximize">
+              <Panel Width="12" Height="12">
+                <Border x:Name="MaxGlyph" Width="10" Height="10" BorderBrush="#d8d8de" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Panel x:Name="RestoreGlyph" IsVisible="False">
+                  <Border Width="8" Height="8" BorderBrush="#d8d8de" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                  <Border Width="8" Height="8" BorderBrush="#d8d8de" BorderThickness="1" Background="#141518" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                </Panel>
+              </Panel>
+            </Button>
+            <Button Classes="caption close" Click="CloseWindow" ToolTip.Tip="Close">
+              <Path Stroke="#d8d8de" StrokeThickness="1.2" Width="10" Height="10" Stretch="Uniform" Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
+            </Button>
+          </StackPanel>
         </Grid>
       </Border>
-      <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-        <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
-          <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
-        </Grid>
-      </Border>
-      <v:LiveMatchView Margin="12" DataContext="{Binding Live}"/>
-    </DockPanel>
-  </Grid>
+      <DockPanel Grid.Row="1">
+        <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
+          </Grid>
+        </Border>
+        <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
+            <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
+          </Grid>
+        </Border>
+        <v:LiveMatchView Margin="12" DataContext="{Binding Live}" IsVisible="{Binding ShowLive}"/>
+        <v:NotificationsView Margin="12" DataContext="{Binding Notifications}" IsVisible="{Binding ShowNotifications}"/>
+      </DockPanel>
+    </Grid>
+  </Border>
 </Window>

@@ -11,10 +11,11 @@ namespace SiegeSlim.Core;
 public sealed class UbiClient : IDisposable
 {
     public const string MainAppId = "f68a4bb5-608a-4ff2-8123-be8ef797e0a6";
-    public const string TrackerAppId = "39baebad-39e5-4552-8c25-2c9b919064e2";
+    public const string DataDevAppId = "3587dcbb-7f81-457c-9781-0e3f29f6f56a";
     public const string R6SpaceId = "0d2ae42d-4c27-4cb7-af6c-2099062302bb";
     public const string SessionUserAgent = "UbiServices_SDK_2022.Release.39_PC64_ansi_static";
     const string Host = "https://public-ubiservices.ubi.com";
+    const string DataDevHost = "https://prod.datadev.ubisoft.com";
 
     readonly HttpClient _http;
 
@@ -152,12 +153,33 @@ public sealed class UbiClient : IDisposable
         return UbiSkillParser.FullProfiles(raw.ToJsonString());
     }
 
-    public async Task<List<SkillBoard>> ArchivedAsync(UbiSession session, string profileId, CancellationToken ct)
+    public async Task<List<SkillBoard>> ArchivedAsync(UbiSession session, string profileId, CancellationToken ct) =>
+        await ArchivedAsync(session, [profileId], ct).ConfigureAwait(false);
+
+    public async Task<List<SkillBoard>> ArchivedAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
     {
+        var ids = profileIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToList();
+        if (ids.Count == 0) return [];
         var raw = await GetAsync(session,
-            $"/v2/spaces/{R6SpaceId}/title/r6s/skill/archived_profile?platform_families=console,pc&profile_ids=" + Uri.EscapeDataString(profileId),
+            $"/v2/spaces/{R6SpaceId}/title/r6s/skill/archived_profile?platform_families=console,pc&profile_ids=" + string.Join(',', ids.Select(Uri.EscapeDataString)),
             ct).ConfigureAwait(false);
         return UbiSkillParser.Archived(raw.ToJsonString());
+    }
+
+    public async Task<List<SkillBoard>> ArchivedSafeAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
+    {
+        try
+        {
+            return await ArchivedAsync(session, profileIds, ct).ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        {
+            return [];
+        }
+        catch (OperationCanceledException)
+        {
+            return [];
+        }
     }
 
     public async Task<int> LevelSafeAsync(UbiSession session, string profileId, CancellationToken ct)
@@ -185,14 +207,24 @@ public sealed class UbiClient : IDisposable
         {
             var ubiPlatform = GamePlatforms.Normalize(platform) switch
             {
-                "xbl" => "XONE",
-                "psn" => "PS4",
-                _ => "PC",
+                "xbl" => "xbl",
+                "psn" => "psn",
+                _ => "uplay",
             };
-            var raw = await GetTrackerAsync(session,
-                "/v1/current/summary/" + Uri.EscapeDataString(profileId) + "?gameMode=pvp&platform=" + ubiPlatform,
-                ct).ConfigureAwait(false);
-            return UbiSkillParser.Headshot(raw.ToJsonString());
+            foreach (var path in SummaryPaths(profileId, ubiPlatform))
+            {
+                try
+                {
+                    var raw = await GetDataDevAsync(session, path, ct).ConfigureAwait(false);
+                    var hs = UbiSkillParser.Headshot(raw.ToJsonString());
+                    if (hs is not null) return hs;
+                }
+                catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+                {
+                    // try the next documented DataDev path
+                }
+            }
+            return null;
         }
         catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
         {
@@ -239,28 +271,38 @@ public sealed class UbiClient : IDisposable
 
     async Task<JsonObject> GetAsync(UbiSession session, string path, CancellationToken ct)
     {
-        var text = await Cache.GetAsync(path, TtlFor(path), token => SendAsync(session, path, tracker: false, token), ct).ConfigureAwait(false);
+        var text = await Cache.GetAsync(path, TtlFor(path), token => SendAsync(session, path, token), ct).ConfigureAwait(false);
         return JsonNode.Parse(text) as JsonObject ?? new JsonObject();
     }
 
-    async Task<JsonObject> GetTrackerAsync(UbiSession session, string path, CancellationToken ct)
+    static IEnumerable<string> SummaryPaths(string profileId, string platform)
     {
-        var text = await Cache.GetAsync("tracker:" + path, TimeSpan.FromMinutes(15), token => SendAsync(session, path, tracker: true, token), ct).ConfigureAwait(false);
-        return JsonNode.Parse(text) as JsonObject ?? new JsonObject();
+        var id = Uri.EscapeDataString(profileId);
+        yield return "/v1/playerstats/" + platform + "/" + id + "?aggregation=summary&view=seasonal&gameMode=all";
+        yield return "/v1/users/" + id + "/playerstats?aggregation=summary&view=seasonal";
+        yield return "/v1/profiles/" + id + "/playerstats?aggregation=summary&view=seasonal";
+    }
+
+    async Task<JsonObject> GetDataDevAsync(UbiSession session, string path, CancellationToken ct)
+    {
+        var text = await Cache.GetAsync("datadev:" + path, TimeSpan.FromMinutes(15), token => SendDataDevAsync(session, path, token), ct).ConfigureAwait(false);
+        var node = JsonNode.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+        if (node is JsonObject obj) return obj;
+        return new JsonObject { ["items"] = node };
     }
 
     static TimeSpan TtlFor(string path)
     {
+        if (path.Contains("archived_profile", StringComparison.Ordinal)) return TimeSpan.FromDays(14);
         if (path.Contains("/skill/", StringComparison.Ordinal)) return TimeSpan.FromMinutes(5);
         if (path.Contains("/profiles", StringComparison.Ordinal)) return TimeSpan.FromMinutes(30);
         return TimeSpan.FromMinutes(10);
     }
 
-    async Task<string> SendAsync(UbiSession session, string path, bool tracker, CancellationToken ct)
+    async Task<string> SendAsync(UbiSession session, string path, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, Host + path);
-        if (tracker) ApplyTracker(req, session);
-        else Apply(req, session);
+        Apply(req, session);
         try
         {
             using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
@@ -337,9 +379,34 @@ public sealed class UbiClient : IDisposable
             req.Headers.TryAddWithoutValidation("Ubi-SessionId", session.SessionId);
     }
 
-    static void ApplyTracker(HttpRequestMessage req, UbiSession session)
+    async Task<string> SendDataDevAsync(UbiSession session, string path, CancellationToken ct)
     {
-        req.Headers.TryAddWithoutValidation("Ubi-AppId", TrackerAppId);
+        foreach (var appId in new[] { DataDevAppId, MainAppId })
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, DataDevHost + path);
+            ApplyDataDev(req, session, appId);
+            try
+            {
+                using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+                var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                if (res.IsSuccessStatusCode)
+                    return string.IsNullOrWhiteSpace(text) ? "{}" : text;
+                if ((int)res.StatusCode is 400 or 401 or 403 && appId == DataDevAppId)
+                    continue;
+                TimeSpan? retry = res.Headers.RetryAfter?.Delta;
+                throw new ApiException("Ubisoft returned " + (int)res.StatusCode, (int)res.StatusCode, null, retry);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new ApiException("Ubisoft took too long to respond.", 408);
+            }
+        }
+        throw new ApiException("Ubisoft returned 400", 400);
+    }
+
+    static void ApplyDataDev(HttpRequestMessage req, UbiSession session, string appId)
+    {
+        req.Headers.TryAddWithoutValidation("Ubi-AppId", appId);
         req.Headers.TryAddWithoutValidation("User-Agent", SessionUserAgent);
         if (session.Ticket is not null)
             req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);

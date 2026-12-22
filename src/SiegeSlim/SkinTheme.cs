@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Controls.ApplicationLifetimes;
 using SiegeSlim.Core;
 
 namespace SiegeSlim;
@@ -9,47 +11,56 @@ public static class SkinTheme
     public const string Tactical = "tactical";
     public const string Crimson = "crimson";
     public const string Emerald = "emerald";
+    public const string Glass = "glass";
 
     public static string Current { get; private set; } = Tactical;
     public static double CurrentHue { get; private set; } = 199;
     public static double CurrentGlow { get; private set; } = 62;
+    public static double CurrentOpacity { get; private set; } = 100;
     public static string AccentHex { get; private set; } = "#38BDF8";
     public static string AccentSoftHex { get; private set; } = "#123044";
+    public static bool IsGlass => Current == Glass;
 
-    public readonly record struct Defaults(double Hue, double Glow);
+    public readonly record struct Defaults(double Hue, double Glow, double Opacity);
 
     public static Defaults DefaultFor(string? id) => Normalize(id) switch
     {
-        Crimson => new(347, 68),
-        Emerald => new(160, 62),
-        _ => new(199, 62),
+        Crimson => new(347, 68, 100),
+        Emerald => new(160, 62, 100),
+        Glass => new(199, 48, 72),
+        _ => new(199, 62, 100),
     };
 
     public static string DisplayName(string? id) => Normalize(id) switch
     {
         Crimson => "Crimson Champ",
         Emerald => "Emerald Night",
+        Glass => "Glass / Transparent",
         _ => "Tactical Carbon",
     };
 
     public static string Normalize(string? id)
     {
         var text = (id ?? "").Trim().ToLowerInvariant();
-        return text is Crimson or Emerald or Tactical ? text : Tactical;
+        return text is Crimson or Emerald or Tactical or Glass ? text : Tactical;
     }
 
-    public static void Apply(string? id) 
+    public static void Apply(string? id)
     {
         var defaults = DefaultFor(id);
-        Apply(id, defaults.Hue, defaults.Glow);
+        Apply(id, defaults.Hue, defaults.Glow, defaults.Opacity);
     }
 
-    public static void Apply(string? id, double hue, double glowPercent)
+    public static void Apply(string? id, double hue, double glowPercent) =>
+        Apply(id, hue, glowPercent, CurrentOpacity);
+
+    public static void Apply(string? id, double hue, double glowPercent, double opacityPercent)
     {
         var key = Normalize(id);
         Current = key;
         CurrentHue = ((hue % 360) + 360) % 360;
         CurrentGlow = Math.Clamp(glowPercent, 0, 100);
+        CurrentOpacity = Math.Clamp(opacityPercent, 20, 100);
         var glow = CurrentGlow / 100.0;
         var accent = SkinMath.Hex(CurrentHue, 0.78, 0.55);
         var soft = SkinMath.Hex(CurrentHue, 0.42, 0.14 + 0.06 * glow);
@@ -67,21 +78,53 @@ public static class SkinTheme
         AccentSoftHex = soft;
         var app = Application.Current;
         if (app is null) return;
-        Set(app, "Skin.Window", Gradient(windowTop, windowBase));
+        var glass = key == Glass;
+        var alpha = (byte)Math.Round(255 * (glass ? CurrentOpacity / 100.0 : 1));
+        Set(app, "Skin.Window", glass ? Brushes.Transparent : Gradient(windowTop, windowBase));
+        Set(app, "Skin.Root", glass ? Tint(windowBase, alpha) : Gradient(windowTop, windowBase));
         Set(app, "Skin.Fg", Solid("#F8FAFC"));
         Set(app, "Skin.Muted", Solid("#B6C2CE"));
         Set(app, "Skin.Accent", Solid(accent));
-        Set(app, "Skin.AccentSoft", Solid(soft));
-        Set(app, "Skin.Card", Gradient(cardTop, card));
+        Set(app, "Skin.AccentSoft", glass ? Tint(soft, Math.Max(alpha, (byte)160)) : Solid(soft));
+        Set(app, "Skin.Card", glass ? Tint(cardTop, Math.Max(alpha, (byte)150)) : Gradient(cardTop, card));
         Set(app, "Skin.CardBorder", Solid(border));
         var (lineR, lineG, lineB) = SkinMath.Hsl(CurrentHue, 0.45, 0.62);
         Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(80, lineR, lineG, lineB)));
-        Set(app, "Skin.Nav", Solid(nav));
-        Set(app, "Skin.Chip", Solid(chip));
+        Set(app, "Skin.Nav", glass ? Tint(nav, alpha) : Solid(nav));
+        Set(app, "Skin.Chip", glass ? Tint(chip, Math.Max(alpha, (byte)170)) : Solid(chip));
         Set(app, "Skin.ChipBorder", Solid(chipBorder));
-        Set(app, "Skin.Input", Solid(input));
-        Set(app, "Skin.Hover", Solid(hover));
-        Set(app, "Skin.Caption", Solid(nav));
+        Set(app, "Skin.Input", glass ? Tint(input, Math.Max(alpha, (byte)180)) : Solid(input));
+        Set(app, "Skin.Hover", glass ? Tint(hover, Math.Max(alpha, (byte)140)) : Solid(hover));
+        Set(app, "Skin.Caption", glass ? Tint(nav, alpha) : Solid(nav));
+        ApplyWindows();
+    }
+
+    public static void ApplyWindows()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
+        foreach (var window in desktop.Windows)
+            ApplyWindow(window);
+    }
+
+    public static void ApplyWindow(Window window)
+    {
+        if (IsGlass)
+        {
+            window.TransparencyLevelHint =
+            [
+                WindowTransparencyLevel.AcrylicBlur,
+                WindowTransparencyLevel.Transparent,
+                WindowTransparencyLevel.None,
+            ];
+            window.Background = Brushes.Transparent;
+            window.TransparencyBackgroundFallback = Brushes.Transparent;
+        }
+        else
+        {
+            window.TransparencyLevelHint = [WindowTransparencyLevel.None];
+            if (Application.Current?.Resources.TryGetResource("Skin.Window", window.ActualThemeVariant, out var brush) == true && brush is IBrush skin)
+                window.Background = skin;
+        }
     }
 
     static void Set(Application app, string key, object brush)
@@ -91,6 +134,12 @@ public static class SkinTheme
     }
 
     static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
+
+    static IBrush Tint(string hex, byte alpha)
+    {
+        var color = Color.Parse(hex);
+        return new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
+    }
 
     static IBrush Gradient(string top, string bottom) => new LinearGradientBrush
     {

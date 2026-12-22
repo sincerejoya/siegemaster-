@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SiegeSlim.Views.NotificationsView">
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+      <StackPanel Spacing="2">
+        <TextBlock Text="Notifications" FontWeight="SemiBold" FontSize="16"/>
+        <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="chip" Content="{Binding CheckLabel}" Command="{Binding CheckNowCommand}" VerticalAlignment="Center"/>
+    </Grid>
+    <TextBlock Text="No this-season rollbacks or recent banned players yet." Classes="muted" IsVisible="{Binding Empty}"/>
+    <ScrollViewer IsVisible="{Binding !Empty}" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="card" Margin="0,0,0,8" Padding="12">
+              <StackPanel Spacing="4">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding RpText}" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}" IsVisible="{Binding HasRp}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="player" Content="{Binding PlayerName}" Command="{Binding $parent[Window].DataContext.OpenNoticePlayerCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanOpenPlayer}" ToolTip.Tip="Open this player on reputation.gg"/>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" IsVisible="{Binding !CanOpenPlayer}"/>
+                    <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="8" Padding="6,2" IsVisible="{Binding HasBadge}">
+                      <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource Skin.Accent}"/>
+                    </Border>
+                  </StackPanel>
+                </DockPanel>
+                <TextBlock Text="{Binding MatchLine}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasMatchLine}"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding When}" Classes="muted"/>
+                  <TextBlock Text="{Binding Season}" Classes="muted"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -9,6 +9,7 @@
       <Button Classes="chip" Content="Tactical Carbon" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="tactical" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=tactical}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=tactical}"/>
       <Button Classes="chip" Content="Crimson Champ" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="crimson" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=crimson}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=crimson}"/>
       <Button Classes="chip" Content="Emerald Night" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="emerald" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=emerald}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=emerald}"/>
+      <Button Classes="chip" Content="Glass / Transparent" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="glass" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=glass}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=glass}"/>
     </WrapPanel>
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Text="Hue" VerticalAlignment="Center"/>
@@ -20,6 +21,12 @@
       <TextBlock Grid.Column="1" Text="{Binding GlowText}" Foreground="{DynamicResource Skin.Accent}"/>
     </Grid>
     <Slider Minimum="0" Maximum="100" Value="{Binding Glow}" TickFrequency="1"/>
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Background opacity" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{Binding OpacityText}" Foreground="{DynamicResource Skin.Accent}"/>
+    </Grid>
+    <Slider Minimum="20" Maximum="100" Value="{Binding Opacity}" TickFrequency="1"/>
+    <TextBlock Text="Glass uses native Windows transparency. Lower opacity lets the desktop show through; text and tables stay solid." Classes="muted" TextWrapping="Wrap"/>
     <TextBlock Text="Presets" Classes="muted"/>
     <StackPanel Orientation="Horizontal" Spacing="8">
       <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#38BDF8" Command="{Binding PresetCommand}" CommandParameter="199" ToolTip.Tip="Cyan"/>

@@ -14,7 +14,7 @@ public static class UbiRanks
     {
         var slug = Slug(rank, rp, topRankPosition);
         var name = RankStyle.Humanize(slug);
-        if (topRankPosition > 0 && slug.StartsWith("legend", StringComparison.Ordinal))
+        if (topRankPosition > 0 && (slug.StartsWith("legend", StringComparison.Ordinal) || slug.StartsWith("champion", StringComparison.Ordinal)))
             name += " #" + topRankPosition;
         return new RankChip
         {

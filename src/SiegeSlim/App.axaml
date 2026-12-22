@@ -8,11 +8,13 @@
     <conv:BoolBrushConverter x:Key="UpDown"/>
     <conv:NavBrushConverter x:Key="NavBg" Background="True"/>
     <conv:NavBrushConverter x:Key="NavFg" Background="False"/>
+    <SolidColorBrush x:Key="Skin.Root" Color="#0E1114"/>
+    <SolidColorBrush x:Key="Skin.Window" Color="#0E1114"/>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme/>
     <Style Selector="Window">
-      <Setter Property="Background" Value="{DynamicResource Skin.Window}"/>
+      <Setter Property="Background" Value="{DynamicResource Skin.Root}"/>
       <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
       <Setter Property="FontFamily" Value="Inter, sans-serif"/>
       <Setter Property="FontSize" Value="13"/>

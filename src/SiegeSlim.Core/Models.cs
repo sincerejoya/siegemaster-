@@ -111,8 +111,10 @@ public sealed class PlayerHeader
     public BanInfo Bans { get; init; } = new();
     public RankChip? Flex { get; init; }
     public RankChip? Solo { get; init; }
-    public RankChip? MaxFlex { get; init; }
+    public RankChip? MaxFlex { get; set; }
     public RankChip? MaxSolo { get; init; }
+    public int SeasonId { get; init; }
+    public string SeasonLabel { get; init; } = "";
     public double? Hs { get; set; }
     public RateLine? Ranked { get; init; }
     public RateLine? RankedSolo { get; init; }
@@ -276,6 +278,7 @@ public sealed class LiveRow
     public string SoloColor { get; init; } = "#8b8d93";
     public string MaxRank { get; init; } = "?";
     public string MaxColor { get; init; } = "#8b8d93";
+    public string MaxTip { get; init; } = "";
     public string Matches { get; init; } = "?";
     public string Wr { get; init; } = "?";
     public string Kd { get; init; } = "?";

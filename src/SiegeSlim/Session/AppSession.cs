@@ -29,6 +29,9 @@ public sealed class AppSession : IDisposable
     CancellationTokenSource? _lobbyCts;
     int _lobbyGen;
     string? _seenMatch;
+    int _noticeBusy;
+    bool _inMatch;
+    string _seasonLabel = "This season";
 
     AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
     {
@@ -50,7 +53,7 @@ public sealed class AppSession : IDisposable
         ApplyRuntime();
         _updateTimer = new Timer(_ => _ = _updates.QuietCheckAsync(), null, TimeSpan.FromHours(4), TimeSpan.FromHours(4));
         _ = _updates.ResumeOrCheckAsync();
-        _ = LoadLiveAsync();
+        _ = StartupChecksAsync();
     }
 
     public static AppSession Create()
@@ -72,6 +75,10 @@ public sealed class AppSession : IDisposable
     void Wire()
     {
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
+        Shell.ShowLiveCommand = new RelayCommand(_ => ShowTab("live"));
+        Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab("notifications"));
+        Shell.OpenNoticePlayerCommand = new RelayCommand(p => OpenNoticePlayer(p as NoticeItem));
+        Shell.Notifications.CheckNowCommand = new RelayCommand(_ => _ = CheckNowAsync());
         Settings.Appearance = Shell.Appearance;
         Shell.Appearance.Changed = () => ApplyLook(true);
         Shell.OpenLivePlayerCommand = new RelayCommand(p => OpenLivePlayer(p as LivePlayer));
@@ -158,7 +165,7 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
-        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow);
+        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, p.SkinOpacity);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Settings.ReduceMotion = p.ReduceMotion;
         Settings.Lightweight = p.LiveLightweight;
@@ -198,6 +205,7 @@ public sealed class AppSession : IDisposable
         p.Skin = Shell.Appearance.Skin;
         p.SkinHue = Shell.Appearance.Hue;
         p.SkinGlow = Shell.Appearance.Glow;
+        p.SkinOpacity = Shell.Appearance.Opacity;
         p.AutoScanOnMatch = Settings.AutoScanOnMatch;
         p.ReduceMotion = Settings.ReduceMotion;
         p.LiveLightweight = Settings.Lightweight;
@@ -248,6 +256,7 @@ public sealed class AppSession : IDisposable
             UiMap.ApplyLive(Shell.Live, match);
             StampLive();
             Shell.Live.Refresh();
+            PublishNotices();
         }
         catch (Exception ex)
         {
@@ -495,9 +504,13 @@ public sealed class AppSession : IDisposable
         {
             var snap = await Data.PresenceAsync(_life.Token);
             var p = Data.Preferences;
-            _scan.ObservePresence(snap.Phase == "match");
+            var inMatch = snap.Phase == "match";
+            var ended = _inMatch && !inMatch;
+            _inMatch = inMatch;
+            _scan.ObservePresence(inMatch);
             Ui(PublishScan);
-            if (p.AutoShowOnMatch && snap.Phase == "match") Ui(() => ShowOverlay());
+            if (p.AutoShowOnMatch && inMatch) Ui(() => ShowOverlay());
+            if (ended) _ = CheckRollbacksAsync();
         }
         catch (Exception ex) { AppLog.Write("Presence: " + ex.Message); }
     }
@@ -536,7 +549,7 @@ public sealed class AppSession : IDisposable
             if (!needsCode)
             {
                 PublishAccountLabel();
-                _ = LoadLiveAsync();
+                _ = StartupChecksAsync();
             }
         }
         catch (Exception ex)
@@ -560,7 +573,7 @@ public sealed class AppSession : IDisposable
             Settings.TwoFactorNeeded = false;
             Settings.AccountStatus = "Signed in as " + (Data.UbisoftName ?? "your account") + ".";
             PublishAccountLabel();
-            _ = LoadLiveAsync();
+            _ = StartupChecksAsync();
         }
         catch (Exception ex)
         {
@@ -585,10 +598,11 @@ public sealed class AppSession : IDisposable
     void ApplyLook(bool save)
     {
         var look = Shell.Appearance;
-        SkinTheme.Apply(look.Skin, look.Hue, look.Glow);
+        SkinTheme.Apply(look.Skin, look.Hue, look.Glow, look.Opacity);
         Data.Preferences.Skin = look.Skin;
         Data.Preferences.SkinHue = look.Hue;
         Data.Preferences.SkinGlow = look.Glow;
+        Data.Preferences.SkinOpacity = look.Opacity;
         Settings.Skin = look.Skin;
         Settings.SkinName = look.SkinName;
         if (save) Data.SavePreferences();
@@ -628,6 +642,168 @@ public sealed class AppSession : IDisposable
         Shell.SourceNoticeVisible = Data.NeedsSourcePrompt;
         Shell.SourceNotice = Data.NeedsSourcePrompt ? DataSources.Prompt : "";
         Shell.Refresh();
+    }
+
+    async Task StartupChecksAsync()
+    {
+        await LoadLiveAsync();
+        await CheckRollbacksAsync();
+        await MaybeBanCheckAsync(force: false);
+        Ui(PublishNotices);
+    }
+
+    async Task CheckNowAsync()
+    {
+        await CheckRollbacksAsync();
+        await MaybeBanCheckAsync(force: true);
+        Ui(PublishNotices);
+    }
+
+    async Task CheckRollbacksAsync()
+    {
+        if (Interlocked.Exchange(ref _noticeBusy, 1) == 1) return;
+        try
+        {
+            var id = Data.SelfProfileId;
+            if (id is null || !Data.CanLoadRemote) return;
+            var header = await Data.RefreshHeaderAsync(id, _life.Token);
+            _seasonLabel = SeasonNotifications.Label(header);
+            var recent = await Data.MatchesAsync(id, null, null, null, _life.Token);
+            var current = RollbackDetect.FromStats(header, recent, DateTimeOffset.UtcNow);
+            var previous = _store.LatestSample(id);
+            _store.SaveSample(id, current);
+            if (previous is null) return;
+            var signal = RollbackDetect.Compare(previous, current);
+            if (signal is null) return;
+            var finding = RollbackExplain.Explain(signal, _store.Rosters(id), []);
+            finding = new RollbackFinding
+            {
+                Certainty = finding.Certainty,
+                Headline = finding.Headline,
+                Detail = finding.Detail,
+                PlayerId = finding.PlayerId,
+                PlayerName = finding.PlayerName,
+                MatchKey = finding.MatchKey,
+                MatchLabel = finding.MatchLabel,
+                RpDelta = signal.RpDelta,
+                SeasonLabel = current.SeasonLabel,
+            };
+            _store.AddRollback(id, DateTimeOffset.UtcNow, finding);
+            _store.AddNotice(id, DateTimeOffset.UtcNow, SeasonNotifications.RollbackNotice(signal, finding, previous, current));
+        }
+        catch (Exception ex) { AppLog.Write("Rollback check: " + ex.Message); }
+        finally { Interlocked.Exchange(ref _noticeBusy, 0); }
+    }
+
+    async Task MaybeBanCheckAsync(bool force)
+    {
+        var today = SeasonNotifications.Today(DateTime.Now);
+        if (!force && !SeasonNotifications.BanCheckDue(Data.Preferences.LastBanCheckDate, DateTime.Now)) return;
+        var id = Data.SelfProfileId ?? "local";
+        var recent = SeasonNotifications.RecentOpponents(_store.Rosters(id), Data.SelfProfileId, DateTimeOffset.UtcNow);
+        if (!Data.StatsCcFallback || !Data.HasStatsKey)
+        {
+            Ui(() =>
+            {
+                Shell.Notifications.Status = "Turn on stats.cc fallback in Settings to check the last 2 days of players for reputation.gg listings. SiegeMaster does not scrape reputation.gg.";
+                Shell.Notifications.Refresh();
+            });
+            if (!force) return;
+        }
+        Ui(() =>
+        {
+            Shell.Notifications.Checking = true;
+            Shell.Notifications.Status = "Checking recent players…";
+            Shell.Notifications.Refresh();
+        });
+        var found = 0;
+        try
+        {
+            foreach (var opponent in recent)
+            {
+                if (_life.IsCancellationRequested) return;
+                if (string.IsNullOrWhiteSpace(opponent.ProfileId)) continue;
+                BanInfo? bans;
+                try { bans = await Data.LookupBansAsync(opponent.ProfileId, _life.Token); }
+                catch (Exception) { bans = null; }
+                if (bans is { ReputationListed: true })
+                {
+                    if (_store.AddNotice(id, DateTimeOffset.UtcNow, SeasonNotifications.BanNotice(opponent, bans, null, _seasonLabel)))
+                        found++;
+                }
+                try { await Task.Delay(350, _life.Token); }
+                catch (OperationCanceledException) { return; }
+            }
+            Data.Preferences.LastBanCheckDate = today;
+            Data.SavePreferences();
+        }
+        catch (Exception ex) { AppLog.Write("Ban check: " + ex.Message); }
+        Ui(() =>
+        {
+            Shell.Notifications.Checking = false;
+            Shell.Notifications.Status = found > 0
+                ? found + " new banned player" + (found == 1 ? "" : "s") + " from the last 2 days."
+                : "This season's RP adjustments and recent banned players.";
+            Shell.Notifications.Refresh();
+        });
+    }
+
+    void ShowTab(string nav)
+    {
+        Shell.Nav = nav;
+        if (nav == "notifications")
+        {
+            var id = Data.SelfProfileId ?? "local";
+            _store.MarkNoticesSeen(id);
+        }
+        PublishNotices();
+        Shell.Refresh();
+    }
+
+    void PublishNotices()
+    {
+        var id = Data.SelfProfileId ?? "local";
+        var rows = _store.Notices(id, _seasonLabel);
+        Shell.Notifications.Items = rows.Select(row =>
+        {
+            var notice = row.Notice;
+            var match = string.IsNullOrWhiteSpace(notice.Map) && string.IsNullOrWhiteSpace(notice.Playlist)
+                ? ""
+                : SeasonNotifications.MatchLine(new StoredRoster
+                {
+                    Map = notice.Map,
+                    Playlist = notice.Playlist,
+                    PlayedAt = notice.PlayedAt,
+                    Players = string.IsNullOrWhiteSpace(notice.Side) ? [] : [new RosterPlayer { Name = notice.PlayerName, Team = notice.Side == "Enemy team" ? 1 : 0 }, new RosterPlayer { Self = true, Team = 0 }],
+                }, string.IsNullOrWhiteSpace(notice.Side) ? null : new RosterPlayer { Name = notice.PlayerName, Team = notice.Side == "Enemy team" ? 1 : 0 });
+            if (!string.IsNullOrWhiteSpace(notice.Side) && !string.IsNullOrWhiteSpace(match) && !match.Contains(notice.Side, StringComparison.Ordinal))
+                match = notice.Map + (string.IsNullOrWhiteSpace(notice.Playlist) ? "" : " · " + notice.Playlist) + " · " + notice.Side + " · " + (notice.PlayedAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? "");
+            return new NoticeItem
+            {
+                Title = string.IsNullOrWhiteSpace(notice.PlayerName) ? notice.Headline : notice.PlayerName,
+                PlayerName = string.IsNullOrWhiteSpace(notice.PlayerName) ? notice.Headline : notice.PlayerName,
+                CanOpenPlayer = !string.IsNullOrWhiteSpace(notice.ReputationUrl) && notice.ReputationUrl.Contains("reputation.gg", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(notice.PlayerName),
+                ReputationUrl = notice.ReputationUrl,
+                MatchLine = string.IsNullOrWhiteSpace(notice.Side)
+                    ? (string.IsNullOrWhiteSpace(notice.Map) ? "" : notice.Map + (string.IsNullOrWhiteSpace(notice.Playlist) ? "" : " · " + notice.Playlist) + " · " + (notice.PlayedAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? row.At.ToLocalTime().ToString("MMM d, yyyy h:mm tt")))
+                    : notice.Map + (string.IsNullOrWhiteSpace(notice.Playlist) ? "" : " · " + notice.Playlist) + " · " + notice.Side + " · " + (notice.PlayedAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? ""),
+                RpText = SeasonNotifications.RpText(notice.RpDelta),
+                When = row.At.ToLocalTime().ToString("MMM d, yyyy h:mm tt"),
+                Season = string.IsNullOrWhiteSpace(notice.SeasonLabel) ? "This season" : notice.SeasonLabel,
+                Badge = notice.Badge,
+            };
+        }).ToList();
+        Shell.HasUnreadNotifications = _store.UnreadNotices(id) > 0;
+        if (!Shell.Notifications.Checking && string.IsNullOrWhiteSpace(Shell.Notifications.Status))
+            Shell.Notifications.Status = "This season's RP adjustments and recent banned players.";
+        Shell.Notifications.Refresh();
+        Shell.Refresh();
+    }
+
+    void OpenNoticePlayer(NoticeItem? item)
+    {
+        if (item is null || !item.CanOpenPlayer) return;
+        OpenHttps(item.ReputationUrl);
     }
 
     void StampLive()

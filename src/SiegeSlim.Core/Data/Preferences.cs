@@ -38,6 +38,7 @@ public sealed class AppPreferences
     public string Skin { get; set; } = "tactical";
     public double SkinHue { get; set; } = -1;
     public double SkinGlow { get; set; } = -1;
+    public double SkinOpacity { get; set; } = -1;
     public bool AutoScanOnMatch { get; set; } = true;
     public string LiveStatsMode { get; set; } = "lifetime";
     public bool LiveLightweight { get; set; }
@@ -49,6 +50,7 @@ public sealed class AppPreferences
     public bool OpponentBanAlerts { get; set; }
     public bool StatsCcFallback { get; set; }
     public bool ReduceMotion { get; set; }
+    public string LastBanCheckDate { get; set; } = "";
 
     public static AppPreferences Load(LocalStore store)
     {
