@@ -90,7 +90,23 @@
           <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
         </StackPanel>
       </Grid>
-      <StackPanel Spacing="6">
+      <StackPanel Spacing="6" IsVisible="{Binding FreeForAll}">
+        <TextBlock Text="Free For All" Classes="teamhead"/>
+        <Grid ColumnDefinitions="2.1*,44,44,48,64,52,52,52,52,52" Margin="4,0,4,2">
+          <TextBlock Text="Player" Classes="muted" FontSize="11"/>
+          <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="3" Text="Lvl" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="4" Text="Matches" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="5" Text="WR" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="6" Text="KD" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="7" Text="KPM" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="8" Text="HS%" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="9" Text="Max" Classes="muted" FontSize="11" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource PlayerRow}"/>
+      </StackPanel>
+      <StackPanel Spacing="6" IsVisible="{Binding ShowTeams}">
         <TextBlock Text="Your team" Classes="teamhead"/>
         <Grid ColumnDefinitions="2.1*,44,44,48,64,52,52,52,52,52" Margin="4,0,4,2">
           <TextBlock Text="Player" Classes="muted" FontSize="11"/>
@@ -121,7 +137,11 @@
           </StackPanel>
         </StackPanel>
       </Grid>
-      <StackPanel Spacing="4">
+      <StackPanel Spacing="4" IsVisible="{Binding FreeForAll}">
+        <TextBlock Text="Free For All" Classes="teamhead"/>
+        <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource OverlayTable}"/>
+      </StackPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding ShowTeams}">
         <TextBlock Text="Your team" Classes="teamhead"/>
         <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource OverlayTable}"/>
         <TextBlock Text="{Binding AvgA}" FontSize="12" FontWeight="SemiBold"/>

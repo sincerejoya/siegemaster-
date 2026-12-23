@@ -15,6 +15,7 @@ public static class ScoreboardText
         "area", "favela", "bank", "border", "chalet", "clubhouse", "coastline", "consulate",
         "oregon", "kanal", "kafe", "house", "plane", "skyscraper", "villa", "theme",
         "interact", "click", "matchid", "yourteam", "enemyteam",
+        "free", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th",
         "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion",
         "flex", "solo", "duo", "kd", "kpm", "hs", "wr", "rp", "pc", "psn", "xbox",
     };
@@ -29,13 +30,27 @@ public static class ScoreboardText
     public static string? PlayerName(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
-        var cleaned = StripGlyphs(raw);
+        var cleaned = StripPlacement(StripGlyphs(raw));
         var tokens = cleaned.Split([' ', '\t', '|', '·'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(Clean)
             .Where(IsName)
             .ToList();
         if (tokens.Count == 0) return null;
         return tokens.OrderByDescending(token => token.Length).First();
+    }
+
+    public static string StripPlacement(string text)
+    {
+        var tokens = text.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        while (tokens.Count > 0 && IsPlacement(tokens[0]))
+            tokens.RemoveAt(0);
+        return string.Join(' ', tokens);
+    }
+
+    static bool IsPlacement(string token)
+    {
+        var value = token.Trim().TrimEnd('.').ToLowerInvariant();
+        return value is "1st" or "2nd" or "3rd" or "4th" or "5th" or "6th" or "7th" or "8th" or "9th" or "10th";
     }
 
     public static string StripGlyphs(string text)

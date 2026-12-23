@@ -718,6 +718,7 @@ public sealed class SiegeData : ISiegeData
         status += " Paste names if one is wrong.";
         var match = StatsParser.FromNames(rows, source, status);
         match.Playlist = playlist ?? match.Playlist;
+        match.FreeForAll = ScoreboardLayout.IsFreeForAllText(match.Playlist);
         return match;
     }
 

@@ -12,6 +12,7 @@ public sealed class ScoreboardScan
     public string Map { get; init; } = "";
     public string Mode { get; init; } = "";
     public string Playlist { get; init; } = "";
+    public bool FreeForAll { get; init; }
     public string HeaderBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
         : string.IsNullOrWhiteSpace(Map) ? Playlist
@@ -34,23 +35,50 @@ public static class ScoreboardLayout
     public const double FooterTop = 0.805;
     public const double NameLeft = 0.20;
     public const double NameRight = 0.58;
+    public const double DetectTop = 0.14;
+    public const double DetectBottom = 0.33;
+    public const double FfaHeaderTop = 0.235;
+    public const double FfaHeaderBottom = 0.325;
+    public const double FfaTop = 0.348;
+    public const double FfaBottom = 0.705;
+    public const double FfaFooterTop = 0.715;
+    public const double FfaNameLeft = 0.24;
+    public const double FfaNameRight = 0.52;
 
     public static readonly double[] YourCenters = [0.322, 0.366, 0.413, 0.463, 0.507];
     public static readonly double[] EnemyCenters = [0.581, 0.627, 0.675, 0.725, 0.772];
+    public static readonly double[] FfaCenters = [0.366, 0.400, 0.435, 0.472, 0.507, 0.541, 0.578, 0.611, 0.646, 0.684];
 
     public static ScoreboardScan Read(IReadOnlyList<OcrLine> lines)
     {
-        var header = lines.Where(line => InBand(line.CenterY, HeaderTop, HeaderBottom)).Select(line => line.Text).ToList();
+        var detect = lines.Where(line => InBand(line.CenterY, DetectTop, DetectBottom)).Select(line => line.Text).ToList();
+        var freeForAll = IsFreeForAll(lines, detect);
+        var header = freeForAll
+            ? lines.Where(line => InBand(line.CenterY, FfaHeaderTop, FfaHeaderBottom)).Select(line => line.Text).Concat(detect).ToList()
+            : lines.Where(line => InBand(line.CenterY, HeaderTop, HeaderBottom)).Select(line => line.Text).ToList();
         var (mode, map, playlist) = ParseHeader(header);
+        if (freeForAll)
+        {
+            mode = string.IsNullOrWhiteSpace(mode) ? "Free For All" : mode;
+            playlist = "Free For All";
+        }
         var slots = new string[10];
         foreach (var line in lines)
         {
             var y = line.CenterY;
-            if (y < YourTop || y > EnemyBottom || y >= FooterTop) continue;
-            if (line.CenterX < NameLeft || line.CenterX > NameRight) continue;
+            if (freeForAll)
+            {
+                if (y < FfaTop || y > FfaBottom || y >= FfaFooterTop) continue;
+                if (line.CenterX < FfaNameLeft || line.CenterX > FfaNameRight) continue;
+            }
+            else
+            {
+                if (y < YourTop || y > EnemyBottom || y >= FooterTop) continue;
+                if (line.CenterX < NameLeft || line.CenterX > NameRight) continue;
+            }
             var name = ScoreboardText.PlayerName(line.Text);
             if (name is null) continue;
-            var slot = SlotFor(y);
+            var slot = freeForAll ? FfaSlotFor(y) : SlotFor(y);
             if (slot < 0) continue;
             if (string.IsNullOrWhiteSpace(slots[slot])) slots[slot] = name;
         }
@@ -68,6 +96,7 @@ public static class ScoreboardLayout
             Map = map,
             Mode = mode,
             Playlist = playlist,
+            FreeForAll = freeForAll,
         };
     }
 
@@ -76,7 +105,36 @@ public static class ScoreboardLayout
         var names = ScoreboardText.ExtractNames(ocr);
         var padded = names.Concat(Enumerable.Repeat("?", 10)).Take(10).ToList();
         var (mode, map, playlist) = ParseHeader((ocr ?? "").Split('\n'));
-        return new ScoreboardScan { Names = padded, Map = map, Mode = mode, Playlist = playlist };
+        var freeForAll = IsFreeForAllText(ocr);
+        if (freeForAll)
+        {
+            playlist = "Free For All";
+            if (string.IsNullOrWhiteSpace(mode)) mode = "Free For All";
+        }
+        return new ScoreboardScan { Names = padded, Map = map, Mode = mode, Playlist = playlist, FreeForAll = freeForAll };
+    }
+
+    public static bool IsFreeForAll(IReadOnlyList<OcrLine> lines, IEnumerable<string>? header = null)
+    {
+        var blob = string.Join(' ', header ?? lines.Where(line => InBand(line.CenterY, DetectTop, DetectBottom)).Select(line => line.Text));
+        if (IsFreeForAllText(blob)) return true;
+        var labels = lines.Where(line => line.CenterX < 0.24).Select(line => line.Text);
+        var text = string.Join(' ', labels).ToUpperInvariant();
+        var placements = text.Contains("1ST") || text.Contains("2ND") || text.Contains("3RD") || text.Contains("4TH");
+        var teams = text.Contains("YOUR TEAM") || text.Contains("ENEMY TEAM");
+        return placements && !teams;
+    }
+
+    public static bool IsFreeForAllText(string? text)
+    {
+        var blob = (text ?? "").ToUpperInvariant();
+        return blob.Contains("FREE FOR ALL") || blob.Contains("DEATHMATCH");
+    }
+
+    public static int FfaSlotFor(double y)
+    {
+        if (!InBand(y, FfaTop, FfaBottom)) return -1;
+        return Nearest(y, FfaCenters);
     }
 
     public static int SlotFor(double y)
@@ -93,13 +151,14 @@ public static class ScoreboardLayout
         if (blob.Contains("SECURE")) mode = "Secure Area";
         else if (blob.Contains("HOSTAGE")) mode = "Hostage";
         else if (blob.Contains("BOMB")) mode = "Bomb";
+        else if (blob.Contains("FREE FOR ALL")) mode = "Free For All";
         else if (blob.Contains("DEATHMATCH")) mode = "Deathmatch";
 
         var playlist = "";
         if (blob.Contains("RANKED") && !blob.Contains("UNRANKED")) playlist = "Ranked";
         else if (blob.Contains("UNRANKED") || blob.Contains("STANDARD")) playlist = "Unranked";
         else if (blob.Contains("QUICK") || blob.Contains("CASUAL")) playlist = "Quick Match";
-        else if (blob.Contains("ARCADE") || blob.Contains("DEATHMATCH")) playlist = "Arcade";
+        else if (blob.Contains("ARCADE") || blob.Contains("DEATHMATCH") || blob.Contains("FREE FOR ALL")) playlist = "Arcade";
         else if (!string.IsNullOrWhiteSpace(mode)) playlist = "Quick Match";
 
         var map = "";

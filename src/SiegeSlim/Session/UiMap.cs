@@ -9,6 +9,7 @@ public static class UiMap
     {
         model.Status = match.StatusText;
         model.Playlist = string.IsNullOrWhiteSpace(match.Playlist) ? model.Playlist : match.Playlist;
+        model.FreeForAll = match.FreeForAll || ScoreboardLayout.IsFreeForAllText(model.Playlist);
         model.Map = string.IsNullOrWhiteSpace(match.Map) ? "" : match.Map;
         model.HasMap = MapThumbnails.Key(model.Map) is not null;
         var missingMatch = match.TeamA.Concat(match.TeamB).All(r => string.IsNullOrWhiteSpace(r.Kills) || r.Kills is "—" or "?");
@@ -17,6 +18,7 @@ public static class UiMap
         model.TeamB = match.TeamB.Select(Row).ToList();
         model.AvgA = "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm;
         model.AvgB = "Avg  KD " + match.AverageB.Kd + "   WR " + match.AverageB.Wr + "   KPM " + match.AverageB.Kpm;
+        model.AvgLobby = model.FreeForAll ? "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm : "";
         model.Rounds = match.Rounds.Select(r => new RoundMarkVm
         {
             Text = string.IsNullOrWhiteSpace(r.Side) ? r.Result : r.Side,
