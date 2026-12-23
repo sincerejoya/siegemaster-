@@ -20,7 +20,7 @@
         <TextBlock Grid.Column="1" Text="↗" Foreground="#9AA5B3" VerticalAlignment="Center"/>
       </Grid>
     </Button>
-    <Button Classes="accountrow" Click="OpenReputation" IsEnabled="{Binding CanOpenReputation}">
+    <Button Classes="accountrow" Click="OpenReputation" IsEnabled="{Binding CanOpenStats}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="Open on reputation.gg" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="↗" Foreground="#9AA5B3" VerticalAlignment="Center"/>

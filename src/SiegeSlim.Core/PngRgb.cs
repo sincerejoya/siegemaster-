@@ -107,6 +107,117 @@ public static class PngRgb
         return pb <= pc ? b : c;
     }
 
+    public static byte[] CropUpscaleContrast(byte[] png, double left, double top, double right, double bottom)
+    {
+        var (rgb, width, height) = Read(png);
+        var x0 = Math.Clamp((int)Math.Floor(left * width), 0, Math.Max(0, width - 1));
+        var y0 = Math.Clamp((int)Math.Floor(top * height), 0, Math.Max(0, height - 1));
+        var x1 = Math.Clamp((int)Math.Ceiling(right * width), x0 + 1, width);
+        var y1 = Math.Clamp((int)Math.Ceiling(bottom * height), y0 + 1, height);
+        var cw = x1 - x0;
+        var ch = y1 - y0;
+        var crop = new byte[cw * ch * 3];
+        for (var y = 0; y < ch; y++)
+        for (var x = 0; x < cw; x++)
+        {
+            var src = ((y0 + y) * width + (x0 + x)) * 3;
+            var dst = (y * cw + x) * 3;
+            crop[dst] = rgb[src];
+            crop[dst + 1] = rgb[src + 1];
+            crop[dst + 2] = rgb[src + 2];
+        }
+        var upW = cw * 2;
+        var upH = ch * 2;
+        var up = new byte[upW * upH * 3];
+        var min = 255;
+        var max = 0;
+        for (var y = 0; y < upH; y++)
+        for (var x = 0; x < upW; x++)
+        {
+            var src = ((y / 2) * cw + (x / 2)) * 3;
+            var gray = (crop[src] * 3 + crop[src + 1] * 6 + crop[src + 2]) / 10;
+            min = Math.Min(min, gray);
+            max = Math.Max(max, gray);
+            var dst = (y * upW + x) * 3;
+            up[dst] = up[dst + 1] = up[dst + 2] = (byte)gray;
+        }
+        var span = Math.Max(1, max - min);
+        for (var i = 0; i < up.Length; i += 3)
+        {
+            var stretched = (up[i] - min) * 255 / span;
+            up[i] = up[i + 1] = up[i + 2] = (byte)stretched;
+        }
+        return Write(up, upW, upH);
+    }
+
+    public static byte[] Write(byte[] rgb, int width, int height)
+    {
+        var raw = new byte[(width * 3 + 1) * height];
+        for (var y = 0; y < height; y++)
+        {
+            raw[y * (width * 3 + 1)] = 0;
+            Buffer.BlockCopy(rgb, y * width * 3, raw, y * (width * 3 + 1) + 1, width * 3);
+        }
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            zlib.Write(raw);
+        var idat = compressed.ToArray();
+        using var png = new MemoryStream();
+        png.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        WriteChunk(png, "IHDR", Header(width, height));
+        WriteChunk(png, "IDAT", idat);
+        WriteChunk(png, "IEND", []);
+        return png.ToArray();
+    }
+
+    static byte[] Header(int width, int height)
+    {
+        var data = new byte[13];
+        WriteInt(data, 0, width);
+        WriteInt(data, 4, height);
+        data[8] = 8;
+        data[9] = 2;
+        return data;
+    }
+
+    static void WriteChunk(Stream stream, string type, byte[] data)
+    {
+        var typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+        WriteInt(stream, data.Length);
+        stream.Write(typeBytes);
+        stream.Write(data);
+        var crc = Crc(typeBytes, data);
+        WriteInt(stream, (int)crc);
+    }
+
+    static void WriteInt(Stream stream, int value)
+    {
+        stream.WriteByte((byte)(value >> 24));
+        stream.WriteByte((byte)(value >> 16));
+        stream.WriteByte((byte)(value >> 8));
+        stream.WriteByte((byte)value);
+    }
+
+    static void WriteInt(byte[] data, int offset, int value)
+    {
+        data[offset] = (byte)(value >> 24);
+        data[offset + 1] = (byte)(value >> 16);
+        data[offset + 2] = (byte)(value >> 8);
+        data[offset + 3] = (byte)value;
+    }
+
+    static uint Crc(byte[] type, byte[] data)
+    {
+        var crc = 0xFFFFFFFF;
+        foreach (var b in type.Concat(data))
+        {
+            crc ^= b;
+            for (var i = 0; i < 8; i++)
+                crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
+        }
+        return crc ^ 0xFFFFFFFF;
+    }
+
     static int ReadInt(BinaryReader reader) =>
         (reader.ReadByte() << 24) | (reader.ReadByte() << 16) | (reader.ReadByte() << 8) | reader.ReadByte();
 

@@ -18,16 +18,18 @@ public partial class PlayerLinkMenu : UserControl
         };
     }
 
-    void OpenStats(object? sender, RoutedEventArgs e)
+    async void OpenStats(object? sender, RoutedEventArgs e)
     {
         if (!Target(out var player) || !player.CanOpenStats) return;
-        AppSession.Current?.OpenStatsLink(player.StatsUrl);
+        if (AppSession.Current is { } session)
+            await session.OpenPlayerStatsAsync(player);
     }
 
-    void OpenReputation(object? sender, RoutedEventArgs e)
+    async void OpenReputation(object? sender, RoutedEventArgs e)
     {
-        if (!Target(out var player) || !player.CanOpenReputation) return;
-        AppSession.Current?.OpenReputationLink(player.ReputationUrl);
+        if (!Target(out var player) || !player.CanOpenStats) return;
+        if (AppSession.Current is { } session)
+            await session.OpenPlayerReputationAsync(player);
     }
 
     void CopyName(object? sender, RoutedEventArgs e)

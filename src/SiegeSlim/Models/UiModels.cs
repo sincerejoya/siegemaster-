@@ -128,7 +128,7 @@ public sealed class LivePlayer
     public string Operator { get; set; } = "";
     public bool Hidden { get; set; }
     public bool CanOpenStats => PlayerLinks.IsKnown(Name);
-    public bool CanOpenReputation => PlayerLinks.HasProfile(Name, ProfileId);
+    public bool CanOpenReputation => PlayerLinks.IsKnown(Name);
     public string StatsUrl => PlayerLinks.Stats(Name, ProfileId) ?? "";
     public string ReputationUrl => PlayerLinks.Reputation(Name, ProfileId) ?? "";
     public string Reactions { get; set; } = "";
@@ -356,7 +356,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.15";
+    public string Version { get; set; } = "0.2.16";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

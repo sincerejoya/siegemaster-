@@ -23,9 +23,10 @@ public static class StatsCcLinks
     {
         var name = Uri.EscapeDataString((username ?? "").Trim());
         if (name.Length == 0) return "https://stats.cc/siege";
-        if (string.IsNullOrWhiteSpace(profileId))
+        var id = (profileId ?? "").Trim().Trim('/');
+        if (id.Length == 0)
             return "https://stats.cc/siege/" + name;
-        return "https://stats.cc/siege/" + name + "/" + Uri.EscapeDataString(profileId.Trim());
+        return "https://stats.cc/siege/" + name + "/" + Uri.EscapeDataString(id);
     }
 
     public static string Match(string? matchId)
@@ -56,14 +57,65 @@ public static class PlayerLinks
         return text.Length > 0 && text is not "?" and not "—" and not "-" and not "Unknown";
     }
 
+    public static string? KnownProfileId(string? profileId)
+    {
+        var id = (profileId ?? "").Trim().Trim('/');
+        if (id.Length == 0) return null;
+        if (id.StartsWith("sample-", StringComparison.OrdinalIgnoreCase)) return null;
+        return id;
+    }
+
     public static bool HasProfile(string? name, string? profileId) =>
-        IsKnown(name) && !string.IsNullOrWhiteSpace(profileId);
+        IsKnown(name) && KnownProfileId(profileId) is not null;
 
     public static string? Stats(string? name, string? profileId) =>
-        IsKnown(name) ? StatsCcLinks.Profile(name, profileId) : null;
+        IsKnown(name) ? StatsCcLinks.Profile(name, KnownProfileId(profileId)) : null;
 
     public static string? Reputation(string? name, string? profileId) =>
-        HasProfile(name, profileId) ? ReputationLinks.Profile(name, profileId) : null;
+        HasProfile(name, profileId) ? ReputationLinks.Profile(name, KnownProfileId(profileId)) : null;
+}
+
+/// <summary>Builds the browser URL after an optional on-the-fly profile lookup.</summary>
+public static class PlayerLinkOpen
+{
+    public static string Stats(string? name, string? profileId) =>
+        PlayerLinks.Stats(name, profileId) ?? "https://stats.cc/siege";
+
+    public static string Reputation(string? name, string? profileId) =>
+        PlayerLinks.Reputation(name, profileId) ?? "https://reputation.gg/";
+
+    public static async Task<(string Url, string? ProfileId)> StatsAsync(
+        string? name,
+        string? profileId,
+        Func<string, Task<string?>> resolve,
+        CancellationToken ct = default)
+    {
+        var id = await ResolveAsync(name, profileId, resolve, ct).ConfigureAwait(false);
+        return (Stats(name, id), id);
+    }
+
+    public static async Task<(string Url, string? ProfileId)> ReputationAsync(
+        string? name,
+        string? profileId,
+        Func<string, Task<string?>> resolve,
+        CancellationToken ct = default)
+    {
+        var id = await ResolveAsync(name, profileId, resolve, ct).ConfigureAwait(false);
+        return (Reputation(name, id), id);
+    }
+
+    static async Task<string?> ResolveAsync(
+        string? name,
+        string? profileId,
+        Func<string, Task<string?>> resolve,
+        CancellationToken ct)
+    {
+        var known = PlayerLinks.KnownProfileId(profileId);
+        if (known is not null) return known;
+        if (!PlayerLinks.IsKnown(name)) return null;
+        ct.ThrowIfCancellationRequested();
+        return PlayerLinks.KnownProfileId(await resolve(name!.Trim()).ConfigureAwait(false));
+    }
 }
 
 /// <summary>Live Match player links use the clicked profile, never a fallback to the signed-in profile.</summary>
