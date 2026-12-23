@@ -127,7 +127,7 @@ public sealed class PlayerHeader
         var key = (playlist ?? "").Trim().ToLowerInvariant();
         if (key.Contains("quick") || key.Contains("casual")) return Casual ?? Ranked;
         if (key.Contains("unranked") || key.Contains("standard")) return Unranked ?? Ranked;
-        if (key.Contains("arcade") || key.Contains("deathmatch")) return Arcade ?? Ranked;
+        if (key.Contains("arcade") || key.Contains("deathmatch") || key.Contains("free")) return Arcade ?? Casual ?? Ranked;
         return Ranked;
     }
     public string PlatformLabel => Platform switch
@@ -337,6 +337,7 @@ public sealed class LiveMatch
     public string? MatchId { get; init; }
     public string? Map { get; set; }
     public string? Playlist { get; set; }
+    public bool FreeForAll { get; set; }
     public string Source { get; set; } = "";
     public string StatusText { get; set; } = "";
     public bool InMatch { get; set; }

@@ -1541,6 +1541,47 @@ public class ScoreboardLayoutTests
     }
 
     [Fact]
+    public void Free_for_all_uses_ten_contiguous_rows_and_skips_header_footer()
+    {
+        var lines = new List<OcrLine>
+        {
+            new("FREE FOR ALL", 0.40, 0.25, 0.18, 0.03),
+            new("SKYSCRAPER", 0.42, 0.30, 0.14, 0.03),
+            new("1st", 0.18, 0.36, 0.04, 0.02),
+            new("jumpmaster-", 0.30, 0.36, 0.14, 0.02),
+            new("2nd Larrydablobfish", 0.28, 0.395, 0.18, 0.02),
+            new("Click to interact", 0.40, 0.74, 0.18, 0.02),
+        };
+        for (var i = 2; i < 10; i++)
+            lines.Add(new("ffa" + i, 0.30, ScoreboardLayout.FfaCenters[i] - 0.008, 0.12, 0.02));
+        var scan = ScoreboardLayout.Read(lines);
+        Assert.True(scan.FreeForAll);
+        Assert.Equal("Skyscraper", scan.Map);
+        Assert.Equal("Free For All", scan.Playlist);
+        Assert.Equal("jumpmaster-", scan.Names[0]);
+        Assert.Equal("Larrydablobfish", scan.Names[1]);
+        Assert.Equal("ffa9", scan.Names[9]);
+        Assert.DoesNotContain("FREE FOR ALL", scan.Names);
+        Assert.DoesNotContain("SKYSCRAPER", scan.Names);
+        Assert.DoesNotContain("1st", scan.Names);
+    }
+
+    [Fact]
+    public void Placement_labels_detect_free_for_all_without_team_headers()
+    {
+        var lines = new List<OcrLine>
+        {
+            new("1st", 0.16, 0.36, 0.04, 0.02),
+            new("2nd", 0.16, 0.40, 0.04, 0.02),
+            new("3rd", 0.16, 0.43, 0.04, 0.02),
+            new("4th", 0.16, 0.47, 0.04, 0.02),
+            new("alpha", 0.30, 0.36, 0.10, 0.02),
+        };
+        Assert.True(ScoreboardLayout.Read(lines).FreeForAll);
+        Assert.Equal("alpha", ScoreboardText.PlayerName("4th alpha"));
+    }
+
+    [Fact]
     public void Ocr_variants_swap_0_O_and_1_I_l()
     {
         var variants = ScoreboardText.OcrVariants("Out0f1t");

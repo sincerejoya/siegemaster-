@@ -310,7 +310,7 @@ public sealed class AppSession : IDisposable
             PublishScan();
             return;
         }
-        await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map);
+        await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map, scan.FreeForAll);
         _scan.MarkScanned();
         PublishScan();
     }
@@ -349,7 +349,7 @@ public sealed class AppSession : IDisposable
         var enemy = lobby.Players.Where(p => p.TeamIndex != selfTeam).Select(p => p.Username).ToList();
         var names = yours.Concat(enemy).Take(10).ToList();
         if (names.Count == 0) return;
-        await FillNames(names, "replay", lobby.Playlist, lobby.Map);
+        await FillNames(names, "replay", lobby.Playlist, lobby.Map, ScoreboardLayout.IsFreeForAllText(lobby.Playlist));
         ApplyReplayStats(lobby);
         Shell.Live.Status = "Replay · " + lobby.TeamScore0 + "-" + lobby.TeamScore1;
         Shell.Live.Refresh();
@@ -376,8 +376,16 @@ public sealed class AppSession : IDisposable
     {
         var rows = names.Take(10).Select(Placeholder).ToList();
         while (rows.Count < 10) rows.Add(Placeholder("?"));
-        Shell.Live.TeamA = rows.Take(5).ToList();
-        Shell.Live.TeamB = rows.Skip(5).Take(5).ToList();
+        if (Shell.Live.FreeForAll)
+        {
+            Shell.Live.TeamA = rows;
+            Shell.Live.TeamB = [];
+        }
+        else
+        {
+            Shell.Live.TeamA = rows.Take(5).ToList();
+            Shell.Live.TeamB = rows.Skip(5).Take(5).ToList();
+        }
         Shell.Live.Map = "";
         Shell.Live.HasMap = false;
         Shell.Live.AvgA = "";
@@ -447,12 +455,13 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
-    async Task FillNames(IReadOnlyList<string> names, string source, string? playlist = null, string? map = null)
+    async Task FillNames(IReadOnlyList<string> names, string source, string? playlist = null, string? map = null, bool freeForAll = false)
     {
         var gen = Interlocked.Increment(ref _lobbyGen);
         _lobbyCts?.Cancel();
         _lobbyCts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
         var ct = _lobbyCts.Token;
+        Shell.Live.FreeForAll = freeForAll || ScoreboardLayout.IsFreeForAllText(playlist);
         ShowPlaceholderLobby(names);
         ShowTab("live");
         if (!string.IsNullOrWhiteSpace(playlist)) Shell.Live.Playlist = playlist;
@@ -470,6 +479,7 @@ public sealed class AppSession : IDisposable
             var match = await Data.LookupNamesAsync(names, source, ct, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
+            match.FreeForAll = Shell.Live.FreeForAll;
             if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
             StampLive();

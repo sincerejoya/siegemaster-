@@ -38,6 +38,10 @@ public sealed class LiveModel : UiObject
     public string Playlist { get; set; } = "Quick Match";
     public string Map { get; set; } = "";
     public bool HasMap { get; set; }
+    public bool FreeForAll { get; set; }
+    public bool ShowTeams => !FreeForAll;
+    public List<LivePlayer> Lobby => TeamA.Concat(TeamB).ToList();
+    public string AvgLobby { get; set; } = "";
     public string ModeBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
         : string.IsNullOrWhiteSpace(Map) ? Playlist
