@@ -247,6 +247,26 @@ public class AvatarView : Control
             InvalidateVisual();
             return;
         }
+        if (url.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var uri = new Uri(url);
+                if (AssetLoader.Exists(uri))
+                {
+                    using var stream = AssetLoader.Open(uri);
+                    var local = new Bitmap(stream);
+                    Memory[url] = local;
+                    _remote = local;
+                    InvalidateVisual();
+                    return;
+                }
+            }
+            catch (Exception) { /* fall back to the letter tile */ }
+            _remote = null;
+            InvalidateVisual();
+            return;
+        }
         var bytes = await ImageCache.Shared.GetAsync(url, CancellationToken.None).ConfigureAwait(false);
         if (token != _token) return;
         Bitmap? bitmap = null;

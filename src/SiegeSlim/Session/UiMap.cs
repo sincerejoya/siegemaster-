@@ -53,7 +53,7 @@ public static class UiMap
         Name = row.Unknown ? (string.IsNullOrWhiteSpace(row.Name) ? "?" : row.Name) : row.Name,
         ProfileId = row.ProfileId ?? "",
         IsSelf = row.IsSelf,
-        Url = AvatarUrls.ForProfile(row.ProfileId) ?? "",
+        Url = SampleAvatar(row) ?? AvatarUrls.ForProfile(row.ProfileId) ?? "",
         Flex = Dash(row.Flex),
         FlexColor = row.FlexColor,
         FlexTip = string.IsNullOrWhiteSpace(row.Flex) || row.Flex is "?" or "—" ? "Flex rank unavailable" : "Flex · " + row.Flex,
@@ -83,6 +83,13 @@ public static class UiMap
         Ping = Dash(row.Ping),
         Operator = Dash(row.Operator),
     };
+
+    static string? SampleAvatar(LiveRow row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Operator) || row.Operator is "?" or "—") return null;
+        if (row.ProfileId is null || !row.ProfileId.StartsWith("sample-", StringComparison.Ordinal)) return null;
+        return "avares://SiegeSlim/Assets/operators/" + row.Operator.Trim().ToLowerInvariant() + ".png";
+    }
 
     static string Dash(string? value) =>
         string.IsNullOrWhiteSpace(value) || value is "?" ? "—" : value;

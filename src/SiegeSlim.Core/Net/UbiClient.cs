@@ -86,9 +86,10 @@ public sealed class UbiClient : IDisposable
             }
             CollectNames(state, snap.Names);
         }
-        catch (ApiException ex) when (ex.Status is 404 or 400 or 403)
+        catch (ApiException ex) when (ex.Status is 404 or 400 or 403 or 405)
         {
-            // Match state is optional. A miss only means we cannot see a live roster.
+            if (ex.Status == 405)
+                throw;
         }
 
         if (snap.Phase == "unknown")

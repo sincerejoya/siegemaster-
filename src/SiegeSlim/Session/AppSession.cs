@@ -47,6 +47,7 @@ public sealed class AppSession : IDisposable
         _tabs.Changed += () => Ui(PublishScan);
         _tabs.ReplayReady += path => Ui(() => _ = LoadReplayAsync(path));
         Overlay = new OverlayWindow { DataContext = Shell };
+        LobbyLog.Write = AppLog.Write;
         Wire();
         LoadSettings();
         PublishSourceNotice();
@@ -484,9 +485,10 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(12));
+        LiveMatch? match = null;
         try
         {
-            var match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
+            match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             match.FreeForAll = Shell.Live.FreeForAll;
@@ -521,6 +523,30 @@ public sealed class AppSession : IDisposable
                 Shell.Refresh();
             }
         }
+        if (match is null || gen != _lobbyGen) return;
+        _ = EnrichLobbyInBackground(match, playlist ?? Shell.Live.Playlist, gen, ct);
+    }
+
+    async Task EnrichLobbyInBackground(LiveMatch match, string? playlist, int gen, CancellationToken ct)
+    {
+        try
+        {
+            await Data.EnrichLobbyAsync(match, playlist, next =>
+            {
+                if (gen != _lobbyGen) return;
+                Ui(() =>
+                {
+                    if (gen != _lobbyGen) return;
+                    UiMap.ApplyLive(Shell.Live, next);
+                    StampLive();
+                    Shell.Live.Refresh();
+                });
+            }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Lobby enrich: " + ex.Message);
+        }
     }
 
     void ShowSampleLobby()
@@ -528,9 +554,9 @@ public sealed class AppSession : IDisposable
         var match = SampleLobby.Create(Data.UbisoftName ?? Data.AccountName);
         UiMap.ApplyLive(Shell.Live, match);
         Shell.Live.IsSample = true;
-        Shell.Live.Playlist = "Ranked";
-        Shell.Live.Map = "Clubhouse";
-        Shell.Live.HasMap = MapThumbnails.Key("Clubhouse") is not null;
+        Shell.Live.Playlist = match.Playlist ?? "Ranked";
+        Shell.Live.Map = match.Map ?? "Clubhouse";
+        Shell.Live.HasMap = MapThumbnails.Key(Shell.Live.Map) is not null;
         Shell.Live.Status = "Sample Ranked lobby. Scan a match to replace it.";
         Shell.Live.Loading = false;
         if (Shell.Live.TeamB.Count > 0)
@@ -555,8 +581,11 @@ public sealed class AppSession : IDisposable
         return string.IsNullOrWhiteSpace(text) ? "Lobby lookup failed." : text;
     }
 
+    readonly PresenceBackoff _presenceBackoff = new();
+
     async Task PresenceAsync()
     {
+        if (!_presenceBackoff.ShouldPoll) return;
         try
         {
             var snap = await Data.PresenceAsync(_life.Token);
@@ -569,7 +598,16 @@ public sealed class AppSession : IDisposable
             if (p.AutoShowOnMatch && inMatch) Ui(() => ShowOverlay());
             if (ended) _ = CheckRollbacksAsync();
         }
-        catch (Exception ex) { AppLog.Write("Presence: " + ex.Message); }
+        catch (Exception ex)
+        {
+            if (_presenceBackoff.NoteFailure(ex.Message))
+            {
+                _presence?.Change(Timeout.Infinite, Timeout.Infinite);
+                AppLog.Write("Presence: Ubisoft returned 405. Presence polling stopped for this session.");
+                return;
+            }
+            AppLog.Write("Presence: " + ex.Message);
+        }
     }
 
     void BackToLogin()
