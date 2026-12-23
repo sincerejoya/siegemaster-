@@ -30,6 +30,12 @@ public static class ReleaseNotes
             "Ranked matches can read each player's rank icon from the Tab scoreboard.",
             "If Ubisoft asks you to sign in again, Settings will say so.",
         ],
+        ["0.2.15"] =
+        [
+            "Arm next scan waits until you press Tab in Rainbow Six Siege.",
+            "Click the button again to cancel.",
+            "A Tab press outside Siege is ignored, and the scan stays armed.",
+        ],
     };
 
     public static string Normalize(string? version) =>

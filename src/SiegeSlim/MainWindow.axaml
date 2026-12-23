@@ -37,7 +37,7 @@
             <Button Classes="arm" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Arm a one-shot Tab scan for the next lobby">
               <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                 <Ellipse Width="7" Height="7" Fill="#6FE3FF"/>
-                <TextBlock Text="Arm next scan" FontSize="13" FontWeight="SemiBold" Foreground="#E9FBFF" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Live.ArmScanLabel}" FontSize="13" FontWeight="SemiBold" Foreground="#E9FBFF" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
             <Panel>

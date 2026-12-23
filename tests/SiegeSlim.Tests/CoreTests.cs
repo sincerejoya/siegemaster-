@@ -592,7 +592,7 @@ public class MatchScanTests
         Assert.Equal("Siege running — waiting for match", scan.Status);
         scan.ArmNextTab();
         scan.NoteForeground(true, T(0));
-        Assert.Equal("In match — press Tab to scan", scan.Status);
+        Assert.Equal("Armed · Press Tab in Siege", scan.Status);
         Assert.True(scan.TryConsumeTab(T(800)));
         scan.MarkScanned();
         Assert.False(scan.TryConsumeTab(T(2000)));
@@ -611,10 +611,10 @@ public class MatchScanTests
         scan.NoteModifiers(false, pressed);
         Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(200)));
         scan.NoteForeground(false, pressed);
+        Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(400)));
         scan.NoteForeground(true, pressed.AddMilliseconds(400));
         scan.NoteModifiers(false, pressed);
-        Assert.False(scan.TryConsumeTab(pressed.AddMilliseconds(800)));
-        Assert.True(scan.TryConsumeTab(pressed.AddMilliseconds(400 + 700)));
+        Assert.True(scan.TryConsumeTab(pressed.AddMilliseconds(800)));
         Assert.True(scan.Scanning);
         Assert.False(scan.Scanned);
     }
@@ -2150,6 +2150,73 @@ public class Release0214Tests
 
         var blank = new byte[24 * 24 * 3];
         Assert.Null(RankIconMatcher.Match(blank, 24, 24, templates));
+    }
+}
+
+public class Release0215Tests
+{
+    [Fact]
+    public void Arming_does_not_request_a_scan()
+    {
+        var gate = new TabArmGate();
+        Assert.True(gate.Toggle(tabIsDownNow: false));
+        Assert.True(gate.Armed);
+        Assert.Equal(0, gate.ScanRequests);
+        Assert.False(gate.Observe(siegeForeground: true, tabIsDownNow: false));
+        Assert.Equal(0, gate.ScanRequests);
+    }
+
+    [Fact]
+    public void Tab_outside_siege_stays_armed_and_does_not_scan()
+    {
+        var gate = new TabArmGate();
+        gate.Arm(tabIsDownNow: false);
+        Assert.False(gate.Observe(siegeForeground: false, tabIsDownNow: true));
+        Assert.True(gate.Armed);
+        Assert.Equal(0, gate.ScanRequests);
+        Assert.False(gate.Observe(siegeForeground: false, tabIsDownNow: false));
+        Assert.True(gate.Armed);
+    }
+
+    [Fact]
+    public void Stale_tab_at_arm_time_does_not_scan_until_a_fresh_press_in_siege()
+    {
+        var gate = new TabArmGate();
+        gate.Arm(tabIsDownNow: true);
+        Assert.False(gate.Observe(siegeForeground: true, tabIsDownNow: true));
+        Assert.Equal(0, gate.ScanRequests);
+        Assert.False(gate.Observe(siegeForeground: true, tabIsDownNow: false));
+        Assert.True(gate.Observe(siegeForeground: true, tabIsDownNow: true));
+        Assert.Equal(1, gate.ScanRequests);
+        Assert.True(gate.Armed);
+    }
+
+    [Fact]
+    public void Clicking_while_armed_cancels()
+    {
+        var gate = new TabArmGate();
+        Assert.True(gate.Toggle(false));
+        Assert.False(gate.Toggle(false));
+        Assert.False(gate.Armed);
+        Assert.False(gate.Observe(siegeForeground: true, tabIsDownNow: true));
+        Assert.Equal(0, gate.ScanRequests);
+    }
+
+    [Fact]
+    public void Patch_notes_for_0215_describe_waiting_for_tab_in_siege()
+    {
+        var notes = ReleaseNotes.For("0.2.15");
+        Assert.Contains(notes, line => line.Contains("Arm next scan", StringComparison.Ordinal));
+        Assert.Contains(notes, line => line.Contains("Tab", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Siege_window_matches_process_or_title()
+    {
+        Assert.True(MatchScanController.IsSiegeWindow("RainbowSix_Vulkan", null));
+        Assert.True(MatchScanController.IsSiegeWindow("RainbowSix_BE", null));
+        Assert.True(MatchScanController.IsSiegeWindow("unknown", "Rainbow Six"));
+        Assert.False(MatchScanController.IsSiegeWindow("notepad", "Untitled"));
     }
 }
 

@@ -18,6 +18,7 @@ public sealed class MatchTabWatch : IDisposable
     public event Action? Changed;
     public event Action<string>? ReplayReady;
     public bool TabHeld { get; private set; }
+    public TabArmGate Gate { get; } = new();
     string? _replayStamp;
 
     public MatchTabWatch(MatchScanController scan)
@@ -27,6 +28,18 @@ public sealed class MatchTabWatch : IDisposable
     }
 
     public void Dispose() => _timer.Dispose();
+
+    public bool ToggleArm()
+    {
+        var down = OperatingSystem.IsWindows() && TabDown();
+        var armed = Gate.Toggle(down);
+        if (armed) _scan.ArmNextTab();
+        else _scan.CancelArm();
+        _tabDown = down;
+        return armed;
+    }
+
+    public bool TabIsDown() => OperatingSystem.IsWindows() && TabDown();
 
     void Tick()
     {
@@ -67,17 +80,32 @@ public sealed class MatchTabWatch : IDisposable
         }
         var tab = Down(0x09);
         TabHeld = tab;
+        var siege = SiegeIsForeground();
+        if (Gate.Armed)
+        {
+            var armedMods = Down(0x12) || Down(0x11) || Down(0x5B) || Down(0x5C) || Down(0xA4) || Down(0xA5);
+            _scan.NoteModifiers(armedMods, now);
+            _scan.NoteForeground(siege, now);
+            if (Gate.Observe(siege, tab) && _scan.TryConsumeTab(now))
+            {
+                AppLog.Write("Scan triggered (tab)");
+                ScanRequested?.Invoke();
+            }
+            _tabDown = tab;
+            return;
+        }
         if (!_scan.Armed && !_scan.Scanning)
         {
             _tabDown = tab;
+            Gate.Observe(siege, tab);
             return;
         }
         var mods = Down(0x12) || Down(0x11) || Down(0x5B) || Down(0x5C) || Down(0xA4) || Down(0xA5);
         _scan.NoteModifiers(mods, now);
-        _scan.NoteForeground(SiegeIsForeground(), now);
+        _scan.NoteForeground(siege, now);
         var edge = tab && !_tabDown;
         _tabDown = tab;
-        if (edge && _scan.TryConsumeTab(now))
+        if (edge && siege && _scan.TryConsumeTab(now))
         {
             AppLog.Write("Scan triggered (tab)");
             ScanRequested?.Invoke();
@@ -86,6 +114,9 @@ public sealed class MatchTabWatch : IDisposable
 
     [SupportedOSPlatform("windows")]
     static bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+    [SupportedOSPlatform("windows")]
+    static bool TabDown() => Down(0x09);
 
     [SupportedOSPlatform("windows")]
     static bool SiegeIsForeground()
@@ -97,7 +128,9 @@ public sealed class MatchTabWatch : IDisposable
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById((int)pid);
-            return MatchScanController.IsSiegeProcess(process.ProcessName);
+            var title = new System.Text.StringBuilder(256);
+            _ = GetWindowText(hwnd, title, title.Capacity);
+            return MatchScanController.IsSiegeWindow(process.ProcessName, title.ToString());
         }
         catch (Exception)
         {
@@ -111,4 +144,6 @@ public sealed class MatchTabWatch : IDisposable
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
     [SupportedOSPlatform("windows")]
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
 }
