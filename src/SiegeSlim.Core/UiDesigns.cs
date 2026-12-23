@@ -9,12 +9,12 @@ public static class UiDesigns
     public static string Normalize(string? id)
     {
         var text = (id ?? "").Trim();
-        if (text.Length == 0) return MinimalStealth;
+        if (text.Length == 0) return TacticalGlass;
         if (EqualsId(text, EsportsBroadcast) || EqualsId(text, "esports-broadcast") || EqualsId(text, "esports") || EqualsId(text, "broadcast"))
             return EsportsBroadcast;
         if (EqualsId(text, MinimalStealth) || EqualsId(text, "minimal-stealth") || EqualsId(text, "stealth") || EqualsId(text, "minimal"))
             return MinimalStealth;
-        return MinimalStealth;
+        return TacticalGlass;
     }
 
     public static string DisplayName(string? id) => Normalize(id) switch

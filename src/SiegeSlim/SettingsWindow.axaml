@@ -6,16 +6,16 @@
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
         Width="860" Height="640"
         Background="{DynamicResource Skin.Window}"
-        TransparencyBackgroundFallback="Transparent"
+        TransparencyBackgroundFallback="#0C1018"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="40">
-  <Border Background="{DynamicResource Skin.Root}">
+  <Border Background="{DynamicResource Skin.Root}" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="16" ClipToBounds="True">
   <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
     <controls:WindowCaption Title="Settings"/>
     <Grid Grid.Row="1" ColumnDefinitions="180,*">
-      <Border Background="{DynamicResource Skin.Nav}" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,1,0" Padding="12,16">
+      <Border Background="#0AFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0" Padding="12,16">
         <StackPanel Spacing="4">
           <Button Classes="nav" Content="Account" Command="{Binding ShowSectionCommand}" CommandParameter="Account" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Account}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Account}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
           <Button Classes="nav" Content="Appearance" Command="{Binding ShowSectionCommand}" CommandParameter="Appearance" Background="{Binding Section, Converter={StaticResource NavBg}, ConverterParameter=Appearance}" Foreground="{Binding Section, Converter={StaticResource NavFg}, ConverterParameter=Appearance}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>

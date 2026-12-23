@@ -27,8 +27,8 @@ public sealed class NavBrushConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var on = string.Equals(value as string, parameter as string, StringComparison.Ordinal);
-        if (Background) return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentSoftHex : "#00000000"));
-        return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentHex : "#C8D0D8"));
+        if (Background) return new SolidColorBrush(Color.Parse(on ? "#14FFFFFF" : "#00000000"));
+        return new SolidColorBrush(Color.Parse(on ? "#FFFFFF" : "#A7B1BF"));
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
@@ -40,7 +40,7 @@ public sealed class NavLineConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var on = string.Equals(value as string, parameter as string, StringComparison.Ordinal);
-        return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentHex : "#00000000"));
+        return new SolidColorBrush(Color.Parse(on ? "#12FFFFFF" : "#00000000"));
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

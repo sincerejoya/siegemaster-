@@ -4,7 +4,7 @@
              x:Class="SiegeSlim.Controls.AppearancePanel">
   <StackPanel Spacing="12">
     <TextBlock Text="Appearance" FontSize="18" FontWeight="SemiBold"/>
-    <TextBlock Text="Minimal Stealth" Classes="muted"/>
+    <TextBlock Text="Tactical Glass" Classes="muted"/>
     <TextBlock Text="Color" Classes="muted"/>
     <WrapPanel Orientation="Horizontal">
       <Button Classes="chip" Content="Tactical Carbon" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="tactical" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=tactical}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=tactical}"/>

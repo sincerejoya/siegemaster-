@@ -5,20 +5,20 @@
         x:Class="SiegeSlim.OverlayWindow"
         Title="SiegeMaster scoreboard"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
-        Width="760" Height="520"
+        Width="760" Height="540"
         MinWidth="680" MinHeight="460"
         Background="{DynamicResource Skin.Window}"
-        TransparencyBackgroundFallback="Transparent"
+        TransparencyBackgroundFallback="#0C1018"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
         ShowInTaskbar="False"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
-        ExtendClientAreaTitleBarHeightHint="40">
-  <Border Background="{DynamicResource Skin.Root}">
+        ExtendClientAreaTitleBarHeightHint="52">
+  <Border Background="{DynamicResource Skin.Root}" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="16" ClipToBounds="True">
     <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
-      <controls:WindowCaption Title="Scoreboard" Subtitle="Alt+X toggles this window · not drawn inside the game"/>
-      <v:LiveMatchView Grid.Row="1" Margin="{DynamicResource Design.ViewMargin}" Compact="True" DataContext="{Binding Live}"/>
+      <controls:WindowCaption Title="Scoreboard" Subtitle="Alt+X toggles this window"/>
+      <v:LiveMatchView Grid.Row="1" Compact="True" DataContext="{Binding Live}"/>
     </Grid>
   </Border>
 </Window>

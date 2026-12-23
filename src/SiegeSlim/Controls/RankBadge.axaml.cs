@@ -47,7 +47,6 @@ public partial class RankBadge : UserControl
         if (mark.Place is int place)
         {
             Pill.IsVisible = true;
-            Pill.Background = new SolidColorBrush(ParseHex(Color));
             PlaceText.Text = "#" + place;
         }
         else
@@ -68,11 +67,5 @@ public partial class RankBadge : UserControl
         }
         Emblems[file] = loaded;
         return loaded;
-    }
-
-    static Avalonia.Media.Color ParseHex(string? hex)
-    {
-        try { return string.IsNullOrWhiteSpace(hex) ? Avalonia.Media.Color.Parse("#8b8d93") : Avalonia.Media.Color.Parse(hex); }
-        catch (FormatException) { return Avalonia.Media.Color.Parse("#8b8d93"); }
     }
 }

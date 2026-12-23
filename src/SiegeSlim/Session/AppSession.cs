@@ -170,7 +170,8 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
-        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, p.SkinOpacity, p.UiDesign);
+        var opacity = p.SkinOpacity < 0 || p.SkinOpacity >= 99.5 ? SkinTheme.GlassOpacity : p.SkinOpacity;
+        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, opacity, UiDesigns.TacticalGlass);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Settings.ReduceMotion = p.ReduceMotion;
         Settings.Lightweight = p.LiveLightweight;
@@ -626,6 +627,7 @@ public sealed class AppSession : IDisposable
         Settings.SkinName = look.SkinName;
         if (save) Data.SavePreferences();
         Shell.Refresh();
+        Shell.Live.Refresh();
         Settings.Refresh();
     }
 
