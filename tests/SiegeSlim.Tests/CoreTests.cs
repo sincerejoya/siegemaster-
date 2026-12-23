@@ -1446,10 +1446,10 @@ public class LiveMatchFixTests
 public class UiDesignAndUpdateTests
 {
     [Theory]
-    [InlineData(null, "TacticalGlass")]
+    [InlineData(null, "MinimalStealth")]
     [InlineData("esports-broadcast", "EsportsBroadcast")]
     [InlineData("MinimalStealth", "MinimalStealth")]
-    [InlineData("unknown", "TacticalGlass")]
+    [InlineData("unknown", "MinimalStealth")]
     public void Ui_design_ids_normalize(string? input, string expected) =>
         Assert.Equal(expected, UiDesigns.Normalize(input));
 
@@ -1462,8 +1462,8 @@ public class UiDesignAndUpdateTests
         Assert.Equal(expected, UiDesigns.ClampOpacity(input));
 
     [Theory]
-    [InlineData("1.24", "#3DCC7A")]
-    [InlineData("0.82", "#F07178")]
+    [InlineData("1.24", "#34D399")]
+    [InlineData("0.82", "#FB7185")]
     [InlineData("—", "#F8FAFC")]
     public void Kd_tones_mark_standout_values(string text, string color) =>
         Assert.Equal(color, StatTone.Kd(text));
@@ -1489,5 +1489,64 @@ public class UiDesignAndUpdateTests
         Assert.Equal(1, store.UnreadNotices("local"));
         store.MarkNoticesSeen("local");
         Assert.Equal(0, store.UnreadNotices("local"));
+    }
+}
+
+public class ScoreboardLayoutTests
+{
+    [Fact]
+    public void Header_and_footer_never_become_player_rows()
+    {
+        var lines = new List<OcrLine>
+        {
+            new("SECURE AREA", 0.40, 0.16, 0.18, 0.03),
+            new("FAVELA", 0.42, 0.22, 0.12, 0.03),
+            new("jumpmaster-", 0.30, 0.31, 0.14, 0.02),
+            new("Larrydablobfish", 0.30, 0.36, 0.16, 0.02),
+            new("ofc.johnnolan", 0.30, 0.50, 0.14, 0.02),
+            new("Click to interact", 0.40, 0.86, 0.18, 0.02),
+        };
+        var scan = ScoreboardLayout.Read(lines);
+        Assert.Equal("Favela", scan.Map);
+        Assert.Equal("Secure Area", scan.Mode);
+        Assert.Equal("Quick Match", scan.Playlist);
+        Assert.Equal("jumpmaster-", scan.Names[0]);
+        Assert.Equal("Larrydablobfish", scan.Names[1]);
+        Assert.Equal("ofc.johnnolan", scan.Names[4]);
+        Assert.DoesNotContain("SECURE AREA", scan.Names);
+        Assert.DoesNotContain("FAVELA", scan.Names);
+        Assert.DoesNotContain("A.Rei", scan.Names);
+        Assert.Equal(3, scan.Names.Take(5).Count(name => name != "?"));
+        Assert.All(scan.Names.Skip(5), name => Assert.Equal("?", name));
+    }
+
+    [Fact]
+    public void Rows_bucket_into_your_team_then_enemy_team()
+    {
+        var lines = new List<OcrLine>();
+        for (var i = 0; i < 5; i++)
+            lines.Add(new("ally" + i, 0.31, ScoreboardLayout.YourCenters[i] - 0.01, 0.12, 0.02));
+        for (var i = 0; i < 5; i++)
+            lines.Add(new("foe" + i, 0.31, ScoreboardLayout.EnemyCenters[i] - 0.01, 0.12, 0.02));
+        var scan = ScoreboardLayout.Read(lines);
+        Assert.Equal(["ally0", "ally1", "ally2", "ally3", "ally4", "foe0", "foe1", "foe2", "foe3", "foe4"], scan.Names);
+    }
+
+    [Fact]
+    public void Glyph_noise_is_stripped_before_the_username()
+    {
+        Assert.Equal("xXRed-CloudXx", ScoreboardText.PlayerName("© xXRed-CloudXx"));
+        Assert.Null(ScoreboardText.PlayerName("YOUR TEAM"));
+        Assert.Null(ScoreboardText.PlayerName("128"));
+    }
+
+    [Fact]
+    public void Ocr_variants_swap_0_O_and_1_I_l()
+    {
+        var variants = ScoreboardText.OcrVariants("Out0f1t");
+        Assert.Contains("Out0f1t", variants);
+        Assert.Contains("OutOf1t", variants);
+        Assert.Contains("Out0fIt", variants);
+        Assert.Contains("OutOfIt", variants);
     }
 }

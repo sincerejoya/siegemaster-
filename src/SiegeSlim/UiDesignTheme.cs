@@ -8,7 +8,7 @@ namespace SiegeSlim;
 
 public static class UiDesignTheme
 {
-    public static string Current { get; private set; } = UiDesigns.TacticalGlass;
+    public static string Current { get; private set; } = UiDesigns.MinimalStealth;
     public static bool IsGlass => Current == UiDesigns.TacticalGlass;
     public static bool IsEsports => Current == UiDesigns.EsportsBroadcast;
     public static bool IsStealth => Current == UiDesigns.MinimalStealth;

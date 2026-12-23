@@ -36,7 +36,7 @@ public sealed class AppPreferences
     public bool HistoryImportDismissed { get; set; }
     public string HistoryImportFolder { get; set; } = "";
     public string Skin { get; set; } = "tactical";
-    public string UiDesign { get; set; } = "TacticalGlass";
+    public string UiDesign { get; set; } = "MinimalStealth";
     public double SkinHue { get; set; } = -1;
     public double SkinGlow { get; set; } = -1;
     public double SkinOpacity { get; set; } = -1;

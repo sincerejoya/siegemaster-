@@ -295,14 +295,14 @@ public sealed class AppSession : IDisposable
             PublishScan();
             return;
         }
-        var names = await ReadScoreboardNamesAsync();
-        if (names.Count == 0 && _tabs.TabHeld)
+        var scan = await ReadScoreboardAsync();
+        if (scan.Names.All(name => name is "?" or "") && _tabs.TabHeld)
         {
             try { await Task.Delay(100, _life.Token); }
             catch (OperationCanceledException) { return; }
-            names = await ReadScoreboardNamesAsync();
+            scan = await ReadScoreboardAsync();
         }
-        if (names.Count == 0)
+        if (scan.Names.All(name => name is "?" or ""))
         {
             _scan.FailScan();
             Shell.Live.Status = "No scoreboard read — hold Tab a moment (use Borderless)";
@@ -310,31 +310,33 @@ public sealed class AppSession : IDisposable
             PublishScan();
             return;
         }
-        await FillNames(names, "ocr");
+        await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map);
         _scan.MarkScanned();
         PublishScan();
     }
 
-    async Task<IReadOnlyList<string>> ReadScoreboardNamesAsync()
+    async Task<ScoreboardScan> ReadScoreboardAsync()
     {
-        if (!OperatingSystem.IsWindows()) return [];
+        if (!OperatingSystem.IsWindows()) return new ScoreboardScan();
         byte[]? png;
         try { png = DesktopCapture.CaptureScoreboardPng(); }
         catch (Exception ex)
         {
             AppLog.Write("Capture: " + ex.Message);
-            return [];
+            return new ScoreboardScan();
         }
-        if (png is null) return [];
+        if (png is null) return new ScoreboardScan();
         try
         {
+            var lines = await _ocr.ReadLinesAsync(png, _life.Token);
+            if (lines.Count > 0) return ScoreboardLayout.Read(lines);
             var text = await _ocr.ReadAsync(png, _life.Token);
-            return ScoreboardText.ExtractNames(text);
+            return ScoreboardLayout.ReadText(text);
         }
         catch (Exception ex)
         {
             AppLog.Write("OCR: " + ex.Message);
-            return [];
+            return new ScoreboardScan();
         }
     }
 
@@ -347,13 +349,7 @@ public sealed class AppSession : IDisposable
         var enemy = lobby.Players.Where(p => p.TeamIndex != selfTeam).Select(p => p.Username).ToList();
         var names = yours.Concat(enemy).Take(10).ToList();
         if (names.Count == 0) return;
-        await FillNames(names, "replay");
-        if (!string.IsNullOrWhiteSpace(lobby.Map))
-        {
-            Shell.Live.Map = lobby.Map;
-            Shell.Live.HasMap = MapThumbnails.Key(lobby.Map) is not null;
-        }
-        if (!string.IsNullOrWhiteSpace(lobby.Playlist)) Shell.Live.Playlist = lobby.Playlist;
+        await FillNames(names, "replay", lobby.Playlist, lobby.Map);
         ApplyReplayStats(lobby);
         Shell.Live.Status = "Replay · " + lobby.TeamScore0 + "-" + lobby.TeamScore1;
         Shell.Live.Refresh();
@@ -451,7 +447,7 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
-    async Task FillNames(IReadOnlyList<string> names, string source)
+    async Task FillNames(IReadOnlyList<string> names, string source, string? playlist = null, string? map = null)
     {
         var gen = Interlocked.Increment(ref _lobbyGen);
         _lobbyCts?.Cancel();
@@ -459,13 +455,21 @@ public sealed class AppSession : IDisposable
         var ct = _lobbyCts.Token;
         ShowPlaceholderLobby(names);
         ShowTab("live");
+        if (!string.IsNullOrWhiteSpace(playlist)) Shell.Live.Playlist = playlist;
+        if (!string.IsNullOrWhiteSpace(map))
+        {
+            Shell.Live.Map = map;
+            Shell.Live.HasMap = MapThumbnails.Key(map) is not null;
+        }
         Shell.Live.Loading = true;
         Shell.Live.StatusLabel = "Scanning…";
         Shell.Live.Refresh();
         Shell.Refresh();
         try
         {
-            var match = await Data.LookupNamesAsync(names, source, ct, Shell.Live.Platform);
+            var match = await Data.LookupNamesAsync(names, source, ct, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
+            if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
+            if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
             StampLive();

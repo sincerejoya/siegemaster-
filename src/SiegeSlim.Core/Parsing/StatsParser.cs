@@ -508,7 +508,7 @@ public static class StatsParser
         });
     }
 
-    public static LiveRow RowFromProfile(PlayerHeader? header, string name, bool unknown, IReadOnlyList<OperatorStat>? ops = null)
+    public static LiveRow RowFromProfile(PlayerHeader? header, string name, bool unknown, IReadOnlyList<OperatorStat>? ops = null, string? playlist = null)
     {
         if (unknown || header is null || header.Hidden)
         {
@@ -528,7 +528,7 @@ public static class StatsParser
                 ReputationUrl = "https://reputation.gg/",
             };
         }
-        var ranked = header.Ranked;
+        var ranked = header.RatesFor(playlist);
         var atk = (ops ?? []).Where(o => o.Side == "attack").Take(2).ToList();
         var def = (ops ?? []).Where(o => o.Side == "defense").Take(2).ToList();
         return new LiveRow

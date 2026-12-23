@@ -12,6 +12,9 @@ public static class ScoreboardText
         "victory", "defeat", "draw", "mvp", "ace", "clutch", "plant", "defuse",
         "reinforcement", "drone", "menu", "settings", "report", "mute", "vote",
         "surrender", "friendly", "fire", "bomb", "secure", "hostage", "rank", "level",
+        "area", "favela", "bank", "border", "chalet", "clubhouse", "coastline", "consulate",
+        "oregon", "kanal", "kafe", "house", "plane", "skyscraper", "villa", "theme",
+        "interact", "click", "matchid", "yourteam", "enemyteam",
         "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion",
         "flex", "solo", "duo", "kd", "kpm", "hs", "wr", "rp", "pc", "psn", "xbox",
     };
@@ -23,6 +26,51 @@ public static class ScoreboardText
         return Dedupe(parts.Select(Clean));
     }
 
+    public static string? PlayerName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var cleaned = StripGlyphs(raw);
+        var tokens = cleaned.Split([' ', '\t', '|', '·'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Clean)
+            .Where(IsName)
+            .ToList();
+        if (tokens.Count == 0) return null;
+        return tokens.OrderByDescending(token => token.Length).First();
+    }
+
+    public static string StripGlyphs(string text)
+    {
+        var start = 0;
+        while (start < text.Length && !char.IsLetterOrDigit(text[start]) && text[start] is not '.' and not '_' and not '-')
+            start++;
+        return text[start..].Trim();
+    }
+
+    public static IReadOnlyList<string> OcrVariants(string? name)
+    {
+        var source = (name ?? "").Trim();
+        if (source.Length == 0) return [];
+        var variants = new HashSet<string>(StringComparer.Ordinal) { source };
+        void Flip(char from, char to)
+        {
+            foreach (var current in variants.ToList())
+            {
+                if (variants.Count >= 16) return;
+                if (!current.Contains(from)) continue;
+                variants.Add(current.Replace(from, to));
+            }
+        }
+        Flip('0', 'O');
+        Flip('O', '0');
+        Flip('o', '0');
+        Flip('1', 'I');
+        Flip('1', 'l');
+        Flip('I', '1');
+        Flip('l', '1');
+        Flip('i', '1');
+        return variants.ToList();
+    }
+
     public static IReadOnlyList<string> ExtractNames(string? ocr)
     {
         if (string.IsNullOrWhiteSpace(ocr)) return [];
@@ -30,7 +78,7 @@ public static class ScoreboardText
         var extra = new List<string>();
         foreach (var rawLine in ocr.Split('\n'))
         {
-            var line = rawLine.Trim();
+            var line = StripGlyphs(rawLine.Trim());
             if (line.Length == 0) continue;
             var tokens = line.Split([' ', '\t', '|', '·'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(Clean)

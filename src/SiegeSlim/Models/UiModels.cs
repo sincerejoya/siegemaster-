@@ -38,6 +38,11 @@ public sealed class LiveModel : UiObject
     public string Playlist { get; set; } = "Quick Match";
     public string Map { get; set; } = "";
     public bool HasMap { get; set; }
+    public string ModeBadge =>
+        string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
+        : string.IsNullOrWhiteSpace(Map) ? Playlist
+        : string.IsNullOrWhiteSpace(Playlist) ? Map
+        : Playlist + " · " + Map;
     public string StatsMode { get; set; } = "lifetime";
     public string StatusLabel { get; set; } = "Ready";
     public string MatchNote { get; set; } = "";
@@ -185,7 +190,7 @@ public sealed class AppearanceModel : UiObject
 {
     bool _quiet;
     string _skin = "tactical";
-    string _design = UiDesigns.TacticalGlass;
+    string _design = UiDesigns.MinimalStealth;
     double _hue = 199;
     double _glow = 62;
     double _opacity = 100;
@@ -302,7 +307,7 @@ public sealed class AppearanceModel : UiObject
     {
         _quiet = true;
         _skin = SkinTheme.Normalize(skin);
-        _design = UiDesigns.Normalize(design);
+        _design = UiDesigns.MinimalStealth;
         var defaults = SkinTheme.DefaultFor(_skin);
         _hue = hue < 0 ? defaults.Hue : Math.Clamp(hue, 0, 360);
         _glow = glow < 0 ? defaults.Glow : Math.Clamp(glow, 0, 100);
@@ -324,7 +329,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.5";
+    public string Version { get; set; } = "0.2.6";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

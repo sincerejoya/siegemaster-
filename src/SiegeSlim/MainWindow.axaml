@@ -4,7 +4,8 @@
         x:Class="SiegeSlim.MainWindow"
         Title="SiegeMaster"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
-        Width="1280" Height="800"
+        Width="1120" Height="700"
+        MinWidth="980" MinHeight="640"
         Background="{DynamicResource Skin.Window}"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
@@ -12,14 +13,14 @@
         ExtendClientAreaTitleBarHeightHint="40">
   <Border Background="{DynamicResource Skin.Root}">
     <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
-      <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.CardBorder}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
+      <Border x:Name="Chrome" Grid.Row="0" Classes="nav" Padding="0" BorderBrush="{DynamicResource Skin.RowLine}" BorderThickness="0,0,0,1" PointerPressed="ChromePointerPressed" SizeChanged="ChromeSized">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,8,0" VerticalAlignment="Center">
-            <Button Classes="logobtn" Command="{Binding ShowSeasonCommand}" ToolTip.Tip="Current Season Stats">
+            <Button Classes="logobtn" Command="{Binding ShowSeasonCommand}" Click="OpenHome" Cursor="Hand" ToolTip.Tip="Current Season Stats" Width="28" Height="28">
               <Image Width="18" Height="18" VerticalAlignment="Center" Source="avares://SiegeSlim/Assets/siegemaster.png"/>
             </Button>
-            <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}" BorderBrush="{Binding Nav, Converter={StaticResource NavLine}, ConverterParameter=live}"/>
-            <Button Classes="chip" Content="{Binding Appearance.ArmScanLabel}" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Arm a one-shot Tab scan for the next lobby"/>
+            <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
+            <Button Classes="chip" Content="Arm scan" Command="{Binding Live.ArmTabCommand}" ToolTip.Tip="Arm a one-shot Tab scan for the next lobby"/>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
             <Panel>
@@ -51,24 +52,26 @@
           </StackPanel>
         </Grid>
       </Border>
-      <DockPanel Grid.Row="1">
-        <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
-          </Grid>
-        </Border>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
-          <Grid ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
-            <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
-          </Grid>
-        </Border>
-        <v:LiveMatchView Margin="{DynamicResource Design.ViewMargin}" DataContext="{Binding Live}" IsVisible="{Binding ShowLive}"/>
-        <v:NotificationsView Margin="{DynamicResource Design.ViewMargin}" DataContext="{Binding Notifications}" IsVisible="{Binding ShowNotifications}"/>
-        <v:SeasonStatsView Margin="{DynamicResource Design.ViewMargin}" DataContext="{Binding Season}" IsVisible="{Binding ShowSeason}"/>
-      </DockPanel>
+      <Grid Grid.Row="1">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" IsVisible="{Binding SourceNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding SourceNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Classes="chip" Content="Sign in with Ubisoft" Command="{Binding OpenLoginCommand}" Margin="12,0,0,0"/>
+            </Grid>
+          </Border>
+          <Border DockPanel.Dock="Top" IsVisible="{Binding UpdateNoticeVisible}" Background="{DynamicResource Skin.AccentSoft}" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Text="{Binding UpdateNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Classes="chip" Content="Update &amp; restart" Command="{Binding ApplyUpdateCommand}" Margin="12,0,0,0"/>
+              <Button Grid.Column="2" Classes="nav" Content="Later" Command="{Binding DismissUpdateCommand}" Margin="4,0,0,0"/>
+            </Grid>
+          </Border>
+          <v:SeasonStatsView Margin="14,10" DataContext="{Binding Season}" IsVisible="{Binding ShowSeason}"/>
+          <v:LiveMatchView Margin="14,10" DataContext="{Binding Live}" IsVisible="{Binding ShowLive}"/>
+          <v:NotificationsView Margin="14,10" DataContext="{Binding Notifications}" IsVisible="{Binding ShowNotifications}"/>
+        </DockPanel>
+      </Grid>
     </Grid>
   </Border>
 </Window>

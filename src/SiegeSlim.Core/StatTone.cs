@@ -5,8 +5,8 @@ namespace SiegeSlim.Core;
 public static class StatTone
 {
     public const string Neutral = "#F8FAFC";
-    public const string Good = "#3DCC7A";
-    public const string Bad = "#F07178";
+    public const string Good = "#34D399";
+    public const string Bad = "#FB7185";
 
     public static string Kd(string? text)
     {

@@ -33,7 +33,7 @@ public interface ISiegeData
     Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct);
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
-    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc");
+    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null);
     Task<PresenceSnapshot> PresenceAsync(CancellationToken ct);
     Task RequestUpdateAsync(string profileId, CancellationToken ct);
     Task SignInAsync(string email, string password, CancellationToken ct);
@@ -662,7 +662,7 @@ public sealed class SiegeData : ISiegeData
         return names.Count == 0 ? null : await LookupNamesAsync(names, "local", ct).ConfigureAwait(false);
     }
 
-    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc")
+    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null)
     {
         var platformType = PlatformType(platform);
         var known = _store.AllPlayers()
@@ -678,7 +678,13 @@ public sealed class SiegeData : ISiegeData
             {
                 using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 batch.CancelAfter(TimeSpan.FromSeconds(8));
-                var found = await _ubi.LookupNamesAsync(session, observed, platformType, batch.Token).ConfigureAwait(false);
+                var queries = observed
+                    .SelectMany(ScoreboardText.OcrVariants)
+                    .Where(name => name.Length > 0 && name != "?")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Take(40)
+                    .ToList();
+                var found = await _ubi.LookupNamesAsync(session, queries.Count > 0 ? queries : observed, platformType, batch.Token).ConfigureAwait(false);
                 var ids = found.Select(p => p.ProfileId).ToList();
                 var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, batch.Token).ConfigureAwait(false), ids);
                 foreach (var profile in found)
@@ -698,7 +704,7 @@ public sealed class SiegeData : ISiegeData
         var fuzzy = 0;
         foreach (var name in observed)
         {
-            var (row, close) = await ResolveNameAsync(name, known, resolved, platformType, ct).ConfigureAwait(false);
+            var (row, close) = await ResolveNameAsync(name, known, resolved, platformType, playlist, ct).ConfigureAwait(false);
             if (close) fuzzy++;
             rows.Add(row);
         }
@@ -710,7 +716,9 @@ public sealed class SiegeData : ISiegeData
         else if (HasArenyzeKey) status += " Arenyze.";
         if (fuzzy > 0) status += $" {fuzzy} used a close spelling.";
         status += " Paste names if one is wrong.";
-        return StatsParser.FromNames(rows, source, status);
+        var match = StatsParser.FromNames(rows, source, status);
+        match.Playlist = playlist ?? match.Playlist;
+        return match;
     }
 
     async Task EnrichHeadersAsync(UbiSession session, List<UbiProfileRef> found, Dictionary<string, PlayerHeader> resolved, IReadOnlyList<SkillBoard> current, CancellationToken ct)
@@ -748,13 +756,18 @@ public sealed class SiegeData : ISiegeData
         }
     }
 
-    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string platformType, CancellationToken ct)
+    async Task<(LiveRow Row, bool Fuzzy)> ResolveNameAsync(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string platformType, string? playlist, CancellationToken ct)
     {
         if (resolved.TryGetValue(observed, out var direct))
-            return (RowAsync(direct), false);
+            return (RowAsync(direct, playlist), false);
+        foreach (var variant in ScoreboardText.OcrVariants(observed))
+        {
+            if (resolved.TryGetValue(variant, out var hit))
+                return (RowAsync(hit, playlist), !variant.Equals(observed, StringComparison.Ordinal));
+        }
         var closeHit = resolved.FirstOrDefault(kv => ScoreboardText.TryMatch(observed, [(kv.Key, kv.Value.ProfileId)], out _, out _, out _));
         if (closeHit.Value is not null && ScoreboardText.TryMatch(observed, [(closeHit.Key, closeHit.Value.ProfileId)], out _, out _, out var closeFuzzy))
-            return (RowAsync(closeHit.Value), closeFuzzy);
+            return (RowAsync(closeHit.Value, playlist), closeFuzzy);
 
         var have = ScoreboardText.TryMatch(observed, known, out var matchedName, out var matchedId, out var fuzzy);
         var query = have ? matchedName : observed;
@@ -767,7 +780,7 @@ public sealed class SiegeData : ISiegeData
                 var json = await _arenyze.ProfileAsync(query, platformType, slow.Token).ConfigureAwait(false);
                 var header = ArenyzeParser.Profile(json);
                 if (header is not null)
-                    return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden), header.ProfileId), fuzzy);
+                    return (CopySelf(StatsParser.RowFromProfile(Remember(header), header.Username, header.Hidden, playlist: playlist), header.ProfileId), fuzzy);
             }
             catch (ApiException) { /* fall through */ }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* optional source timed out */ }
@@ -780,7 +793,7 @@ public sealed class SiegeData : ISiegeData
                 var json = await _cache.GetOrAddAsync("byname:" + query.ToLowerInvariant(), TimeSpan.FromMinutes(10),
                     t => _stats.ProfileByNameAsync("pc", query, t), ct).ConfigureAwait(false);
                 var header = StatsParser.Player(JsonRead.ParseObj(json), cat);
-                return (CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden), header.ProfileId), fuzzy);
+                return (CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId), fuzzy);
             }
             catch (ApiException) { /* name stays unmatched */ }
         }
@@ -789,8 +802,8 @@ public sealed class SiegeData : ISiegeData
         return (NamedUnknown(observed, null), false);
     }
 
-    LiveRow RowAsync(PlayerHeader header) =>
-        CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden), header.ProfileId);
+    LiveRow RowAsync(PlayerHeader header, string? playlist = null) =>
+        CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
 
     static LiveRow NamedUnknown(string name, string? profileId) => new()
     {
