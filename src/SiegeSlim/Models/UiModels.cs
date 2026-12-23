@@ -45,6 +45,13 @@ public sealed class LiveModel : UiObject
     public bool FreeForAll { get; set; }
     public bool ShowTeams => !FreeForAll;
     public List<LivePlayer> Lobby => TeamA.Concat(TeamB).ToList();
+    public int TeamACount => TeamA.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
+    public int TeamBCount => TeamB.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
+    public int LobbyCount => Lobby.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
+    public string TeamACountLabel => TeamACount + (TeamACount == 1 ? " player" : " players");
+    public string TeamBCountLabel => TeamBCount + (TeamBCount == 1 ? " player" : " players");
+    public string LobbyCountLabel => "FREE FOR ALL · " + LobbyCount + (LobbyCount == 1 ? " player" : " players");
+    public string OverlayChip => "Overlay · Glass " + SkinTheme.CurrentOpacity.ToString("0") + "%";
     public string AvgLobby { get; set; } = "";
     public string ModeBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
@@ -83,6 +90,7 @@ public sealed class LivePlayer
 {
     public string Name { get; set; } = "";
     public string ProfileId { get; set; } = "";
+    public bool IsSelf { get; set; }
     public string Url { get; set; } = "";
     public string Flex { get; set; } = "";
     public string FlexColor { get; set; } = "#8b8d93";
@@ -198,10 +206,10 @@ public sealed class AppearanceModel : UiObject
 {
     bool _quiet;
     string _skin = "tactical";
-    string _design = UiDesigns.MinimalStealth;
+    string _design = UiDesigns.TacticalGlass;
     double _hue = 199;
     double _glow = 62;
-    double _opacity = 100;
+    double _opacity = SkinTheme.GlassOpacity;
 
     public AppearanceModel()
     {
@@ -302,9 +310,9 @@ public sealed class AppearanceModel : UiObject
     public string OpacityText => $"{_opacity:0}%";
     public bool DesignEsports => _design == UiDesigns.EsportsBroadcast;
     public bool DesignStealth => _design == UiDesigns.MinimalStealth;
-    public string TeamALabel => DesignEsports ? "YOUR TEAM" : "Your team";
-    public string TeamBLabel => DesignEsports ? "ENEMY TEAM" : "Enemy team";
-    public string ArmScanLabel => DesignStealth ? "Arm scan" : "Arm next scan";
+    public string TeamALabel => "YOUR TEAM";
+    public string TeamBLabel => "ENEMY TEAM";
+    public string ArmScanLabel => "Arm next scan";
     public ICommand SetDesignCommand { get; }
     public ICommand SetSkinCommand { get; }
     public ICommand PresetCommand { get; }
@@ -315,7 +323,7 @@ public sealed class AppearanceModel : UiObject
     {
         _quiet = true;
         _skin = SkinTheme.Normalize(skin);
-        _design = UiDesigns.MinimalStealth;
+        _design = UiDesigns.TacticalGlass;
         var defaults = SkinTheme.DefaultFor(_skin);
         _hue = hue < 0 ? defaults.Hue : Math.Clamp(hue, 0, 360);
         _glow = glow < 0 ? defaults.Glow : Math.Clamp(glow, 0, 100);
@@ -337,7 +345,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.8";
+    public string Version { get; set; } = "0.2.9";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

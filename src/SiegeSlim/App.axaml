@@ -9,119 +9,176 @@
     <conv:NavBrushConverter x:Key="NavBg" Background="True"/>
     <conv:NavBrushConverter x:Key="NavFg" Background="False"/>
     <conv:NavLineConverter x:Key="NavLine"/>
-    <SolidColorBrush x:Key="Skin.Root" Color="#0E1114"/>
-    <SolidColorBrush x:Key="Skin.Window" Color="#0E1114"/>
-    <SolidColorBrush x:Key="Skin.Good" Color="#3DCC7A"/>
-    <SolidColorBrush x:Key="Skin.Bad" Color="#F07178"/>
+    <SolidColorBrush x:Key="Skin.Root" Color="#0C1018"/>
+    <SolidColorBrush x:Key="Skin.Window" Color="#0C1018"/>
+    <SolidColorBrush x:Key="Skin.Good" Color="#34D399"/>
+    <SolidColorBrush x:Key="Skin.Bad" Color="#FB7185"/>
+    <SolidColorBrush x:Key="Glass.Border" Color="#1AFFFFFF"/>
+    <SolidColorBrush x:Key="Glass.Hairline" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="Glass.Card" Color="#06FFFFFF"/>
+    <SolidColorBrush x:Key="Glass.CardBorder" Color="#0FFFFFFF"/>
     <CornerRadius x:Key="Design.CardCornerRadius">12</CornerRadius>
     <Thickness x:Key="Design.CardBorderThickness">1</Thickness>
-    <Thickness x:Key="Design.CardPadding">12</Thickness>
+    <Thickness x:Key="Design.CardPadding">0</Thickness>
     <CornerRadius x:Key="Design.NavCornerRadius">8</CornerRadius>
-    <Thickness x:Key="Design.NavBorderThickness">0</Thickness>
+    <Thickness x:Key="Design.NavBorderThickness">1</Thickness>
     <CornerRadius x:Key="Design.ChipCornerRadius">8</CornerRadius>
-    <x:Double x:Key="Design.TeamStripeWidth">0</x:Double>
+    <x:Double x:Key="Design.TeamStripeWidth">3</x:Double>
     <x:Double x:Key="Design.StatFontSize">14.5</x:Double>
     <FontWeight x:Key="Design.StatFontWeight">SemiBold</FontWeight>
-    <x:Double x:Key="Design.HeaderFontSize">12</x:Double>
-    <FontWeight x:Key="Design.HeaderFontWeight">SemiBold</FontWeight>
-    <x:Double x:Key="Design.HeaderLetterSpacing">0</x:Double>
-    <Thickness x:Key="Design.RowMargin">0,5</Thickness>
-    <Thickness x:Key="Design.ViewMargin">12</Thickness>
-    <SolidColorBrush x:Key="Design.TeamAStripe" Color="#38BDF8"/>
-    <SolidColorBrush x:Key="Design.TeamBStripe" Color="#F59E0B"/>
-    <SolidColorBrush x:Key="Design.Hairline" Color="#33FFFFFF"/>
-    <SolidColorBrush x:Key="Design.CardFill" Color="#14181C"/>
-    <SolidColorBrush x:Key="Design.CardStroke" Color="#2A3340"/>
+    <x:Double x:Key="Design.HeaderFontSize">12.5</x:Double>
+    <FontWeight x:Key="Design.HeaderFontWeight">Bold</FontWeight>
+    <x:Double x:Key="Design.HeaderLetterSpacing">1</x:Double>
+    <Thickness x:Key="Design.RowMargin">0</Thickness>
+    <Thickness x:Key="Design.ViewMargin">0</Thickness>
+    <SolidColorBrush x:Key="Design.TeamAStripe" Color="#5FD8FF"/>
+    <SolidColorBrush x:Key="Design.TeamBStripe" Color="#FF9A5C"/>
+    <SolidColorBrush x:Key="Design.Hairline" Color="#09FFFFFF"/>
+    <SolidColorBrush x:Key="Design.CardFill" Color="#06FFFFFF"/>
+    <SolidColorBrush x:Key="Design.CardStroke" Color="#0FFFFFFF"/>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme/>
     <Style Selector="Window">
       <Setter Property="Background" Value="{DynamicResource Skin.Root}"/>
       <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
-      <Setter Property="FontFamily" Value="Inter, sans-serif"/>
+      <Setter Property="FontFamily" Value="Segoe UI, Inter, sans-serif"/>
       <Setter Property="FontSize" Value="13"/>
     </Style>
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe UI, Inter, sans-serif"/>
+    </Style>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#E9EEF5"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.kd">
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.hs">
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#B9C3CF"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.col">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#7F8A99"/>
+      <Setter Property="LetterSpacing" Value="0.6"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Muted}"/>
+      <Setter Property="Foreground" Value="#8E99A8"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="TextBlock.gold">
       <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
     </Style>
     <Style Selector="TextBlock.h1">
-      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="FontSize" Value="17"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#F4F7FB"/>
     </Style>
     <Style Selector="TextBlock.teamhead">
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Muted}"/>
-      <Setter Property="FontSize" Value="{DynamicResource Design.HeaderFontSize}"/>
-      <Setter Property="FontWeight" Value="{DynamicResource Design.HeaderFontWeight}"/>
-      <Setter Property="LetterSpacing" Value="{DynamicResource Design.HeaderLetterSpacing}"/>
+      <Setter Property="Foreground" Value="#7FE0FF"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="LetterSpacing" Value="1"/>
     </Style>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource Design.CardFill}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Design.CardStroke}"/>
-      <Setter Property="BorderThickness" Value="{DynamicResource Design.CardBorderThickness}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Design.CardCornerRadius}"/>
-      <Setter Property="Padding" Value="{DynamicResource Design.CardPadding}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="Border.nav">
-      <Setter Property="Background" Value="{DynamicResource Skin.Nav}"/>
-      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="Button.nav">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Muted}"/>
-      <Setter Property="BorderThickness" Value="{DynamicResource Design.NavBorderThickness}"/>
+      <Setter Property="Foreground" Value="#A7B1BF"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="12,6"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Design.NavCornerRadius}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.navon">
-      <Setter Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
-      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#12FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="12,6"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Design.NavCornerRadius}"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="TextBlock.player">
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="Foreground" Value="#F1F4F8"/>
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Button.player">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="Foreground" Value="#F1F4F8"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="2,0"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="CornerRadius" Value="4"/>
     </Style>
     <Style Selector="Button.player:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
-      <Setter Property="TextBlock.Foreground" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.chip">
       <Setter Property="Background" Value="{DynamicResource Skin.Chip}"/>
       <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Skin.ChipBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Design.ChipCornerRadius}"/>
+      <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <Style Selector="Button.arm">
+      <Setter Property="Background" Value="#384BBEE6"/>
+      <Setter Property="Foreground" Value="#E9FBFF"/>
+      <Setter Property="BorderBrush" Value="#6182E1FF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="999"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.arm:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#4A4BBEE6"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="Background" Value="{DynamicResource Skin.Input}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Skin.ChipBorder}"/>
       <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
-      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.caption">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="CornerRadius" Value="0"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="MinHeight" Value="52"/>
       <Setter Property="MinWidth" Value="46"/>
       <Setter Property="Width" Value="46"/>
       <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -129,7 +186,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#c42b1c"/>
@@ -137,79 +194,98 @@
     <Style Selector="Button.iconbtn">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Design.NavCornerRadius}"/>
+      <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Width" Value="34"/>
       <Setter Property="Height" Value="34"/>
       <Setter Property="MinHeight" Value="34"/>
     </Style>
     <Style Selector="Button.iconbtn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.logobtn">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="2"/>
+      <Setter Property="Padding" Value="4,2"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.logobtn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.accountrow">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+      <Setter Property="Foreground" Value="#E6EBF2"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="8,8"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
     </Style>
     <Style Selector="Button.accountrow:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#12FFFFFF"/>
     </Style>
     <Style Selector="ToggleSwitch">
       <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
     </Style>
     <Style Selector="ContextMenu">
-      <Setter Property="Background" Value="{DynamicResource Skin.Card}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+      <Setter Property="Background" Value="#EB10141D"/>
+      <Setter Property="BorderBrush" Value="#21FFFFFF"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="6"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="8"/>
+      <Setter Property="Width" Value="232"/>
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#F3F6FA"/>
+      <Setter Property="Foreground" Value="#10151C"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="8,4"/>
     </Style>
     <Style Selector="Button.react">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="Width" Value="28"/>
-      <Setter Property="Height" Value="28"/>
-      <Setter Property="MinWidth" Value="28"/>
-      <Setter Property="MinHeight" Value="28"/>
-      <Setter Property="Margin" Value="2"/>
-      <Setter Property="CornerRadius" Value="14"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Width" Value="25"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="MinWidth" Value="25"/>
+      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="Margin" Value="1,0"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontSize" Value="18"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.react:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
     <Style Selector="Button.react.on">
-      <Setter Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
+      <Setter Property="Background" Value="#33FB7185"/>
     </Style>
     <Style Selector="Button.accountrow:disabled">
       <Setter Property="Opacity" Value="0.35"/>
     </Style>
     <Style Selector="Border.row">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="BorderBrush" Value="#09FFFFFF"/>
     </Style>
     <Style Selector="Border.row:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Skin.Hover}"/>
+      <Setter Property="Background" Value="#0AFFFFFF"/>
+    </Style>
+    <Style Selector="Border.you">
+      <Setter Property="Background" Value="#1F5FD8FF"/>
+      <Setter Property="BorderBrush" Value="#385FD8FF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
   </Application.Styles>
 </Application>

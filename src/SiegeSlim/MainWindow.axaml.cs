@@ -29,7 +29,11 @@ public partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WindowStateProperty) SyncMaxGlyph();
+        if (change.Property == WindowStateProperty)
+        {
+            SyncMaxGlyph();
+            SyncChrome();
+        }
     }
 
     void ChromeSized(object? sender, SizeChangedEventArgs e)
@@ -69,6 +73,14 @@ public partial class MainWindow : Window
         var maxed = WindowState == WindowState.Maximized;
         MaxGlyph.IsVisible = !maxed;
         RestoreGlyph.IsVisible = maxed;
+    }
+
+    void SyncChrome()
+    {
+        if (Shell is null) return;
+        var maxed = WindowState == WindowState.Maximized;
+        Shell.CornerRadius = maxed ? new CornerRadius(0) : new CornerRadius(16);
+        Shell.BorderThickness = maxed ? new Thickness(0) : new Thickness(1);
     }
 
     static bool IsInteractive(object? source)

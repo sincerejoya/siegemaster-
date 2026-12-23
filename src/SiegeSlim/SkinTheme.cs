@@ -16,12 +16,13 @@ public static class SkinTheme
     public const string Violet = "violet";
     public const string Amber = "amber";
     public const string Ice = "ice";
+    public const double GlassOpacity = 78;
 
     public static string Current { get; private set; } = Tactical;
     public static double CurrentHue { get; private set; } = 199;
     public static double CurrentGlow { get; private set; } = 62;
-    public static double CurrentOpacity { get; private set; } = 100;
-    public static string AccentHex { get; private set; } = "#38BDF8";
+    public static double CurrentOpacity { get; private set; } = GlassOpacity;
+    public static string AccentHex { get; private set; } = "#7FE3FF";
     public static string AccentSoftHex { get; private set; } = "#123044";
     public static bool IsGlass => Current == Glass;
     public static bool IsTranslucent => CurrentOpacity < 99.5;
@@ -30,14 +31,14 @@ public static class SkinTheme
 
     public static Defaults DefaultFor(string? id) => Normalize(id) switch
     {
-        Crimson => new(347, 68, 100),
-        Emerald => new(160, 62, 100),
-        Glass => new(199, 48, 72),
-        Midnight => new(220, 42, 100),
-        Violet => new(270, 64, 100),
-        Amber => new(38, 66, 100),
-        Ice => new(210, 40, 100),
-        _ => new(199, 62, 100),
+        Crimson => new(347, 68, GlassOpacity),
+        Emerald => new(160, 62, GlassOpacity),
+        Glass => new(199, 48, 76),
+        Midnight => new(220, 42, GlassOpacity),
+        Violet => new(270, 64, GlassOpacity),
+        Amber => new(38, 66, GlassOpacity),
+        Ice => new(210, 40, GlassOpacity),
+        _ => new(199, 62, GlassOpacity),
     };
 
     public static string DisplayName(string? id) => Normalize(id) switch
@@ -75,64 +76,44 @@ public static class SkinTheme
         CurrentGlow = Math.Clamp(glowPercent, 0, 100);
         CurrentOpacity = UiDesigns.ClampOpacity(opacityPercent);
         var glow = CurrentGlow / 100.0;
-        var accent = SkinMath.Hex(CurrentHue, 0.78, 0.55);
+        var accent = SkinMath.Hex(CurrentHue, 0.78, 0.62);
         var soft = SkinMath.Hex(CurrentHue, 0.42, 0.14 + 0.06 * glow);
-        var border = SkinMath.Hex(CurrentHue, 0.38, 0.22 + 0.16 * glow);
         var hover = SkinMath.Hex(CurrentHue, 0.35, 0.16 + 0.08 * glow);
         var chipBorder = SkinMath.Hex(CurrentHue, 0.28, 0.24 + 0.12 * glow);
-        var windowTop = SkinMath.Hex(CurrentHue, 0.18 + 0.55 * glow, 0.035 + 0.22 * glow);
-        var windowBase = SkinMath.Hex(CurrentHue, 0.22 * glow, 0.05);
-        var card = SkinMath.Hex(CurrentHue, 0.18 * glow, 0.07);
-        var cardTop = SkinMath.Hex(CurrentHue, 0.22 * glow, 0.10 + 0.04 * glow);
-        var nav = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.06);
-        var chip = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.09);
-        var input = SkinMath.Hex(CurrentHue, 0.14 * glow, 0.08);
-        if (key == Glass)
-        {
-            cardTop = SkinMath.Hex(CurrentHue, 0.20 * glow, 0.12 + 0.05 * glow);
-            windowBase = SkinMath.Hex(CurrentHue, 0.18 * glow, 0.06);
-        }
-        else if (key == Midnight)
-        {
-            windowTop = SkinMath.Hex(CurrentHue, 0.16 + 0.28 * glow, 0.03 + 0.10 * glow);
-            windowBase = SkinMath.Hex(CurrentHue, 0.14 * glow, 0.035);
-            card = SkinMath.Hex(CurrentHue, 0.12 * glow, 0.055);
-            cardTop = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.08);
-        }
-        windowTop = "#070709";
-        windowBase = "#070709";
-        card = "#0F1014";
-        cardTop = "#0F1014";
-        nav = "#0B0C10";
-        chip = "#12141A";
-        input = "#12141A";
-        border = SkinMath.Hex(CurrentHue, 0.18, 0.16);
+        var top = TintSlate("#161C28", CurrentHue, glow);
+        var mid = TintSlate("#0C1018", CurrentHue, glow);
+        var bottom = TintSlate("#0A0D14", CurrentHue, glow);
+        var card = TintSlate("#121722", CurrentHue, glow);
+        var nav = TintSlate("#10151E", CurrentHue, glow);
         AccentHex = accent;
         AccentSoftHex = soft;
         var app = Application.Current;
         if (app is null) return;
         var translucent = IsTranslucent;
         var alpha = (byte)Math.Round(255 * (translucent ? CurrentOpacity / 100.0 : 1));
-        Set(app, "Skin.Window", translucent ? Brushes.Transparent : Gradient(windowTop, windowBase));
-        Set(app, "Skin.Root", translucent ? Tint(windowBase, alpha) : Gradient(windowTop, windowBase));
-        Set(app, "Skin.Fg", Solid("#F8FAFC"));
-        Set(app, "Skin.Muted", Solid("#B6C2CE"));
+        Set(app, "Skin.Window", translucent ? Brushes.Transparent : Gradient(top, mid, bottom));
+        Set(app, "Skin.Root", translucent ? Tint(bottom, alpha) : Gradient(top, mid, bottom));
+        Set(app, "Skin.Fg", Solid("#F2F5F9"));
+        Set(app, "Skin.Muted", Solid("#A7B1BF"));
         Set(app, "Skin.Accent", Solid(accent));
         Set(app, "Skin.AccentSoft", translucent ? Tint(soft, Math.Max(alpha, (byte)160)) : Solid(soft));
-        Set(app, "Skin.Card", translucent ? Tint(cardTop, Math.Max(alpha, (byte)150)) : Gradient(cardTop, card));
-        Set(app, "Skin.CardBorder", Solid(border));
-        var (lineR, lineG, lineB) = SkinMath.Hsl(CurrentHue, 0.45, 0.62);
-        Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)));
+        Set(app, "Skin.Card", translucent ? Tint(card, Math.Max(alpha, (byte)150)) : Solid(card));
+        Set(app, "Skin.CardBorder", new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)));
+        Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(9, 255, 255, 255)));
         Set(app, "Skin.Good", Solid("#34D399"));
         Set(app, "Skin.Bad", Solid("#FB7185"));
         Set(app, "Skin.Nav", translucent ? Tint(nav, alpha) : Solid(nav));
-        Set(app, "Skin.Chip", translucent ? Tint(chip, Math.Max(alpha, (byte)170)) : Solid(chip));
+        Set(app, "Skin.Chip", translucent ? Tint(card, Math.Max(alpha, (byte)170)) : Solid(card));
         Set(app, "Skin.ChipBorder", Solid(chipBorder));
-        Set(app, "Skin.Input", translucent ? Tint(input, Math.Max(alpha, (byte)180)) : Solid(input));
+        Set(app, "Skin.Input", translucent ? Tint(card, Math.Max(alpha, (byte)180)) : Solid(card));
         Set(app, "Skin.Hover", translucent ? Tint(hover, Math.Max(alpha, (byte)140)) : Solid(hover));
         Set(app, "Skin.Caption", translucent ? Tint(nav, alpha) : Solid(nav));
+        Set(app, "Glass.Border", new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)));
+        Set(app, "Glass.Hairline", new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)));
+        Set(app, "Glass.Card", new SolidColorBrush(Color.FromArgb(6, 255, 255, 255)));
+        Set(app, "Glass.CardBorder", new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)));
         ApplyWindows();
-        UiDesignTheme.Apply(UiDesignTheme.Current);
+        UiDesignTheme.Apply(UiDesigns.TacticalGlass);
     }
 
     public static void ApplyWindows()
@@ -144,22 +125,22 @@ public static class SkinTheme
 
     public static void ApplyWindow(Window window)
     {
+        window.TransparencyLevelHint =
+        [
+            WindowTransparencyLevel.AcrylicBlur,
+            WindowTransparencyLevel.Transparent,
+            WindowTransparencyLevel.None,
+        ];
         if (IsTranslucent)
         {
-            window.TransparencyLevelHint =
-            [
-                WindowTransparencyLevel.AcrylicBlur,
-                WindowTransparencyLevel.Transparent,
-                WindowTransparencyLevel.None,
-            ];
             window.Background = Brushes.Transparent;
-            window.TransparencyBackgroundFallback = Brushes.Transparent;
+            window.TransparencyBackgroundFallback = Solid("#0C1018");
         }
         else
         {
-            window.TransparencyLevelHint = [WindowTransparencyLevel.None];
             if (Application.Current?.Resources.TryGetResource("Skin.Window", window.ActualThemeVariant, out var brush) == true && brush is IBrush skin)
                 window.Background = skin;
+            window.TransparencyBackgroundFallback = Solid("#0C1018");
         }
         UiDesignTheme.ApplyWindow(window);
     }
@@ -178,14 +159,23 @@ public static class SkinTheme
         return new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
     }
 
-    static IBrush Gradient(string top, string bottom) => new LinearGradientBrush
+    static string TintSlate(string slate, double hue, double glow)
+    {
+        var baseColor = Color.Parse(slate);
+        var accent = Color.Parse(SkinMath.Hex(hue, 0.45, 0.28));
+        var mix = 0.06 + 0.10 * glow;
+        byte Channel(byte from, byte to) => (byte)Math.Clamp(from + (to - from) * mix, 0, 255);
+        return $"#{Channel(baseColor.R, accent.R):X2}{Channel(baseColor.G, accent.G):X2}{Channel(baseColor.B, accent.B):X2}";
+    }
+
+    static IBrush Gradient(string top, string mid, string bottom) => new LinearGradientBrush
     {
         StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
         EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
         GradientStops =
         {
             new GradientStop(Color.Parse(top), 0),
-            new GradientStop(Color.Parse(bottom), 0.38),
+            new GradientStop(Color.Parse(mid), 0.52),
             new GradientStop(Color.Parse(bottom), 1),
         },
     };

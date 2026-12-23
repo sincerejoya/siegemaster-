@@ -269,14 +269,15 @@ public class AvatarView : Control
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w < 2 || h < 2) return;
-        var clip = new EllipseGeometry(new Rect(0, 0, w, h));
-        using var _ = context.PushGeometryClip(clip);
-        if (_remote is not null)
+        var clip = new EllipseGeometry(new Rect(0.5, 0.5, w - 1, h - 1));
+        using (context.PushGeometryClip(clip))
         {
-            context.DrawImage(_remote, new Rect(0, 0, w, h));
-            return;
+            if (_remote is not null)
+                context.DrawImage(_remote, new Rect(0, 0, w, h));
+            else
+                DrawFallback(context, w, h, Player);
         }
-        DrawFallback(context, w, h, Player);
+        context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)), 1), new Point(w / 2, h / 2), (w - 1) / 2, (h - 1) / 2);
     }
 
     public static void DrawFallback(DrawingContext context, double w, double h, string? name)

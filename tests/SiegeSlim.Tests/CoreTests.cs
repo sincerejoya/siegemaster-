@@ -1483,10 +1483,11 @@ public class LiveMatchFixTests
 public class UiDesignAndUpdateTests
 {
     [Theory]
-    [InlineData(null, "MinimalStealth")]
+    [InlineData(null, "TacticalGlass")]
     [InlineData("esports-broadcast", "EsportsBroadcast")]
     [InlineData("MinimalStealth", "MinimalStealth")]
-    [InlineData("unknown", "MinimalStealth")]
+    [InlineData("unknown", "TacticalGlass")]
+    [InlineData("TacticalGlass", "TacticalGlass")]
     public void Ui_design_ids_normalize(string? input, string expected) =>
         Assert.Equal(expected, UiDesigns.Normalize(input));
 

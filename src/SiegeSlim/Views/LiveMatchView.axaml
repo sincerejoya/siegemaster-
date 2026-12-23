@@ -5,11 +5,11 @@
              x:Name="Root">
   <UserControl.Resources>
     <DataTemplate x:Key="PlayerRow">
-      <Border Classes="row" Height="33" BorderBrush="{DynamicResource Skin.RowLine}" BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="2.1*,44,44,48,64,52,52,52,52,52" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-            <StackPanel Orientation="Horizontal">
+      <Border Classes="row" Classes.you="{Binding IsSelf}" Height="38">
+        <Grid ColumnDefinitions="*,56,56,52,68,54,54,54,54,88" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="24" Height="24"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Classes="player" Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
                 <TextBlock.ContextMenu>
                   <ContextMenu>
@@ -17,7 +17,7 @@
                   </ContextMenu>
                 </TextBlock.ContextMenu>
               </TextBlock>
-              <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-4,0,0" IsVisible="{Binding HasReactions}">
+              <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-5,0,0" IsVisible="{Binding HasReactions}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="1"/></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
@@ -27,127 +27,197 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Text="↻" ToolTip.Tip="{Binding NameTip}" Foreground="#8FDCFF" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
             </StackPanel>
-            <TextBlock Text="{Binding NameBadge}" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
+            <Border IsVisible="{Binding IsSelf}" BorderBrush="#737FE0FF" BorderThickness="1" CornerRadius="4" Padding="4,1" VerticalAlignment="Center">
+              <TextBlock Text="YOU" FontSize="9.5" FontWeight="Bold" Foreground="#7FE0FF"/>
+            </Border>
           </StackPanel>
-          <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding FlexTip}"/>
-          <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding SoloTip}"/>
-          <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="5" Text="{Binding WinRate}" Foreground="{Binding WrColor, Converter={StaticResource Hex}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="6" Text="{Binding Kd}" Foreground="{Binding KdColor, Converter={StaticResource Hex}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="7" Text="{Binding Kpm}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="8" Text="{Binding Hs}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <c:RankBadge Grid.Column="9" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding MaxTip}"/>
+          <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding FlexTip}"/>
+          <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding SoloTip}"/>
+          <TextBlock Grid.Column="3" Classes="stat" Text="{Binding Level}"/>
+          <TextBlock Grid.Column="4" Classes="stat" Text="{Binding Matches}"/>
+          <TextBlock Grid.Column="5" Classes="stat" Text="{Binding WinRate}"/>
+          <TextBlock Grid.Column="6" Classes="kd" Text="{Binding Kd}"/>
+          <TextBlock Grid.Column="7" Classes="stat" Text="{Binding Kpm}"/>
+          <TextBlock Grid.Column="8" Classes="hs" Text="{Binding Hs}"/>
+          <c:RankBadge Grid.Column="9" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding MaxTip}"/>
         </Grid>
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="OverlayTable">
-      <Grid ColumnDefinitions="1.8*,40,40,40,48,44,44,40,48" Height="32">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="18" Height="18"/>
-          <TextBlock Classes="player" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
-            <TextBlock.ContextMenu>
-              <ContextMenu>
-                <c:PlayerLinkMenu/>
-              </ContextMenu>
-            </TextBlock.ContextMenu>
-          </TextBlock>
-          <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-4,0,0" IsVisible="{Binding HasReactions}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="1"/></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" FontSize="9" Padding="0" MinHeight="0" MinWidth="0" Command="{Binding $parent[Window].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-        <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding FlexTip}"/>
-        <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding SoloTip}"/>
-        <TextBlock Grid.Column="3" Text="{Binding Level}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <TextBlock Grid.Column="4" Text="{Binding Matches}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <TextBlock Grid.Column="5" Text="{Binding WinRate}" Foreground="{Binding WrColor, Converter={StaticResource Hex}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <TextBlock Grid.Column="6" Text="{Binding Kd}" Foreground="{Binding KdColor, Converter={StaticResource Hex}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <TextBlock Grid.Column="7" Text="{Binding Hs}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <c:RankBadge Grid.Column="8" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding MaxTip}"/>
-      </Grid>
+      <Border Classes="row" Classes.you="{Binding IsSelf}" Height="34">
+        <Grid ColumnDefinitions="*,40,40,44,52,46,46,42,56" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Width="20" Height="20"/>
+            <TextBlock Classes="player" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
+              <TextBlock.ContextMenu>
+                <ContextMenu>
+                  <c:PlayerLinkMenu/>
+                </ContextMenu>
+              </TextBlock.ContextMenu>
+            </TextBlock>
+            <Border IsVisible="{Binding IsSelf}" BorderBrush="#737FE0FF" BorderThickness="1" CornerRadius="4" Padding="3,0" VerticalAlignment="Center">
+              <TextBlock Text="YOU" FontSize="9" FontWeight="Bold" Foreground="#7FE0FF"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="2,-4,0,0" IsVisible="{Binding HasReactions}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="1"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" FontSize="9" Padding="0" MinHeight="0" MinWidth="0" Command="{Binding $parent[Window].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding FlexTip}"/>
+          <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding SoloTip}"/>
+          <TextBlock Grid.Column="3" Classes="stat" Text="{Binding Level}" FontSize="13"/>
+          <TextBlock Grid.Column="4" Classes="stat" Text="{Binding Matches}" FontSize="13"/>
+          <TextBlock Grid.Column="5" Classes="stat" Text="{Binding WinRate}" FontSize="13"/>
+          <TextBlock Grid.Column="6" Classes="kd" Text="{Binding Kd}" FontSize="13"/>
+          <TextBlock Grid.Column="7" Classes="hs" Text="{Binding Hs}" FontSize="13"/>
+          <c:RankBadge Grid.Column="8" Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="20" HorizontalAlignment="Center" ToolTip.Tip="{Binding MaxTip}"/>
+        </Grid>
+      </Border>
     </DataTemplate>
   </UserControl.Resources>
   <Panel>
-    <DockPanel IsVisible="{Binding !Compact, ElementName=Root}">
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <c:MapThumb Map="{Binding Map}" Width="72" Height="40" IsVisible="{Binding HasMap}"/>
-          <StackPanel Spacing="1" VerticalAlignment="Center">
-            <TextBlock Text="{Binding ModeBadge}" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" MaxWidth="640"/>
-          </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}"/>
-          <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
-        </StackPanel>
-      </Grid>
-      <StackPanel Spacing="6" IsVisible="{Binding FreeForAll}">
-        <TextBlock Text="Free For All" Classes="teamhead"/>
-        <Grid ColumnDefinitions="2.1*,44,44,48,64,52,52,52,52,52" Margin="4,0,4,2">
-          <TextBlock Text="Player" Classes="muted" FontSize="11"/>
-          <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="3" Text="Lvl" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="4" Text="Matches" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="5" Text="WR" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="6" Text="KD" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="7" Text="KPM" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="8" Text="HS%" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="9" Text="Max" Classes="muted" FontSize="11" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
-        </Grid>
-        <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource PlayerRow}"/>
-      </StackPanel>
-      <StackPanel Spacing="6" IsVisible="{Binding ShowTeams}">
-        <TextBlock Text="Your team" Classes="teamhead"/>
-        <Grid ColumnDefinitions="2.1*,44,44,48,64,52,52,52,52,52" Margin="4,0,4,2">
-          <TextBlock Text="Player" Classes="muted" FontSize="11"/>
-          <TextBlock Grid.Column="1" Text="Flex" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="2" Text="Solo" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="3" Text="Lvl" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="4" Text="Matches" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="5" Text="WR" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="6" Text="KD" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="7" Text="KPM" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="8" Text="HS%" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-          <TextBlock Grid.Column="9" Text="Max" Classes="muted" FontSize="11" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
-        </Grid>
-        <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource PlayerRow}"/>
-        <TextBlock Text="{Binding AvgA}" Classes="muted" Margin="4,0,0,4"/>
-        <TextBlock Text="Enemy team" Classes="teamhead"/>
-        <ItemsControl ItemsSource="{Binding TeamB}" ItemTemplate="{StaticResource PlayerRow}"/>
-        <TextBlock Text="{Binding AvgB}" Classes="muted" Margin="4,0,0,0"/>
-      </StackPanel>
-    </DockPanel>
-    <DockPanel IsVisible="{Binding Compact, ElementName=Root}">
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+    <Grid IsVisible="{Binding !Compact, ElementName=Root}" RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,14,20,8">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <c:MapThumb Map="{Binding Map}" Width="56" Height="32" IsVisible="{Binding HasMap}"/>
           <StackPanel Spacing="1" VerticalAlignment="Center">
-            <TextBlock Text="{Binding ModeBadge}" FontWeight="SemiBold" FontSize="13"/>
+            <TextBlock Text="{Binding ModeBadge}" FontSize="17" FontWeight="SemiBold" Foreground="#F4F7FB"/>
+            <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" MaxWidth="520"/>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Column="1" Background="#47000000" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="9" Padding="3" VerticalAlignment="Center" Margin="12,0">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}" Padding="12,5"/>
+            <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}" Padding="12,5"/>
+          </StackPanel>
+        </Border>
+        <Button Grid.Column="2" Classes="chip" Content="{Binding OverlayChip}" Command="{Binding $parent[Window].DataContext.ToggleOverlayCommand}" VerticalAlignment="Center" ToolTip.Tip="Toggle the compact scoreboard overlay"/>
+      </Grid>
+      <StackPanel Grid.Row="1" Spacing="8">
+        <Border Classes="card" Margin="16,6,16,0" IsVisible="{Binding FreeForAll}">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" Margin="16,9,16,7">
+              <Border Width="3" Height="13" CornerRadius="2" Background="#5FD8FF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding LobbyCountLabel}" FontSize="12.5" FontWeight="Bold" LetterSpacing="1" Foreground="#7FE0FF" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,56,56,52,68,54,54,54,54,88" Height="26" Margin="16,0,16,0">
+              <TextBlock Text="PLAYER" Classes="col"/>
+              <TextBlock Grid.Column="1" Text="FLEX" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="SOLO" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="3" Text="LVL" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Text="MATCHES" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="5" Text="WR" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="6" Text="KD" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="7" Text="KPM" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="8" Text="HS%" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="9" Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderBrush="#0DFFFFFF" BorderThickness="0,1,0,0" Padding="16,7,16,8">
+              <TextBlock Text="{Binding AvgLobby}" FontSize="12.5" Foreground="#9AA5B3"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource PlayerRow}" Margin="8,0"/>
+          </DockPanel>
+        </Border>
+        <Border Classes="card" Margin="16,6,16,0" IsVisible="{Binding ShowTeams}">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*" Margin="16,9,16,7">
+              <Border Width="3" Height="13" CornerRadius="2" Background="#5FD8FF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="YOUR TEAM" FontSize="12.5" FontWeight="Bold" LetterSpacing="1" Foreground="#7FE0FF" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="{Binding TeamACountLabel}" FontSize="12" Foreground="#8C96A4" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,56,56,52,68,54,54,54,54,88" Height="26" Margin="16,0">
+              <TextBlock Text="PLAYER" Classes="col"/>
+              <TextBlock Grid.Column="1" Text="FLEX" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="SOLO" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="3" Text="LVL" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Text="MATCHES" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="5" Text="WR" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="6" Text="KD" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="7" Text="KPM" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="8" Text="HS%" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="9" Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderBrush="#0DFFFFFF" BorderThickness="0,1,0,0" Padding="16,7,16,8">
+              <TextBlock Text="{Binding AvgA}" FontSize="12.5" Foreground="#9AA5B3"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource PlayerRow}" Margin="8,0"/>
+          </DockPanel>
+        </Border>
+        <Border Classes="card" Margin="16,6,16,10" IsVisible="{Binding ShowTeams}">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*" Margin="16,9,16,7">
+              <Border Width="3" Height="13" CornerRadius="2" Background="#FF9A5C" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="ENEMY TEAM" FontSize="12.5" FontWeight="Bold" LetterSpacing="1" Foreground="#FFB178" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="{Binding TeamBCountLabel}" FontSize="12" Foreground="#8C96A4" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,56,56,52,68,54,54,54,54,88" Height="26" Margin="16,0">
+              <TextBlock Text="PLAYER" Classes="col"/>
+              <TextBlock Grid.Column="1" Text="FLEX" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="SOLO" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="3" Text="LVL" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Text="MATCHES" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="5" Text="WR" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="6" Text="KD" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="7" Text="KPM" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="8" Text="HS%" Classes="col" HorizontalAlignment="Center"/>
+              <TextBlock Grid.Column="9" Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/>
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderBrush="#0DFFFFFF" BorderThickness="0,1,0,0" Padding="16,7,16,8">
+              <TextBlock Text="{Binding AvgB}" FontSize="12.5" Foreground="#9AA5B3"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding TeamB}" ItemTemplate="{StaticResource PlayerRow}" Margin="8,0"/>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+    <DockPanel IsVisible="{Binding Compact, ElementName=Root}" Margin="12,8">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <c:MapThumb Map="{Binding Map}" Width="48" Height="28" IsVisible="{Binding HasMap}"/>
+          <StackPanel Spacing="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ModeBadge}" FontWeight="SemiBold" FontSize="14" Foreground="#F4F7FB"/>
             <TextBlock Text="{Binding Status}" Classes="muted" FontSize="12" TextWrapping="Wrap" MaxWidth="420"/>
           </StackPanel>
         </StackPanel>
       </Grid>
-      <StackPanel Spacing="4" IsVisible="{Binding FreeForAll}">
-        <TextBlock Text="Free For All" Classes="teamhead"/>
-        <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource OverlayTable}"/>
-      </StackPanel>
-      <StackPanel Spacing="4" IsVisible="{Binding ShowTeams}">
-        <TextBlock Text="Your team" Classes="teamhead"/>
-        <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource OverlayTable}"/>
-        <TextBlock Text="{Binding AvgA}" FontSize="12" FontWeight="SemiBold"/>
-        <TextBlock Text="Enemy team" Classes="teamhead"/>
-        <ItemsControl ItemsSource="{Binding TeamB}" ItemTemplate="{StaticResource OverlayTable}"/>
-        <TextBlock Text="{Binding AvgB}" FontSize="12" FontWeight="SemiBold"/>
+      <Border Classes="card" IsVisible="{Binding FreeForAll}">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="12,8,12,6">
+            <Border Width="3" Height="13" CornerRadius="2" Background="#5FD8FF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Grid.Column="1" Text="{Binding LobbyCountLabel}" FontSize="12" FontWeight="Bold" LetterSpacing="1" Foreground="#7FE0FF" VerticalAlignment="Center"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Lobby}" ItemTemplate="{StaticResource OverlayTable}" Margin="6,0,6,8"/>
+        </DockPanel>
+      </Border>
+      <StackPanel Spacing="8" IsVisible="{Binding ShowTeams}">
+        <Border Classes="card">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" Margin="12,8,12,6">
+              <Border Width="3" Height="13" CornerRadius="2" Background="#5FD8FF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="YOUR TEAM" FontSize="12" FontWeight="Bold" LetterSpacing="1" Foreground="#7FE0FF" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding AvgA}" FontSize="12" Foreground="#9AA5B3" Margin="12,4,12,8"/>
+            <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource OverlayTable}" Margin="6,0"/>
+          </DockPanel>
+        </Border>
+        <Border Classes="card">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" Margin="12,8,12,6">
+              <Border Width="3" Height="13" CornerRadius="2" Background="#FF9A5C" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="ENEMY TEAM" FontSize="12" FontWeight="Bold" LetterSpacing="1" Foreground="#FFB178" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding AvgB}" FontSize="12" Foreground="#9AA5B3" Margin="12,4,12,8"/>
+            <ItemsControl ItemsSource="{Binding TeamB}" ItemTemplate="{StaticResource OverlayTable}" Margin="6,0"/>
+          </DockPanel>
+        </Border>
       </StackPanel>
     </DockPanel>
   </Panel>

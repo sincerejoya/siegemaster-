@@ -16,9 +16,9 @@ public static class UiMap
         model.MatchNote = missingMatch ? "This Match fills in when the scoreboard OCR or replay includes K/D/A." : "";
         model.TeamA = match.TeamA.Select(Row).ToList();
         model.TeamB = match.TeamB.Select(Row).ToList();
-        model.AvgA = "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm;
-        model.AvgB = "Avg  KD " + match.AverageB.Kd + "   WR " + match.AverageB.Wr + "   KPM " + match.AverageB.Kpm;
-        model.AvgLobby = model.FreeForAll ? "Avg  KD " + match.AverageA.Kd + "   WR " + match.AverageA.Wr + "   KPM " + match.AverageA.Kpm : "";
+        model.AvgA = "Team avg   KD " + match.AverageA.Kd + "  ·  WR " + match.AverageA.Wr + "  ·  KPM " + match.AverageA.Kpm;
+        model.AvgB = "Team avg   KD " + match.AverageB.Kd + "  ·  WR " + match.AverageB.Wr + "  ·  KPM " + match.AverageB.Kpm;
+        model.AvgLobby = model.FreeForAll ? "Lobby avg   KD " + match.AverageA.Kd + "  ·  WR " + match.AverageA.Wr + "  ·  KPM " + match.AverageA.Kpm : "";
         model.Rounds = match.Rounds.Select(r => new RoundMarkVm
         {
             Text = string.IsNullOrWhiteSpace(r.Side) ? r.Result : r.Side,
@@ -52,6 +52,7 @@ public static class UiMap
     {
         Name = row.Unknown ? (string.IsNullOrWhiteSpace(row.Name) ? "?" : row.Name) : row.Name,
         ProfileId = row.ProfileId ?? "",
+        IsSelf = row.IsSelf,
         Url = AvatarUrls.ForProfile(row.ProfileId) ?? "",
         Flex = Dash(row.Flex),
         FlexColor = row.FlexColor,

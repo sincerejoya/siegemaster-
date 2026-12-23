@@ -15,7 +15,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         SkinTheme.Apply(SkinTheme.Tactical);
-        UiDesignTheme.Apply(UiDesigns.MinimalStealth);
+        UiDesignTheme.Apply(UiDesigns.TacticalGlass);
     }
 
     public override void OnFrameworkInitializationCompleted()
