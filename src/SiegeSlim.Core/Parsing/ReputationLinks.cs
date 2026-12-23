@@ -9,23 +9,24 @@ public static class ReputationLinks
 {
     public static string Profile(string? username, string? profileId)
     {
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(profileId))
+        var id = PlayerLinks.KnownProfileId(profileId);
+        if (string.IsNullOrWhiteSpace(username) || id is null)
             return "https://reputation.gg/";
         var name = Uri.EscapeDataString(username.Trim());
-        return $"https://reputation.gg/players/{name}/{profileId}";
+        return $"https://reputation.gg/players/{name}/{id}";
     }
 }
 
 /// <summary>Public stats.cc profile pages. The app only opens these in the browser.</summary>
 public static class StatsCcLinks
 {
+    public static string BuildStatsCcUrl(string? username, string? profileId) => Profile(username, profileId);
+
     public static string Profile(string? username, string? profileId)
     {
         var name = Uri.EscapeDataString((username ?? "").Trim());
-        if (name.Length == 0) return "https://stats.cc/siege";
-        var id = (profileId ?? "").Trim().Trim('/');
-        if (id.Length == 0)
-            return "https://stats.cc/siege/" + name;
+        var id = PlayerLinks.KnownProfileId(profileId);
+        if (name.Length == 0 || id is null) return "https://stats.cc/siege";
         return "https://stats.cc/siege/" + name + "/" + Uri.EscapeDataString(id);
     }
 
@@ -62,7 +63,7 @@ public static class PlayerLinks
         var id = (profileId ?? "").Trim().Trim('/');
         if (id.Length == 0) return null;
         if (id.StartsWith("sample-", StringComparison.OrdinalIgnoreCase)) return null;
-        return id;
+        return Guid.TryParse(id, out var guid) ? guid.ToString() : null;
     }
 
     public static bool HasProfile(string? name, string? profileId) =>

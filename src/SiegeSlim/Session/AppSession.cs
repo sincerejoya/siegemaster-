@@ -1252,12 +1252,24 @@ public sealed class AppSession : IDisposable
     public async Task OpenPlayerStatsAsync(LivePlayer player)
     {
         var id = await EnsureProfileIdAsync(player);
+        if (id is null)
+        {
+            CopyName(player.Name);
+            Shell.Live.Status = "No Ubisoft ID for " + player.Name + ". Username copied. Opening stats.cc search.";
+            Shell.Live.Refresh();
+        }
         OpenStats(PlayerLinkOpen.Stats(player.Name, id));
     }
 
     public async Task OpenPlayerReputationAsync(LivePlayer player)
     {
         var id = await EnsureProfileIdAsync(player);
+        if (id is null)
+        {
+            CopyName(player.Name);
+            Shell.Live.Status = "No Ubisoft ID for " + player.Name + ". Username copied. Opening reputation.gg.";
+            Shell.Live.Refresh();
+        }
         OpenHttps(PlayerLinkOpen.Reputation(player.Name, id));
     }
 
@@ -1266,7 +1278,6 @@ public sealed class AppSession : IDisposable
         var known = PlayerLinks.KnownProfileId(player.ProfileId);
         if (known is not null) return known;
         if (!PlayerLinks.IsKnown(player.Name) || Shell.Live.IsSample) return null;
-        if (!Data.HasUbisoftSession) return null;
         try
         {
             var resolved = await Data.ResolveProfileIdAsync(player.Name, _life.Token, Shell.Live.Platform);
@@ -1461,7 +1472,8 @@ public sealed class AppSession : IDisposable
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
         if (!uri.Host.Equals("stats.cc", StringComparison.OrdinalIgnoreCase)) return;
-        if (!uri.AbsolutePath.StartsWith("/siege/", StringComparison.OrdinalIgnoreCase)) return;
+        if (!uri.AbsolutePath.Equals("/siege", StringComparison.OrdinalIgnoreCase)
+            && !uri.AbsolutePath.StartsWith("/siege/", StringComparison.OrdinalIgnoreCase)) return;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
