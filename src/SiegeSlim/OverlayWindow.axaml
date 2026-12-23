@@ -5,7 +5,8 @@
         x:Class="SiegeSlim.OverlayWindow"
         Title="SiegeMaster scoreboard"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
-        Width="1280" Height="760"
+        Width="720" Height="520"
+        MinWidth="640" MinHeight="420"
         Background="{DynamicResource Skin.Window}"
         TransparencyBackgroundFallback="Transparent"
         WindowStartupLocation="CenterScreen"
@@ -17,7 +18,7 @@
   <Border Background="{DynamicResource Skin.Root}">
     <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
       <controls:WindowCaption Title="Scoreboard" Subtitle="Alt+X toggles this window · not drawn inside the game"/>
-      <v:LiveMatchView Grid.Row="1" Margin="12" DataContext="{Binding Live}"/>
+      <v:LiveMatchView Grid.Row="1" Margin="8" Compact="True" DataContext="{Binding Live}"/>
     </Grid>
   </Border>
 </Window>
