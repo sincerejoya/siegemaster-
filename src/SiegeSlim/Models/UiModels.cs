@@ -83,6 +83,8 @@ public sealed class LiveModel : UiObject
     public ICommand LoadAllCommand { get; set; } = RelayCommand.Noop;
     public ICommand ScanPlayerCommand { get; set; } = RelayCommand.Noop;
     public bool ClickToScan { get; set; } = true;
+    public bool Armed { get; set; }
+    public string ArmScanLabel { get; set; } = "Arm next scan";
     public bool ShowLoadAll => ClickToScan && !IsSample;
     public List<LivePlayer> TeamA { get; set; } = [];
     public List<LivePlayer> TeamB { get; set; } = [];
@@ -354,7 +356,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.14";
+    public string Version { get; set; } = "0.2.15";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

@@ -1,7 +1,7 @@
 namespace SiegeSlim.Core;
 
 /// <summary>
-/// One-shot scoreboard arming. Tab is accepted only after Siege has stayed in front
+/// One-shot scoreboard arming. Tab is accepted only while Siege is in front
 /// and Alt, Ctrl, and Win have been up. Nothing here reads the game.
 /// </summary>
 public sealed class MatchScanController
@@ -28,6 +28,7 @@ public sealed class MatchScanController
         {
             if (Scanning) return "Scanning…";
             if (!string.IsNullOrWhiteSpace(FailHint) && Armed && !Scanned) return FailHint!;
+            if (ManualArm && Armed && !Scanned) return "Armed · Press Tab in Siege";
             if (Armed && !Scanned) return "In match — press Tab to scan";
             if (!GameRunning && MatchId is null) return "Idle";
             if (Scanned) return "Match scanned";
@@ -39,6 +40,10 @@ public sealed class MatchScanController
     public static bool IsSiegeProcess(string? processName) =>
         !string.IsNullOrWhiteSpace(processName)
         && processName.StartsWith("RainbowSix", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsSiegeWindow(string? processName, string? windowTitle) =>
+        IsSiegeProcess(processName)
+        || (!string.IsNullOrWhiteSpace(windowTitle) && windowTitle.Contains("Rainbow Six", StringComparison.OrdinalIgnoreCase));
 
     public void SetGameRunning(bool running)
     {
@@ -98,6 +103,14 @@ public sealed class MatchScanController
         FailHint = null;
     }
 
+    public void CancelArm()
+    {
+        ManualArm = false;
+        Armed = false;
+        Scanning = false;
+        FailHint = null;
+    }
+
     public void BeginScan()
     {
         Scanning = true;
@@ -148,7 +161,8 @@ public sealed class MatchScanController
         if (!Armed || Scanned || Scanning) return false;
         if (_modifierDown) return false;
         if (_modifierUpAt is DateTimeOffset released && now - released < ModifierCooldown) return false;
-        if (_foregroundSince is not DateTimeOffset since || now - since < ForegroundSettle) return false;
+        if (_foregroundSince is not DateTimeOffset since) return false;
+        if (!ManualArm && now - since < ForegroundSettle) return false;
         BeginScan();
         return true;
     }

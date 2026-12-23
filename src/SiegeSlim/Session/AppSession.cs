@@ -95,11 +95,18 @@ public sealed class AppSession : IDisposable
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
         Shell.Live.ArmTabCommand = new RelayCommand(_ =>
         {
-            AppLog.Write("Scan triggered (arm)");
-            _scan.ArmNextTab();
-            _scan.BeginScan();
+            var armed = _tabs.ToggleArm();
+            if (armed)
+            {
+                AppLog.Write("Scan armed — waiting for Tab in Rainbow Six Siege");
+                Shell.Live.Status = "Armed · Press Tab in Siege";
+            }
+            else
+            {
+                AppLog.Write("Scan arm cancelled");
+                Shell.Live.Status = "Scan arm cancelled.";
+            }
             PublishScan();
-            _ = ScanAsync();
         });
         Shell.Live.LoadAllCommand = new RelayCommand(_ => _ = LoadAllPlayersAsync());
         Shell.Live.ScanPlayerCommand = new RelayCommand(p => _ = ScanPlayerAsync(p as LivePlayer));
@@ -324,6 +331,7 @@ public sealed class AppSession : IDisposable
         }
         await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map, scan.FreeForAll, scan.Ranks);
         _scan.MarkScanned();
+        _tabs.Gate.Cancel();
         PublishScan();
     }
 
@@ -370,6 +378,7 @@ public sealed class AppSession : IDisposable
         Shell.Live.Status = "Replay · " + lobby.TeamScore0 + "-" + lobby.TeamScore1;
         Shell.Live.Refresh();
         _scan.MarkScanned();
+        _tabs.Gate.Cancel();
         PublishScan();
     }
 
@@ -454,7 +463,7 @@ public sealed class AppSession : IDisposable
 
     async Task DelayedScanAsync()
     {
-        try { await Task.Delay(220, _life.Token); }
+        try { await Task.Delay(250, _life.Token); }
         catch (OperationCanceledException) { return; }
         await ScanAsync();
     }
@@ -468,6 +477,8 @@ public sealed class AppSession : IDisposable
             if (previous is not null && _scan.MatchId is not null)
                 ClearLobbyForNewMatch();
         }
+        Shell.Live.Armed = _tabs.Gate.Armed || _scan.ManualArm;
+        Shell.Live.ArmScanLabel = Shell.Live.Armed ? "Armed · Press Tab in Siege" : "Arm next scan";
         Shell.Live.AutoScan = _scan.AutoScan;
         Shell.Live.ScanStatus = _scan.Status;
         Shell.Live.StatusLabel = Shell.Live.Loading ? "Scanning…" : _scan.Scanned ? "Live" : "Ready";
