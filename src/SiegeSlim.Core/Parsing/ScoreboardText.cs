@@ -233,6 +233,25 @@ public static class ScoreboardText
         return IsName(clean);
     }
 
+    public static List<string> CommonOcrSwaps(IEnumerable<string> names)
+    {
+        var swaps = new List<string>();
+        foreach (var name in names)
+        {
+            if (name.Contains('0')) swaps.Add(name.Replace('0', 'O'));
+            if (name.Contains('O')) swaps.Add(name.Replace('O', '0'));
+            if (name.Contains('o')) swaps.Add(name.Replace('o', '0'));
+            if (name.Contains('1'))
+            {
+                swaps.Add(name.Replace('1', 'I'));
+                swaps.Add(name.Replace('1', 'l'));
+            }
+            if (name.Contains('I')) swaps.Add(name.Replace('I', '1'));
+            if (name.Contains('l')) swaps.Add(name.Replace('l', '1'));
+        }
+        return LookupNames(swaps);
+    }
+
     public static List<string> LookupNames(IEnumerable<string?> names)
     {
         var list = new List<string>();

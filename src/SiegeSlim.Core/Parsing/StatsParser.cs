@@ -497,14 +497,14 @@ public static class StatsParser
 
     public static LiveMatch FromNames(IReadOnlyList<LiveRow> rows, string source, string status)
     {
-        var teamA = rows.Take(5).ToList();
-        var teamB = rows.Skip(5).Take(5).ToList();
+        var teamA = rows.Take(5).Where(row => !string.IsNullOrWhiteSpace(row.Name) && row.Name != "?").ToList();
+        var teamB = rows.Skip(5).Take(5).Where(row => !string.IsNullOrWhiteSpace(row.Name) && row.Name != "?").ToList();
         return Finish(new LiveMatch
         {
             Source = source,
             StatusText = status,
-            TeamA = Pad(teamA),
-            TeamB = Pad(teamB),
+            TeamA = teamA,
+            TeamB = teamB,
         });
     }
 

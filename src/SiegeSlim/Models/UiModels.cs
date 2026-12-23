@@ -72,6 +72,7 @@ public sealed class LiveModel : UiObject
     public string ScanStatus { get; set; } = "Ready";
     public string Status { get; set; } = "Paste a lobby or press Tab once in a match.";
     public bool Loading { get; set; }
+    public bool IsSample { get; set; }
     public string PasteText { get; set; } = "";
     public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
     public ICommand ScanCommand { get; set; } = RelayCommand.Noop;
@@ -345,7 +346,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.9";
+    public string Version { get; set; } = "0.2.10";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
