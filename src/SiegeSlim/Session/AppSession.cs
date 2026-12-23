@@ -335,15 +335,15 @@ public sealed class AppSession : IDisposable
         PublishScan();
     }
 
-    async Task<ScoreboardScan> FillMissingRowsAsync(byte[] png, ScoreboardScan scan, CancellationToken ct)
+    async Task<ScoreboardScan> ReadRowsAsync(byte[] png, ScoreboardPreset preset, ScoreboardScan scan, CancellationToken ct, bool overwrite)
     {
-        if (!ScoreboardLayout.NeedsRowFallback(scan)) return scan;
-        foreach (var slot in ScoreboardLayout.MissingSlots(scan.Names))
+        var slots = overwrite ? Enumerable.Range(0, 10) : ScoreboardLayout.MissingSlots(scan.Names);
+        foreach (var slot in slots)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                var band = ScoreboardLayout.RowBand(slot);
+                var band = ScoreboardLayout.RowBand(slot, preset);
                 var crop = PngRgb.CropUpscaleContrast(png, band.Left, band.Top, band.Right, band.Bottom);
                 var text = await _ocr.ReadAsync(crop, ct);
                 var name = ScoreboardText.PlayerName(text);
@@ -356,8 +356,23 @@ public sealed class AppSession : IDisposable
                     }
                 }
                 if (name is null) continue;
-                scan = ScoreboardLayout.WithSlot(scan, slot, name);
-                AppLog.Write("Row OCR filled slot " + (slot + 1) + ": " + name);
+                if (overwrite)
+                {
+                    var names = scan.Names.Concat(Enumerable.Repeat("?", 10)).Take(10).ToList();
+                    names[slot] = name;
+                    scan = new ScoreboardScan
+                    {
+                        Names = names,
+                        Map = scan.Map,
+                        Mode = scan.Mode,
+                        Playlist = scan.Playlist,
+                        FreeForAll = scan.FreeForAll,
+                        LooksLikeScoreboard = scan.LooksLikeScoreboard,
+                        Ranks = scan.Ranks,
+                        Layout = scan.Layout,
+                    };
+                }
+                else scan = ScoreboardLayout.WithSlot(scan, slot, name);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -381,14 +396,37 @@ public sealed class AppSession : IDisposable
         if (png is null) return new ScoreboardScan();
         try
         {
+            var (rgb, width, height) = PngRgb.Read(png);
             var lines = await _ocr.ReadLinesAsync(png, _life.Token);
+            var preset = ScoreboardLayouts.Detect(rgb, width, height, lines);
             ScoreboardScan scan;
             if (lines.Count > 0)
-                scan = ScoreboardLayout.Read(lines);
+                scan = ScoreboardLayout.Read(lines, preset);
             else
                 scan = ScoreboardLayout.ReadText(await _ocr.ReadAsync(png, _life.Token));
-            scan = await FillMissingRowsAsync(png, scan, _life.Token);
-            return RankScan.Attach(png, lines, scan);
+            if (!scan.FreeForAll)
+            {
+                var headerBand = preset.HeaderBand;
+                var headerCrop = PngRgb.CropUpscaleContrast(png, headerBand.Left, headerBand.Top, headerBand.Right, headerBand.Bottom);
+                var headerText = await _ocr.ReadAsync(headerCrop, _life.Token);
+                var (mode, map, playlist) = ScoreboardLayout.ParseHeader(headerText.Split('\n'));
+                scan = new ScoreboardScan
+                {
+                    Names = scan.Names,
+                    Map = string.IsNullOrWhiteSpace(map) ? scan.Map : map,
+                    Mode = string.IsNullOrWhiteSpace(mode) ? scan.Mode : mode,
+                    Playlist = string.IsNullOrWhiteSpace(playlist) ? scan.Playlist : playlist,
+                    FreeForAll = scan.FreeForAll,
+                    LooksLikeScoreboard = scan.LooksLikeScoreboard,
+                    Ranks = scan.Ranks,
+                    Layout = preset.Name,
+                };
+                scan = await ReadRowsAsync(png, preset, scan, _life.Token, overwrite: true);
+            }
+            var named = scan.Names.Count(name => name is not ("?" or ""));
+            AppLog.Write("Layout: " + preset.Name);
+            AppLog.Write("OCR read " + named + " names");
+            return RankScan.Attach(png, lines, scan, preset);
         }
         catch (Exception ex)
         {
@@ -1220,7 +1258,6 @@ public sealed class AppSession : IDisposable
     public async Task OpenPlayerReputationAsync(LivePlayer player)
     {
         var id = await EnsureProfileIdAsync(player);
-        if (PlayerLinks.KnownProfileId(id) is null) return;
         OpenHttps(PlayerLinkOpen.Reputation(player.Name, id));
     }
 
@@ -1249,9 +1286,24 @@ public sealed class AppSession : IDisposable
 
     public async void CopyName(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name) || Main?.Clipboard is null) return;
-        try { await Main.Clipboard.SetTextAsync(name.Trim()); }
-        catch (Exception ex) { AppLog.Write("Copy: " + ex.Message); }
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var text = name.Trim();
+        var clipboard = Main?.Clipboard ?? Overlay.Clipboard;
+        if (clipboard is null) return;
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            try
+            {
+                await clipboard.SetTextAsync(text);
+                return;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("Copy: " + ex.Message);
+                try { await Task.Delay(40); }
+                catch (Exception) { return; }
+            }
+        }
     }
 
     async Task CheckUpdateAsync()

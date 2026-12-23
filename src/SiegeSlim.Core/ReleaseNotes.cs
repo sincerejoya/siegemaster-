@@ -42,6 +42,12 @@ public static class ReleaseNotes
             "Right-click Open on stats.cc uses the player's Ubisoft ID.",
             "If that ID is missing, SiegeMaster looks it up before opening the page.",
         ],
+        ["0.2.17"] =
+        [
+            "Tab scans read stretched 4:3 and 3:2 scoreboards correctly.",
+            "Usernames are read from the name column only, without icon junk.",
+            "Right-click any player row to open stats.cc, reputation.gg, or copy the username.",
+        ],
     };
 
     public static string Normalize(string? version) =>

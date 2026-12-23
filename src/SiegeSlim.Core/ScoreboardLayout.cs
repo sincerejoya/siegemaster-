@@ -15,6 +15,7 @@ public sealed class ScoreboardScan
     public bool FreeForAll { get; init; }
     public bool LooksLikeScoreboard { get; init; } = true;
     public IReadOnlyList<string?> Ranks { get; init; } = [];
+    public string Layout { get; init; } = "16:9";
     public string HeaderBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
         : string.IsNullOrWhiteSpace(Map) ? Playlist
@@ -24,19 +25,19 @@ public sealed class ScoreboardScan
 
 /// <summary>
 /// Buckets scoreboard OCR lines into the 5+5 Siege rows and keeps map/mode header junk out of player names.
-/// Vertical bands stay the same on 16:9, 3:2, and 4:3.
+/// 16:9, 3:2, and 4:3 each have their own vertical bands. Username X stays 0.326..0.485.
 /// </summary>
 public static class ScoreboardLayout
 {
     public const double HeaderTop = 0.145;
     public const double HeaderBottom = 0.265;
-    public const double YourTop = 0.275;
-    public const double YourBottom = 0.545;
-    public const double EnemyTop = 0.545;
-    public const double EnemyBottom = 0.815;
-    public const double FooterTop = 0.825;
-    public const double NameLeft = 0.16;
-    public const double NameRight = 0.64;
+    public const double YourTop = 0.295;
+    public const double YourBottom = 0.535;
+    public const double EnemyTop = 0.555;
+    public const double EnemyBottom = 0.795;
+    public const double FooterTop = 0.805;
+    public const double NameLeft = ScoreboardLayouts.NameLeft;
+    public const double NameRight = ScoreboardLayouts.NameRight;
     public const double DetectTop = 0.14;
     public const double DetectBottom = 0.33;
     public const double FfaHeaderTop = 0.235;
@@ -47,17 +48,20 @@ public static class ScoreboardLayout
     public const double FfaNameLeft = 0.24;
     public const double FfaNameRight = 0.52;
 
-    public static readonly double[] YourCenters = [0.322, 0.366, 0.413, 0.463, 0.507];
-    public static readonly double[] EnemyCenters = [0.581, 0.627, 0.675, 0.725, 0.772];
+    public static readonly double[] YourCenters = ScoreboardLayouts.SixteenNine.YourCenters;
+    public static readonly double[] EnemyCenters = ScoreboardLayouts.SixteenNine.EnemyCenters;
     public static readonly double[] FfaCenters = [0.366, 0.400, 0.435, 0.472, 0.507, 0.541, 0.578, 0.611, 0.646, 0.684];
 
-    public static ScoreboardScan Read(IReadOnlyList<OcrLine> lines)
+    public static ScoreboardScan Read(IReadOnlyList<OcrLine> lines) =>
+        Read(lines, ScoreboardLayouts.DetectFromLines(lines));
+
+    public static ScoreboardScan Read(IReadOnlyList<OcrLine> lines, ScoreboardPreset preset)
     {
-        var detect = lines.Where(line => InBand(line.CenterY, DetectTop, DetectBottom)).Select(line => line.Text).ToList();
+        var detect = lines.Where(line => InBand(line.CenterY, DetectTop, DetectBottom) || InBand(line.CenterY, preset.HeaderTop, preset.HeaderBottom)).Select(line => line.Text).ToList();
         var freeForAll = IsFreeForAll(lines, detect);
         var header = freeForAll
             ? lines.Where(line => InBand(line.CenterY, FfaHeaderTop, FfaHeaderBottom)).Select(line => line.Text).Concat(detect).ToList()
-            : lines.Where(line => InBand(line.CenterY, HeaderTop, HeaderBottom)).Select(line => line.Text).ToList();
+            : lines.Where(line => InBand(line.CenterY, preset.HeaderTop, preset.HeaderBottom)).Select(line => line.Text).ToList();
         var (mode, map, playlist) = ParseHeader(header);
         if (freeForAll)
         {
@@ -75,12 +79,12 @@ public static class ScoreboardLayout
             }
             else
             {
-                if (y < YourTop || y > EnemyBottom || y >= FooterTop) continue;
+                if (y < preset.YourTop || y > preset.EnemyBottom || y >= preset.FooterTop) continue;
                 if (line.CenterX < NameLeft || line.CenterX > NameRight) continue;
             }
             var name = ScoreboardText.PlayerName(line.Text);
             if (name is null) continue;
-            var slot = freeForAll ? FfaSlotFor(y) : SlotFor(y);
+            var slot = freeForAll ? FfaSlotFor(y) : ScoreboardLayouts.SlotFor(preset, y);
             if (slot < 0) continue;
             if (string.IsNullOrWhiteSpace(slots[slot])) slots[slot] = name;
         }
@@ -101,19 +105,27 @@ public static class ScoreboardLayout
             Playlist = playlist,
             FreeForAll = freeForAll,
             LooksLikeScoreboard = LooksLikeScoreboard(lines, names),
+            Layout = preset.Name,
         };
     }
 
     public static bool LooksLikeScoreboard(IReadOnlyList<OcrLine> lines, IReadOnlyList<string>? names = null)
     {
         var blob = string.Join(' ', lines.Select(line => line.Text)).ToUpperInvariant();
-        string[] keys = ["SCORE", "KILLS", "DEATHS", "ASSISTS", "PING", "ROUND", "YOUR TEAM", "OPPONENTS", "MATCH"];
+        string[] keys = ["SCORE", "KILLS", "DEATHS", "ASSISTS", "PING", "ROUND", "YOUR TEAM", "ENEMY TEAM", "OPPONENTS", "MATCH", "MATCH ID", "CLICK", "OUTBACK", "HOSTAGE"];
         if (keys.Any(key => blob.Contains(key, StringComparison.Ordinal))) return true;
-        var rows = lines.Count(line =>
-            line.CenterX >= NameLeft && line.CenterX <= NameRight
-            && ((line.CenterY >= YourTop && line.CenterY <= YourBottom) || (line.CenterY >= EnemyTop && line.CenterY <= EnemyBottom))
-            && ScoreboardText.PlayerName(line.Text) is not null);
-        if (rows >= 2) return true;
+        foreach (var preset in ScoreboardLayouts.All)
+        {
+            var header = lines.Any(line => InBand(line.CenterY, preset.HeaderTop, preset.HeaderBottom));
+            var footer = lines.Any(line => InBand(line.CenterY, preset.FooterTop, preset.FooterBottom)
+                && (line.Text.Contains("MATCH", StringComparison.OrdinalIgnoreCase) || line.Text.Contains("CLICK", StringComparison.OrdinalIgnoreCase)));
+            if (header && footer) return true;
+            var rows = lines.Count(line =>
+                line.CenterX >= NameLeft && line.CenterX <= NameRight
+                && ScoreboardLayouts.SlotFor(preset, line.CenterY) >= 0
+                && ScoreboardText.PlayerName(line.Text) is not null);
+            if (rows >= 2) return true;
+        }
         var named = names?.Count(name => name is not ("?" or "" or null)) ?? 0;
         return named >= 4;
     }
@@ -138,6 +150,7 @@ public static class ScoreboardLayout
             Playlist = playlist,
             FreeForAll = freeForAll,
             LooksLikeScoreboard = LooksLikeScoreboard([], padded) || padded.Count(name => name != "?") >= 4,
+            Layout = "16:9",
         };
     }
 
@@ -164,13 +177,9 @@ public static class ScoreboardLayout
         return Nearest(y, FfaCenters);
     }
 
-    public static int SlotFor(double y)
-    {
-        if (InBand(y, YourTop, YourBottom) && y < EnemyTop) return Nearest(y, YourCenters);
-        if (InBand(y, EnemyTop, EnemyBottom)) return 5 + Nearest(y, EnemyCenters);
-        if (InBand(y, YourTop, YourBottom)) return Nearest(y, YourCenters);
-        return -1;
-    }
+    public static int SlotFor(double y) => ScoreboardLayouts.SlotFor(ScoreboardLayouts.SixteenNine, y);
+
+    public static int SlotFor(double y, ScoreboardPreset preset) => ScoreboardLayouts.SlotFor(preset, y);
 
     public static bool NeedsRowFallback(ScoreboardScan scan)
     {
@@ -190,17 +199,11 @@ public static class ScoreboardLayout
         return missing;
     }
 
-    public static (double Left, double Top, double Right, double Bottom) RowBand(int slot)
-    {
-        var yours = slot < 5;
-        var centers = yours ? YourCenters : EnemyCenters;
-        var index = yours ? slot : slot - 5;
-        var topBound = yours ? YourTop : EnemyTop;
-        var bottomBound = yours ? YourBottom : EnemyBottom;
-        var top = index == 0 ? topBound : (centers[index - 1] + centers[index]) / 2;
-        var bottom = index == centers.Length - 1 ? bottomBound : (centers[index] + centers[index + 1]) / 2;
-        return (NameLeft, top, NameRight, bottom);
-    }
+    public static (double Left, double Top, double Right, double Bottom) RowBand(int slot) =>
+        RowBand(slot, ScoreboardLayouts.SixteenNine);
+
+    public static (double Left, double Top, double Right, double Bottom) RowBand(int slot, ScoreboardPreset preset) =>
+        preset.RowBand(slot);
 
     public static ScoreboardScan WithSlot(ScoreboardScan scan, int slot, string? name)
     {
@@ -217,6 +220,7 @@ public static class ScoreboardLayout
             FreeForAll = scan.FreeForAll,
             LooksLikeScoreboard = scan.LooksLikeScoreboard || names.Count(KnownName) >= 4,
             Ranks = scan.Ranks,
+            Layout = scan.Layout,
         };
     }
 
