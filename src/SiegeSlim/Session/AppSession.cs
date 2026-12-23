@@ -305,6 +305,15 @@ public sealed class AppSession : IDisposable
         }
         var read = scan.Names.Count(name => name is not ("?" or ""));
         AppLog.Write("OCR read " + read + " names");
+        if (!scan.LooksLikeScoreboard)
+        {
+            AppLog.Write("Scan ignored: scoreboard not detected");
+            _scan.FailScan();
+            Shell.Live.Status = "Scoreboard not detected. Hold Tab and try again.";
+            Shell.Live.Refresh();
+            PublishScan();
+            return;
+        }
         if (scan.Names.All(name => name is "?" or ""))
         {
             _scan.FailScan();
@@ -313,7 +322,7 @@ public sealed class AppSession : IDisposable
             PublishScan();
             return;
         }
-        await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map, scan.FreeForAll);
+        await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map, scan.FreeForAll, scan.Ranks);
         _scan.MarkScanned();
         PublishScan();
     }
@@ -332,7 +341,11 @@ public sealed class AppSession : IDisposable
         try
         {
             var lines = await _ocr.ReadLinesAsync(png, _life.Token);
-            if (lines.Count > 0) return ScoreboardLayout.Read(lines);
+            if (lines.Count > 0)
+            {
+                var scan = ScoreboardLayout.Read(lines);
+                return RankScan.Attach(png, lines, scan);
+            }
             var text = await _ocr.ReadAsync(png, _life.Token);
             return ScoreboardLayout.ReadText(text);
         }
@@ -441,7 +454,7 @@ public sealed class AppSession : IDisposable
 
     async Task DelayedScanAsync()
     {
-        try { await Task.Delay(120, _life.Token); }
+        try { await Task.Delay(220, _life.Token); }
         catch (OperationCanceledException) { return; }
         await ScanAsync();
     }
@@ -462,7 +475,7 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
-    async Task FillNames(IReadOnlyList<string> names, string source, string? playlist = null, string? map = null, bool freeForAll = false)
+    async Task FillNames(IReadOnlyList<string> names, string source, string? playlist = null, string? map = null, bool freeForAll = false, IReadOnlyList<string?>? scannedRanks = null)
     {
         var gen = Interlocked.Increment(ref _lobbyGen);
         _lobbyCts?.Cancel();
@@ -494,6 +507,7 @@ public sealed class AppSession : IDisposable
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             match.FreeForAll = Shell.Live.FreeForAll;
+            ApplyScannedRanks(match, scannedRanks);
             if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
             Shell.Live.IsSample = false;
@@ -513,7 +527,9 @@ public sealed class AppSession : IDisposable
         catch (Exception ex)
         {
             if (gen != _lobbyGen) return;
-            Shell.Live.Status = Friendly(ex);
+            Shell.Live.Status = Data.UbisoftSessionExpired
+                ? "Ubisoft session expired — sign in again in Settings"
+                : Friendly(ex);
         }
         finally
         {
@@ -525,10 +541,69 @@ public sealed class AppSession : IDisposable
                 Shell.Refresh();
             }
         }
+        if (Data.UbisoftSessionExpired)
+            Shell.Live.Status = "Ubisoft session expired — sign in again in Settings";
         if (match is null || gen != _lobbyGen) return;
         _ = Data.RefreshSelfCacheAsync(ct);
         if (LiveLookup.AutoLoadAll(Data.Preferences.LiveLookupMode))
             _ = EnrichLobbyInBackground(match, playlist ?? Shell.Live.Playlist, gen, ct);
+    }
+
+    static void ApplyScannedRanks(LiveMatch match, IReadOnlyList<string?>? ranks)
+    {
+        if (ranks is null || ranks.Count == 0) return;
+        Apply(match.TeamA, ranks, 0);
+        Apply(match.TeamB, ranks, match.FreeForAll ? 0 : 5);
+
+        static void Apply(List<LiveRow> rows, IReadOnlyList<string?> ranks, int offset)
+        {
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var slug = offset + i < ranks.Count ? ranks[offset + i] : null;
+                if (string.IsNullOrWhiteSpace(slug)) continue;
+                var row = rows[i];
+                if (!string.IsNullOrWhiteSpace(row.Flex) && row.Flex is not ("?" or "—" or "")) continue;
+                rows[i] = new LiveRow
+                {
+                    Name = row.Name,
+                    ProfileId = row.ProfileId,
+                    Unknown = row.Unknown,
+                    IsSelf = row.IsSelf,
+                    Level = row.Level,
+                    Flex = RankStyle.Humanize(slug),
+                    FlexColor = RankStyle.ColorFor(slug),
+                    Solo = row.Solo,
+                    SoloColor = row.SoloColor,
+                    MaxRank = row.MaxRank,
+                    MaxColor = row.MaxColor,
+                    MaxTip = row.MaxTip,
+                    Matches = row.Matches,
+                    Wr = row.Wr,
+                    Kd = row.Kd,
+                    Kpm = row.Kpm,
+                    Hs = row.Hs,
+                    Atk1 = row.Atk1,
+                    Atk2 = row.Atk2,
+                    Def1 = row.Def1,
+                    Def2 = row.Def2,
+                    Kills = row.Kills,
+                    Deaths = row.Deaths,
+                    Assists = row.Assists,
+                    MatchKd = row.MatchKd,
+                    Score = row.Score,
+                    Ping = row.Ping,
+                    Operator = row.Operator,
+                    UbisoftBan = row.UbisoftBan,
+                    ReputationBan = row.ReputationBan,
+                    ReputationUrl = row.ReputationUrl,
+                    KdValue = row.KdValue,
+                    WrValue = row.WrValue,
+                    KpmValue = row.KpmValue,
+                    MatchesValue = row.MatchesValue,
+                    Team = row.Team,
+                };
+            }
+        }
     }
 
     async Task LoadAllPlayersAsync()

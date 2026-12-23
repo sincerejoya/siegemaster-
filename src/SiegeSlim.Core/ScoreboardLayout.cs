@@ -13,6 +13,8 @@ public sealed class ScoreboardScan
     public string Mode { get; init; } = "";
     public string Playlist { get; init; } = "";
     public bool FreeForAll { get; init; }
+    public bool LooksLikeScoreboard { get; init; } = true;
+    public IReadOnlyList<string?> Ranks { get; init; } = [];
     public string HeaderBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
         : string.IsNullOrWhiteSpace(Map) ? Playlist
@@ -90,14 +92,30 @@ public static class ScoreboardLayout
                 slots[i] = fallback[i];
         }
 
+        var names = slots.Select(name => string.IsNullOrWhiteSpace(name) ? "?" : name).ToList();
         return new ScoreboardScan
         {
-            Names = slots.Select(name => string.IsNullOrWhiteSpace(name) ? "?" : name).ToList(),
+            Names = names,
             Map = map,
             Mode = mode,
             Playlist = playlist,
             FreeForAll = freeForAll,
+            LooksLikeScoreboard = LooksLikeScoreboard(lines, names),
         };
+    }
+
+    public static bool LooksLikeScoreboard(IReadOnlyList<OcrLine> lines, IReadOnlyList<string>? names = null)
+    {
+        var blob = string.Join(' ', lines.Select(line => line.Text)).ToUpperInvariant();
+        string[] keys = ["SCORE", "KILLS", "DEATHS", "ASSISTS", "PING", "ROUND", "YOUR TEAM", "OPPONENTS", "MATCH"];
+        if (keys.Any(key => blob.Contains(key, StringComparison.Ordinal))) return true;
+        var rows = lines.Count(line =>
+            line.CenterX >= NameLeft && line.CenterX <= NameRight
+            && ((line.CenterY >= YourTop && line.CenterY <= YourBottom) || (line.CenterY >= EnemyTop && line.CenterY <= EnemyBottom))
+            && ScoreboardText.PlayerName(line.Text) is not null);
+        if (rows >= 2) return true;
+        var named = names?.Count(name => name is not ("?" or "" or null)) ?? 0;
+        return named >= 4;
     }
 
     public static ScoreboardScan ReadText(string? ocr)
@@ -111,7 +129,16 @@ public static class ScoreboardLayout
             playlist = "Free For All";
             if (string.IsNullOrWhiteSpace(mode)) mode = "Free For All";
         }
-        return new ScoreboardScan { Names = padded, Map = map, Mode = mode, Playlist = playlist, FreeForAll = freeForAll };
+        var scan = new ScoreboardScan { Names = padded, Map = map, Mode = mode, Playlist = playlist, FreeForAll = freeForAll };
+        return new ScoreboardScan
+        {
+            Names = padded,
+            Map = map,
+            Mode = mode,
+            Playlist = playlist,
+            FreeForAll = freeForAll,
+            LooksLikeScoreboard = LooksLikeScoreboard([], padded) || padded.Count(name => name != "?") >= 4,
+        };
     }
 
     public static bool IsFreeForAll(IReadOnlyList<OcrLine> lines, IEnumerable<string>? header = null)

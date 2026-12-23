@@ -31,6 +31,7 @@ public interface ISiegeData
     Task<IReadOnlyList<ChartPoint>> SessionsAsync(string profileId, string? playlist, CancellationToken ct);
     Task<LeaderboardPage> LeaderboardAsync(string boardId, string stat, string platform, int page, CancellationToken ct);
     Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct);
+    bool UbisoftSessionExpired { get; }
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
     Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null, bool lookupPlayers = true);
@@ -94,6 +95,7 @@ public sealed class SiegeData : ISiegeData
         };
         Preferences = AppPreferences.Load(store);
         LoadSelfCache();
+        _ubi.SessionRefreshed = session => Adopt(session);
     }
 
     void LoadSelfCache()
@@ -150,6 +152,7 @@ public sealed class SiegeData : ISiegeData
     public bool HasStatsKey => !string.IsNullOrWhiteSpace(_secrets.Load().StatsCcApiKey);
     public bool HasArenyzeKey => !string.IsNullOrWhiteSpace(_secrets.Load().ArenyzeApiKey);
     public bool HasUbisoftSession => !string.IsNullOrWhiteSpace(_session.Ticket) || !string.IsNullOrWhiteSpace(_session.RememberTicket);
+    public bool UbisoftSessionExpired => _ubi.SessionExpired;
     public bool StatsCcFallback => Preferences.StatsCcFallback;
     public bool CanLoadRemote => DataSources.CanLoadRemote(HasUbisoftSession, HasArenyzeKey, StatsCcFallback, HasStatsKey);
     public bool NeedsSourcePrompt => !HasUbisoftSession && !HasArenyzeKey;
@@ -1382,6 +1385,10 @@ public sealed class SiegeData : ISiegeData
             refreshed.Email = _session.Email;
             Adopt(refreshed);
             return _session;
+        }
+        catch (ApiException ex) when (ex.Status is 401 or 403)
+        {
+            return null;
         }
         catch (ApiException)
         {
