@@ -182,6 +182,7 @@ public sealed class AppSession : IDisposable
         Settings.Platform = Shell.Live.Platform;
         Settings.PasteText = Shell.Live.PasteText;
         ApplyLook(false);
+        ShowSampleLobby();
         Shell.Nav = "season";
         _ = LoadSeasonStatsAsync();
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
@@ -376,8 +377,11 @@ public sealed class AppSession : IDisposable
 
     void ShowPlaceholderLobby(IReadOnlyList<string> names)
     {
-        var rows = names.Take(10).Select(Placeholder).ToList();
-        while (rows.Count < 10) rows.Add(Placeholder("?"));
+        var slots = names.Take(10).Select(name => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()).ToList();
+        while (slots.Count < 10) slots.Add("?");
+        var teamA = slots.Take(5).Where(name => name != "?").Select(Placeholder).ToList();
+        var teamB = slots.Skip(5).Take(5).Where(name => name != "?").Select(Placeholder).ToList();
+        var rows = teamA.Concat(teamB).ToList();
         if (Shell.Live.FreeForAll)
         {
             Shell.Live.TeamA = rows;
@@ -385,9 +389,10 @@ public sealed class AppSession : IDisposable
         }
         else
         {
-            Shell.Live.TeamA = rows.Take(5).ToList();
-            Shell.Live.TeamB = rows.Skip(5).Take(5).ToList();
+            Shell.Live.TeamA = teamA;
+            Shell.Live.TeamB = teamB;
         }
+        Shell.Live.IsSample = false;
         Shell.Live.Map = "";
         Shell.Live.HasMap = false;
         Shell.Live.AvgA = "";
@@ -473,17 +478,21 @@ public sealed class AppSession : IDisposable
             Shell.Live.HasMap = MapThumbnails.Key(map) is not null;
         }
         Shell.Live.Loading = true;
+        Shell.Live.IsSample = false;
         Shell.Live.StatusLabel = "Scanning…";
         Shell.Live.Refresh();
         Shell.Refresh();
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(12));
         try
         {
-            var match = await Data.LookupNamesAsync(names, source, ct, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
+            var match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             match.FreeForAll = Shell.Live.FreeForAll;
             if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
+            Shell.Live.IsSample = false;
             StampLive();
             var self = Data.SelfProfileId ?? "local";
             _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
@@ -492,16 +501,46 @@ public sealed class AppSession : IDisposable
         {
             return;
         }
+        catch (OperationCanceledException)
+        {
+            if (gen != _lobbyGen) return;
+            Shell.Live.Status = "Lobby lookup timed out. Names that resolved are shown.";
+        }
         catch (Exception ex)
         {
             if (gen != _lobbyGen) return;
             Shell.Live.Status = Friendly(ex);
         }
-        if (gen != _lobbyGen) return;
+        finally
+        {
+            if (gen == _lobbyGen)
+            {
+                Shell.Live.Loading = false;
+                Shell.Live.StatusLabel = _scan.Scanned || source == "ocr" ? "Live" : "Ready";
+                Shell.Live.Refresh();
+                Shell.Refresh();
+            }
+        }
+    }
+
+    void ShowSampleLobby()
+    {
+        var match = SampleLobby.Create(Data.UbisoftName ?? Data.AccountName);
+        UiMap.ApplyLive(Shell.Live, match);
+        Shell.Live.IsSample = true;
+        Shell.Live.Playlist = "Ranked";
+        Shell.Live.Map = "Clubhouse";
+        Shell.Live.HasMap = MapThumbnails.Key("Clubhouse") is not null;
+        Shell.Live.Status = "Sample Ranked lobby. Scan a match to replace it.";
         Shell.Live.Loading = false;
-        Shell.Live.StatusLabel = _scan.Scanned || source == "ocr" ? "Live" : "Ready";
+        if (Shell.Live.TeamB.Count > 0)
+        {
+            Shell.Live.TeamB[0].ReactionChips =
+            [
+                new ReactionChip { Id = "good", Emoji = "🐐", Tip = "Good tm8", Name = Shell.Live.TeamB[0].Name, ProfileId = Shell.Live.TeamB[0].ProfileId },
+            ];
+        }
         Shell.Live.Refresh();
-        Shell.Refresh();
     }
 
     static string Friendly(Exception ex)

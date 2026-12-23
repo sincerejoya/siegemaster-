@@ -115,13 +115,19 @@ public sealed class UbiClient : IDisposable
         return UbiSkillParser.Header(profile, boards, level);
     }
 
+    public static string NamesOnPlatformPath(IReadOnlyList<string> names, string platformType)
+    {
+        var clean = ScoreboardText.LookupNames(names).Take(50).ToList();
+        var joined = string.Join(',', clean.Select(Uri.EscapeDataString));
+        var platform = platformType is "xbl" or "psn" ? platformType : "uplay";
+        return "/v3/profiles?namesOnPlatform=" + joined + "&platformType=" + platform;
+    }
+
     public async Task<List<UbiProfileRef>> LookupNamesAsync(UbiSession session, IReadOnlyList<string> names, string platformType, CancellationToken ct)
     {
         var clean = ScoreboardText.LookupNames(names).Take(50).ToList();
         if (clean.Count == 0) return [];
-        var joined = string.Join(',', clean.Select(Uri.EscapeDataString));
-        var platform = platformType is "xbl" or "psn" ? platformType : "uplay";
-        var raw = await GetAsync(session, "/v3/profiles?namesOnPlatform=" + joined + "&platformType=" + platform, ct).ConfigureAwait(false);
+        var raw = await GetAsync(session, NamesOnPlatformPath(clean, platformType), ct).ConfigureAwait(false);
         return UbiSkillParser.Profiles(raw);
     }
 

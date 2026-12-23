@@ -1792,3 +1792,63 @@ public class Release028Tests
         Assert.Contains(match.TeamA, row => row.Name == "Bravo" && row.Flex.Contains("Gold") && row.Matches == "5");
     }
 }
+
+public class Release0210Tests
+{
+    [Fact]
+    public void Names_on_platform_keeps_commas_and_drops_placeholders()
+    {
+        var path = UbiClient.NamesOnPlatformPath(["?", "jumpmaster-", "bjork._", "master7s", ""], "uplay");
+        Assert.Contains("namesOnPlatform=jumpmaster-,bjork._,master7s", path);
+        Assert.DoesNotContain("%2C", path);
+        Assert.DoesNotContain("%2c", path);
+        Assert.DoesNotContain("namesOnPlatform=?", path);
+        Assert.DoesNotContain("%3F", path);
+        Assert.Contains("platformType=uplay", path);
+        var encoded = UbiClient.NamesOnPlatformPath(["bjork._", "xv-cz"], "xbl");
+        Assert.Contains("namesOnPlatform=bjork._,xv-cz", encoded);
+        Assert.Contains("platformType=xbl", encoded);
+    }
+
+    [Fact]
+    public async Task Lobby_load_gate_clears_busy_state_when_work_stalls_or_throws()
+    {
+        var stall = new LobbyLoadGate();
+        await stall.RunAsync(async ct => await Task.Delay(TimeSpan.FromSeconds(5), ct), TimeSpan.FromMilliseconds(80), CancellationToken.None);
+        Assert.False(stall.Loading);
+
+        var boom = new LobbyLoadGate();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => boom.RunAsync(_ => throw new InvalidOperationException("upstream failed"), TimeSpan.FromSeconds(2), CancellationToken.None));
+        Assert.False(boom.Loading);
+    }
+
+    [Fact]
+    public void Sample_lobby_is_a_ranked_5v5_and_a_real_match_replaces_it()
+    {
+        var sample = SampleLobby.Create("jumpmaster-");
+        Assert.Equal("Ranked", sample.Playlist);
+        Assert.Equal("Clubhouse", sample.Map);
+        Assert.Equal(5, sample.TeamA.Count);
+        Assert.Equal(5, sample.TeamB.Count);
+        Assert.Contains(sample.TeamA, row => row.Name == "jumpmaster-" && row.IsSelf);
+        Assert.Contains(sample.TeamA.Concat(sample.TeamB), row => row.MaxRank.Contains("#412"));
+        Assert.DoesNotContain(sample.TeamA.Concat(sample.TeamB), row => row.Name == "?");
+
+        var live = StatsParser.FromNames(
+        [
+            new LiveRow { Name = "?" },
+            new LiveRow { Name = "master7s" },
+            new LiveRow { Name = "EliteGhost238" },
+            new LiveRow { Name = "ImRangerForrest" },
+            new LiveRow { Name = "jumpmaster-" },
+            new LiveRow { Name = "xv-cz" },
+            new LiveRow { Name = "intrepidNovel" },
+            new LiveRow { Name = "bjork._" },
+            new LiveRow { Name = "sonrixxs" },
+            new LiveRow { Name = "?" },
+        ], "ocr", "real");
+        Assert.Equal(["master7s", "EliteGhost238", "ImRangerForrest", "jumpmaster-"], live.TeamA.Select(row => row.Name));
+        Assert.Equal(["xv-cz", "intrepidNovel", "bjork._", "sonrixxs"], live.TeamB.Select(row => row.Name));
+        Assert.DoesNotContain(live.TeamA.Concat(live.TeamB), row => row.Name == "?");
+    }
+}
