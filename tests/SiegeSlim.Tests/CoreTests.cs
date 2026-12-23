@@ -1528,6 +1528,26 @@ public class UiDesignAndUpdateTests
         store.MarkNoticesSeen("local");
         Assert.Equal(0, store.UnreadNotices("local"));
     }
+
+    [Fact]
+    public void Upgrade_adds_one_unread_patch_notes_notice_and_does_not_duplicate()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-patch-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(path);
+        var preferences = new AppPreferences { LastSeenVersion = "0.2.11" };
+        Assert.True(PatchNotes.ApplyLaunch(store, preferences, "local", "0.2.13"));
+        Assert.Equal("0.2.13", preferences.LastSeenVersion);
+        Assert.Equal(1, store.UnreadNotices("local"));
+        var notice = Assert.Single(store.Notices("local"));
+        Assert.Equal("patch", notice.Notice.Kind);
+        Assert.Equal("What's new in v0.2.13", notice.Notice.Headline);
+        Assert.Contains("Arm next scan", notice.Notice.Map);
+        Assert.False(notice.Seen);
+
+        Assert.False(PatchNotes.ApplyLaunch(store, preferences, "local", "0.2.13"));
+        Assert.Single(store.Notices("local"));
+        Assert.Equal(1, store.UnreadNotices("local"));
+    }
 }
 
 public class ScoreboardLayoutTests
