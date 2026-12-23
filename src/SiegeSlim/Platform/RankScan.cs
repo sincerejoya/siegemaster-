@@ -7,7 +7,7 @@ static class RankScan
 {
     static readonly Lazy<IReadOnlyList<RankTemplate>> Templates = new(LoadTemplates);
 
-    public static ScoreboardScan Attach(byte[] png, IReadOnlyList<OcrLine> lines, ScoreboardScan scan)
+    public static ScoreboardScan Attach(byte[] png, IReadOnlyList<OcrLine> lines, ScoreboardScan scan, ScoreboardPreset? preset = null)
     {
         try
         {
@@ -21,6 +21,14 @@ static class RankScan
                 if (index < 0) continue;
                 ranks[index] = MatchNear(rgb, width, height, line);
             }
+            if (preset is not null && !scan.FreeForAll)
+            {
+                for (var slot = 0; slot < 10; slot++)
+                {
+                    if (!string.IsNullOrWhiteSpace(ranks[slot])) continue;
+                    ranks[slot] = MatchRow(rgb, width, height, preset, slot);
+                }
+            }
             return new ScoreboardScan
             {
                 Names = scan.Names,
@@ -30,12 +38,23 @@ static class RankScan
                 FreeForAll = scan.FreeForAll,
                 LooksLikeScoreboard = scan.LooksLikeScoreboard,
                 Ranks = ranks,
+                Layout = scan.Layout,
             };
         }
         catch (Exception)
         {
             return scan;
         }
+    }
+
+    static string? MatchRow(byte[] rgb, int width, int height, ScoreboardPreset preset, int slot)
+    {
+        var size = Math.Max(8, (int)(preset.Step * height * 0.70));
+        var cy = (int)(preset.Centers[slot] * height);
+        var left = (int)(0.248 * width);
+        var right = (int)(ScoreboardLayouts.NameRight * width) + 2;
+        return MatchCrop(rgb, width, height, left, cy - size / 2, size)
+            ?? MatchCrop(rgb, width, height, right, cy - size / 2, size);
     }
 
     static string? MatchNear(byte[] rgb, int width, int height, OcrLine line)

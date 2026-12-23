@@ -1559,9 +1559,9 @@ public class ScoreboardLayoutTests
         {
             new("SECURE AREA", 0.40, 0.16, 0.18, 0.03),
             new("FAVELA", 0.42, 0.22, 0.12, 0.03),
-            new("jumpmaster-", 0.30, 0.31, 0.14, 0.02),
-            new("Larrydablobfish", 0.30, 0.36, 0.16, 0.02),
-            new("ofc.johnnolan", 0.30, 0.50, 0.14, 0.02),
+            new("jumpmaster-", 0.34, 0.31, 0.12, 0.02),
+            new("Larrydablobfish", 0.34, 0.36, 0.12, 0.02),
+            new("ofc.johnnolan", 0.34, 0.50, 0.12, 0.02),
             new("Click to interact", 0.40, 0.86, 0.18, 0.02),
         };
         var scan = ScoreboardLayout.Read(lines);
@@ -1583,9 +1583,9 @@ public class ScoreboardLayoutTests
     {
         var lines = new List<OcrLine>();
         for (var i = 0; i < 5; i++)
-            lines.Add(new("ally" + i, 0.31, ScoreboardLayout.YourCenters[i] - 0.01, 0.12, 0.02));
+            lines.Add(new("ally" + i, 0.34, ScoreboardLayout.YourCenters[i] - 0.01, 0.12, 0.02));
         for (var i = 0; i < 5; i++)
-            lines.Add(new("foe" + i, 0.31, ScoreboardLayout.EnemyCenters[i] - 0.01, 0.12, 0.02));
+            lines.Add(new("foe" + i, 0.34, ScoreboardLayout.EnemyCenters[i] - 0.01, 0.12, 0.02));
         var scan = ScoreboardLayout.Read(lines);
         Assert.Equal(["ally0", "ally1", "ally2", "ally3", "ally4", "foe0", "foe1", "foe2", "foe3", "foe4"], scan.Names);
     }
@@ -2223,26 +2223,21 @@ public class Release0215Tests
 public class Release0216Tests
 {
     [Theory]
-    [InlineData(0.322, 0.772)]
-    [InlineData(0.288, 0.800)]
-    [InlineData(0.280, 0.808)]
-    public void Five_v_five_keeps_edge_rows_on_stretched_aspect_ratios(double yourFirst, double enemyLast)
+    [InlineData("16:9")]
+    [InlineData("3:2")]
+    [InlineData("4:3")]
+    public void Five_v_five_keeps_edge_rows_on_stretched_aspect_ratios(string layout)
     {
+        var preset = ScoreboardLayouts.All.Single(item => item.Name == layout);
         var lines = new List<OcrLine>();
         for (var i = 0; i < 5; i++)
-        {
-            var y = i == 0 ? yourFirst : ScoreboardLayout.YourCenters[i];
-            lines.Add(new("ally" + i, 0.28, y - 0.01, 0.14, 0.02));
-        }
+            lines.Add(new("ally" + i, 0.34, preset.YourCenters[i] - 0.01, 0.12, 0.02));
         for (var i = 0; i < 5; i++)
-        {
-            var y = i == 4 ? enemyLast : ScoreboardLayout.EnemyCenters[i];
-            lines.Add(new("foe" + i, 0.28, y - 0.01, 0.14, 0.02));
-        }
-        var scan = ScoreboardLayout.Read(lines);
+            lines.Add(new("foe" + i, 0.34, preset.EnemyCenters[i] - 0.01, 0.12, 0.02));
+        var scan = ScoreboardLayout.Read(lines, preset);
         Assert.Equal(["ally0", "ally1", "ally2", "ally3", "ally4", "foe0", "foe1", "foe2", "foe3", "foe4"], scan.Names);
-        Assert.Equal(0, ScoreboardLayout.SlotFor(yourFirst));
-        Assert.Equal(9, ScoreboardLayout.SlotFor(enemyLast));
+        Assert.Equal(0, ScoreboardLayout.SlotFor(preset.YourCenters[0], preset));
+        Assert.Equal(9, ScoreboardLayout.SlotFor(preset.EnemyCenters[4], preset));
     }
 
     [Fact]
@@ -2250,14 +2245,14 @@ public class Release0216Tests
     {
         var lines = new List<OcrLine>
         {
-            new("ally1", 0.30, ScoreboardLayout.YourCenters[1] - 0.01, 0.12, 0.02),
-            new("ally2", 0.30, ScoreboardLayout.YourCenters[2] - 0.01, 0.12, 0.02),
-            new("ally3", 0.30, ScoreboardLayout.YourCenters[3] - 0.01, 0.12, 0.02),
-            new("ally4", 0.30, ScoreboardLayout.YourCenters[4] - 0.01, 0.12, 0.02),
-            new("foe0", 0.30, ScoreboardLayout.EnemyCenters[0] - 0.01, 0.12, 0.02),
-            new("foe1", 0.30, ScoreboardLayout.EnemyCenters[1] - 0.01, 0.12, 0.02),
-            new("foe2", 0.30, ScoreboardLayout.EnemyCenters[2] - 0.01, 0.12, 0.02),
-            new("foe3", 0.30, ScoreboardLayout.EnemyCenters[3] - 0.01, 0.12, 0.02),
+            new("ally1", 0.34, ScoreboardLayout.YourCenters[1] - 0.01, 0.12, 0.02),
+            new("ally2", 0.34, ScoreboardLayout.YourCenters[2] - 0.01, 0.12, 0.02),
+            new("ally3", 0.34, ScoreboardLayout.YourCenters[3] - 0.01, 0.12, 0.02),
+            new("ally4", 0.34, ScoreboardLayout.YourCenters[4] - 0.01, 0.12, 0.02),
+            new("foe0", 0.34, ScoreboardLayout.EnemyCenters[0] - 0.01, 0.12, 0.02),
+            new("foe1", 0.34, ScoreboardLayout.EnemyCenters[1] - 0.01, 0.12, 0.02),
+            new("foe2", 0.34, ScoreboardLayout.EnemyCenters[2] - 0.01, 0.12, 0.02),
+            new("foe3", 0.34, ScoreboardLayout.EnemyCenters[3] - 0.01, 0.12, 0.02),
         };
         var scan = ScoreboardLayout.Read(lines);
         Assert.True(ScoreboardLayout.NeedsRowFallback(scan));
@@ -2356,6 +2351,111 @@ public class Release0216Tests
         var notes = ReleaseNotes.For("0.2.16");
         Assert.Contains(notes, line => line.Contains("five players", StringComparison.OrdinalIgnoreCase) || line.Contains("5", StringComparison.Ordinal));
         Assert.Contains(notes, line => line.Contains("stats.cc", StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+public class Release0217Tests
+{
+    [Theory]
+    [InlineData("16:9")]
+    [InlineData("3:2")]
+    [InlineData("4:3")]
+    public void Layout_detector_selects_the_matching_row_bands(string layout)
+    {
+        var preset = ScoreboardLayouts.All.Single(item => item.Name == layout);
+        var (rgb, width, height) = SyntheticScoreboard(preset);
+        var detected = ScoreboardLayouts.Detect(rgb, width, height);
+        Assert.Equal(layout, detected.Name);
+        Assert.Equal(preset.YourCenters, detected.YourCenters);
+        Assert.Equal(preset.EnemyCenters, detected.EnemyCenters);
+        for (var slot = 0; slot < 10; slot++)
+        {
+            var band = detected.RowBand(slot);
+            Assert.Equal(ScoreboardLayouts.NameLeft, band.Left);
+            Assert.Equal(ScoreboardLayouts.NameRight, band.Right);
+            Assert.InRange(preset.Centers[slot], band.Top, band.Bottom);
+        }
+    }
+
+    [Fact]
+    public void Username_crop_stays_inside_the_pure_name_column()
+    {
+        Assert.Equal(0.326, ScoreboardLayouts.NameLeft);
+        Assert.Equal(0.485, ScoreboardLayouts.NameRight);
+        Assert.True(ScoreboardLayouts.NameLeft > 0.308);
+        Assert.True(ScoreboardLayouts.NameRight < 0.495);
+        foreach (var preset in ScoreboardLayouts.All)
+        {
+            for (var slot = 0; slot < 10; slot++)
+            {
+                var band = preset.RowBand(slot);
+                Assert.Equal(0.326, band.Left);
+                Assert.Equal(0.485, band.Right);
+            }
+        }
+        Assert.Equal(0.365, ScoreboardLayouts.FourThree.YourCenters[0], 3);
+        Assert.Equal(0.703, ScoreboardLayouts.FourThree.EnemyCenters[4], 3);
+        Assert.Equal(0.743, ScoreboardLayouts.FourThree.FooterCenter, 3);
+        Assert.Equal(0.340, ScoreboardLayouts.ThreeTwo.YourCenters[0], 3);
+        Assert.Equal(0.739, ScoreboardLayouts.ThreeTwo.EnemyCenters[4], 3);
+        Assert.Equal(0.320, ScoreboardLayouts.SixteenNine.YourCenters[0], 3);
+        Assert.Equal(0.769, ScoreboardLayouts.SixteenNine.EnemyCenters[4], 3);
+        Assert.Equal(0.822, ScoreboardLayouts.SixteenNine.FooterCenter, 3);
+    }
+
+    [Fact]
+    public void Four_three_header_and_footer_are_not_player_rows()
+    {
+        var preset = ScoreboardLayouts.FourThree;
+        var lines = new List<OcrLine>
+        {
+            new("HOSTAGE", 0.40, 0.26, 0.12, 0.02),
+            new("OUTBACK", 0.42, 0.29, 0.12, 0.02),
+            new("ally0", 0.34, preset.YourCenters[0] - 0.01, 0.12, 0.02),
+            new("Click to interact", 0.40, 0.735, 0.18, 0.02),
+            new("Match ID: abc", 0.40, 0.750, 0.16, 0.02),
+        };
+        var scan = ScoreboardLayout.Read(lines, preset);
+        Assert.Equal("Outback", scan.Map);
+        Assert.Equal("Hostage", scan.Mode);
+        Assert.Equal("ally0", scan.Names[0]);
+        Assert.DoesNotContain("HOSTAGE", scan.Names);
+        Assert.DoesNotContain("OUTBACK", scan.Names);
+        Assert.True(scan.LooksLikeScoreboard);
+        Assert.Equal("4:3", ScoreboardLayouts.DetectFromLines(lines).Name);
+    }
+
+    [Fact]
+    public void Patch_notes_for_0217_mention_stretched_scoreboards()
+    {
+        var notes = ReleaseNotes.For("0.2.17");
+        Assert.Contains(notes, line => line.Contains("4:3", StringComparison.Ordinal) || line.Contains("stretched", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(notes, line => line.Contains("stats.cc", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(notes, line => line.Contains("Copy", StringComparison.OrdinalIgnoreCase) || line.Contains("username", StringComparison.OrdinalIgnoreCase));
+    }
+
+    static (byte[] Rgb, int Width, int Height) SyntheticScoreboard(ScoreboardPreset preset)
+    {
+        const int width = 480;
+        const int height = 480;
+        var rgb = new byte[width * height * 3];
+        void Bar(double y, double half)
+        {
+            var y0 = Math.Clamp((int)((y - half) * height), 0, height - 1);
+            var y1 = Math.Clamp((int)((y + half) * height), y0 + 1, height);
+            var x0 = (int)(ScoreboardLayouts.NameLeft * width);
+            var x1 = (int)(ScoreboardLayouts.NameRight * width);
+            for (var yy = y0; yy < y1; yy++)
+            for (var xx = x0; xx < x1; xx++)
+            {
+                var i = (yy * width + xx) * 3;
+                rgb[i] = rgb[i + 1] = rgb[i + 2] = 240;
+            }
+        }
+        foreach (var center in preset.Centers)
+            Bar(center, preset.RowHalf * 0.55);
+        Bar(preset.FooterCenter, 0.008);
+        return (rgb, width, height);
     }
 }
 

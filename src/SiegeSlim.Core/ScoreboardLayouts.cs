@@ -1,0 +1,225 @@
+namespace SiegeSlim.Core;
+
+/// <summary>Measured 5v5 scoreboard geometry for one Siege aspect layout.</summary>
+public sealed class ScoreboardPreset
+{
+    public required string Name { get; init; }
+    public required double HeaderTop { get; init; }
+    public required double HeaderBottom { get; init; }
+    public required double YourTop { get; init; }
+    public required double YourBottom { get; init; }
+    public required double EnemyTop { get; init; }
+    public required double EnemyBottom { get; init; }
+    public required double FooterTop { get; init; }
+    public required double FooterBottom { get; init; }
+    public required double FooterCenter { get; init; }
+    public required double Step { get; init; }
+    public required double[] YourCenters { get; init; }
+    public required double[] EnemyCenters { get; init; }
+
+    public double RowHalf => 0.42 * Step;
+    public double[] Centers => [.. YourCenters, .. EnemyCenters];
+
+    public (double Left, double Top, double Right, double Bottom) RowBand(int slot)
+    {
+        var center = Centers[slot];
+        return (ScoreboardLayouts.NameLeft, center - RowHalf, ScoreboardLayouts.NameRight, center + RowHalf);
+    }
+
+    public (double Left, double Top, double Right, double Bottom) HeaderBand =>
+        (0.28, HeaderTop, 0.72, HeaderBottom);
+}
+
+/// <summary>
+/// 16:9, 3:2, and 4:3 stretched scoreboard layouts. Username OCR uses the same
+/// X crop on every layout so operator, platform, and chat icons stay out.
+/// </summary>
+public static class ScoreboardLayouts
+{
+    public const double NameLeft = 0.326;
+    public const double NameRight = 0.485;
+    public const double ProfileTop = 0.25;
+    public const double ProfileBottom = 0.85;
+
+    public static readonly ScoreboardPreset SixteenNine = new()
+    {
+        Name = "16:9",
+        HeaderTop = 0.145,
+        HeaderBottom = 0.265,
+        YourTop = 0.295,
+        YourBottom = 0.535,
+        EnemyTop = 0.555,
+        EnemyBottom = 0.795,
+        FooterTop = 0.805,
+        FooterBottom = 0.840,
+        FooterCenter = 0.822,
+        Step = 0.0470,
+        YourCenters = [0.3202, 0.3665, 0.4152, 0.4597, 0.5083],
+        EnemyCenters = [0.5811, 0.6284, 0.6756, 0.7229, 0.7692],
+    };
+
+    public static readonly ScoreboardPreset ThreeTwo = new()
+    {
+        Name = "3:2",
+        HeaderTop = 0.205,
+        HeaderBottom = 0.285,
+        YourTop = 0.320,
+        YourBottom = 0.528,
+        EnemyTop = 0.552,
+        EnemyBottom = 0.760,
+        FooterTop = 0.770,
+        FooterBottom = 0.805,
+        FooterCenter = 0.785,
+        Step = 0.0418,
+        YourCenters = [0.340, 0.382, 0.424, 0.465, 0.507],
+        EnemyCenters = [0.572, 0.614, 0.656, 0.697, 0.739],
+    };
+
+    public static readonly ScoreboardPreset FourThree = new()
+    {
+        Name = "4:3",
+        HeaderTop = 0.250,
+        HeaderBottom = 0.315,
+        YourTop = 0.348,
+        YourBottom = 0.525,
+        EnemyTop = 0.544,
+        EnemyBottom = 0.721,
+        FooterTop = 0.730,
+        FooterBottom = 0.760,
+        FooterCenter = 0.743,
+        Step = 0.0354,
+        YourCenters = [0.3654, 0.4020, 0.4373, 0.4712, 0.5070],
+        EnemyCenters = [0.5613, 0.5975, 0.6328, 0.6681, 0.7033],
+    };
+
+    public static IReadOnlyList<ScoreboardPreset> All { get; } = [SixteenNine, ThreeTwo, FourThree];
+
+    public static ScoreboardPreset Detect(byte[] rgb, int width, int height, IReadOnlyList<OcrLine>? lines = null)
+    {
+        var footer = FooterPreset(lines);
+        if (footer is not null) return footer;
+        var profile = BrightProfile(rgb, width, height);
+        return DetectProfile(profile, height);
+    }
+
+    public static ScoreboardPreset DetectProfile(IReadOnlyList<double> profile, int height)
+    {
+        ScoreboardPreset best = SixteenNine;
+        var bestScore = double.NegativeInfinity;
+        foreach (var preset in All)
+        {
+            var score = Score(preset, profile, height);
+            if (score <= bestScore) continue;
+            bestScore = score;
+            best = preset;
+        }
+        return best;
+    }
+
+    public static ScoreboardPreset DetectFromLines(IReadOnlyList<OcrLine> lines)
+    {
+        var footer = FooterPreset(lines);
+        if (footer is not null) return footer;
+        ScoreboardPreset best = SixteenNine;
+        var bestScore = -1;
+        foreach (var preset in All)
+        {
+            var score = 0;
+            foreach (var line in lines)
+            {
+                if (line.CenterX < NameLeft || line.CenterX > NameRight) continue;
+                if (ScoreboardText.PlayerName(line.Text) is null) continue;
+                if (SlotFor(preset, line.CenterY) >= 0) score++;
+            }
+            if (score <= bestScore) continue;
+            bestScore = score;
+            best = preset;
+        }
+        return best;
+    }
+
+    public static double[] BrightProfile(byte[] rgb, int width, int height)
+    {
+        var profile = new double[Math.Max(1, height)];
+        var x0 = Math.Clamp((int)(NameLeft * width), 0, Math.Max(0, width - 1));
+        var x1 = Math.Clamp((int)Math.Ceiling(NameRight * width), x0 + 1, width);
+        var span = Math.Max(1, x1 - x0);
+        for (var y = 0; y < height; y++)
+        {
+            var bright = 0;
+            for (var x = x0; x < x1; x++)
+            {
+                var i = (y * width + x) * 3;
+                var luma = (rgb[i] * 3 + rgb[i + 1] * 6 + rgb[i + 2]) / 10;
+                if (luma >= 175) bright++;
+            }
+            profile[y] = bright / (double)span;
+        }
+        return profile;
+    }
+
+    public static int SlotFor(ScoreboardPreset preset, double y)
+    {
+        if (y >= preset.YourTop && y <= preset.YourBottom && y < preset.EnemyTop)
+            return Nearest(y, preset.YourCenters);
+        if (y >= preset.EnemyTop && y <= preset.EnemyBottom)
+            return 5 + Nearest(y, preset.EnemyCenters);
+        return -1;
+    }
+
+    static ScoreboardPreset? FooterPreset(IReadOnlyList<OcrLine>? lines)
+    {
+        if (lines is null) return null;
+        foreach (var line in lines)
+        {
+            var text = line.Text.ToUpperInvariant();
+            if (!text.Contains("MATCH ID") && !text.Contains("CLICK")) continue;
+            ScoreboardPreset? best = null;
+            var dist = double.MaxValue;
+            foreach (var preset in All)
+            {
+                var next = Math.Abs(line.CenterY - preset.FooterCenter);
+                if (next >= dist) continue;
+                dist = next;
+                best = preset;
+            }
+            if (best is not null && dist <= 0.03) return best;
+        }
+        return null;
+    }
+
+    static double Score(ScoreboardPreset preset, IReadOnlyList<double> profile, int height)
+    {
+        var rows = 0.0;
+        foreach (var center in preset.Centers)
+            rows += Band(profile, height, center - preset.RowHalf, center + preset.RowHalf);
+        rows /= 10;
+        var gap = Band(profile, height, preset.YourBottom, preset.EnemyTop);
+        var above = Band(profile, height, ProfileTop, preset.YourTop);
+        var below = Band(profile, height, preset.EnemyBottom, ProfileBottom);
+        return rows - 0.65 * gap - 0.40 * (above + below) / 2;
+    }
+
+    static double Band(IReadOnlyList<double> profile, int height, double top, double bottom)
+    {
+        var y0 = Math.Clamp((int)Math.Floor(top * height), 0, height - 1);
+        var y1 = Math.Clamp((int)Math.Ceiling(bottom * height), y0 + 1, height);
+        var sum = 0.0;
+        for (var y = y0; y < y1; y++) sum += profile[y];
+        return sum / (y1 - y0);
+    }
+
+    static int Nearest(double y, double[] centers)
+    {
+        var best = 0;
+        var dist = double.MaxValue;
+        for (var i = 0; i < centers.Length; i++)
+        {
+            var next = Math.Abs(y - centers[i]);
+            if (next >= dist) continue;
+            dist = next;
+            best = i;
+        }
+        return best;
+    }
+}

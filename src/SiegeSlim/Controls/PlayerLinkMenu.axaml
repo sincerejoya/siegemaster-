@@ -6,8 +6,8 @@
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
       <Button x:Name="Toxic" Classes="react" Content="🤬" Tag="toxic" ToolTip.Tip="Toxic" Click="ToggleReact"/>
       <Button x:Name="Annoying" Classes="react" Content="🤡" Tag="annoying" ToolTip.Tip="Annoying" Click="ToggleReact"/>
-      <Button x:Name="Sucks" Classes="react" Content="💩" Tag="sucks" ToolTip.Tip="Sucks ass" Click="ToggleReact"/>
-      <Button x:Name="Good" Classes="react" Content="🐐" Tag="good" ToolTip.Tip="Good tm8" Click="ToggleReact"/>
+      <Button x:Name="Sucks" Classes="react" Content="💩" Tag="sucks" ToolTip.Tip="Sucks" Click="ToggleReact"/>
+      <Button x:Name="Good" Classes="react" Content="🐐" Tag="good" ToolTip.Tip="Good teammate" Click="ToggleReact"/>
       <Button x:Name="Cracked" Classes="react" Content="🎯" Tag="cracked" ToolTip.Tip="Cracked" Click="ToggleReact"/>
       <Button x:Name="Sus" Classes="react" Content="🤖" Tag="sus" ToolTip.Tip="Sus" Click="ToggleReact"/>
       <Button x:Name="Baiter" Classes="react" Content="😴" Tag="baiter" ToolTip.Tip="Baiter" Click="ToggleReact"/>
@@ -16,7 +16,7 @@
     <Border Height="1" Margin="2,4" Background="#14FFFFFF"/>
     <Button Classes="accountrow" Click="OpenStats" IsEnabled="{Binding CanOpenStats}">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="Open on stats.cc" VerticalAlignment="Center"/>
+        <TextBlock Text="Open on stats.cc" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="↗" Foreground="#9AA5B3" VerticalAlignment="Center"/>
       </Grid>
     </Button>
