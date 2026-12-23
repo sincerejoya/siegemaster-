@@ -70,8 +70,10 @@ public sealed class LivePlayer
     public string Url { get; set; } = "";
     public string Flex { get; set; } = "";
     public string FlexColor { get; set; } = "#8b8d93";
+    public string FlexTip { get; set; } = "";
     public string Solo { get; set; } = "";
     public string SoloColor { get; set; } = "#8b8d93";
+    public string SoloTip { get; set; } = "";
     public string Level { get; set; } = "";
     public string Matches { get; set; } = "";
     public string WinRate { get; set; } = "";
@@ -265,7 +267,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.3";
+    public string Version { get; set; } = "0.2.4";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
