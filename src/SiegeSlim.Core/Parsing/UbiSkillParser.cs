@@ -90,6 +90,9 @@ public static class UbiSkillParser
 
     public static readonly string[] FlexBoards = ["ranked", "pvp_ranked", "ranked_flex"];
     public static readonly string[] SoloBoards = ["ranked_solo", "ranked-solo", "solo_duo", "solo-duo", "pvp_ranked_solo", "ranked_soloduo"];
+    public static readonly string[] CasualBoards = ["casual", "quick", "quickmatch", "quick_match", "pvp_casual"];
+    public static readonly string[] UnrankedBoards = ["unranked", "standard", "pvp_unranked", "pvp_standard"];
+    public static readonly string[] ArcadeBoards = ["arcade", "deathmatch", "warmup", "pvp_arcade"];
 
     public static SkillBoard? BoardAny(IEnumerable<SkillBoard> boards, string profileId, string family, IReadOnlyList<string> boardIds)
     {
@@ -115,6 +118,9 @@ public static class UbiSkillParser
         var family = profile.Platform == "pc" ? "pc" : "console";
         var flex = BoardAny(boards, profile.ProfileId, family, FlexBoards);
         var solo = BoardAny(boards, profile.ProfileId, family, SoloBoards);
+        var casual = BoardAny(boards, profile.ProfileId, family, CasualBoards);
+        var unranked = BoardAny(boards, profile.ProfileId, family, UnrankedBoards);
+        var arcade = BoardAny(boards, profile.ProfileId, family, ArcadeBoards);
         return new PlayerHeader
         {
             ProfileId = profile.ProfileId,
@@ -130,6 +136,9 @@ public static class UbiSkillParser
             MaxSolo = solo?.MaxChip,
             Ranked = flex?.Rates,
             RankedSolo = solo?.Rates,
+            Casual = casual?.Rates,
+            Unranked = unranked?.Rates,
+            Arcade = arcade?.Rates,
             SeasonId = flex?.SeasonId ?? solo?.SeasonId ?? 0,
             SeasonLabel = (flex?.SeasonId ?? solo?.SeasonId ?? 0) > 0
                 ? "Season " + (flex?.SeasonId ?? solo?.SeasonId)

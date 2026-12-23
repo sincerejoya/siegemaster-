@@ -50,6 +50,12 @@ public partial class MainWindow : Window
         BeginMoveDrag(e);
     }
 
+    void OpenHome(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ShellModel shell)
+            shell.ShowSeasonCommand.Execute(null);
+    }
+
     void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     void ToggleMax(object? sender, RoutedEventArgs e) =>

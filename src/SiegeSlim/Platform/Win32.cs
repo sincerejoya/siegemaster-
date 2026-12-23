@@ -221,27 +221,7 @@ public static class DesktopCapture
             y = 0;
         }
         if (w < 320 || h < 240) return CapturePng();
-        var full = CaptureRegion(x, y, w, h);
-        if (full is null) return null;
-        try
-        {
-            using var input = new MemoryStream(full);
-            using var image = System.Drawing.Image.FromStream(input);
-            if (image is not System.Drawing.Bitmap bitmap) return full;
-            var left = Math.Clamp(w / 16, 0, bitmap.Width - 1);
-            var top = Math.Clamp(h / 12, 0, bitmap.Height - 1);
-            var cw = Math.Min(bitmap.Width - left, w - left * 2);
-            var ch = Math.Min(bitmap.Height - top, h - top - h / 16);
-            if (cw < 240 || ch < 180) return full;
-            using var crop = bitmap.Clone(new System.Drawing.Rectangle(left, top, cw, ch), bitmap.PixelFormat);
-            using var output = new MemoryStream();
-            crop.Save(output, System.Drawing.Imaging.ImageFormat.Png);
-            return output.ToArray();
-        }
-        catch (Exception)
-        {
-            return full;
-        }
+        return CaptureRegion(x, y, w, h);
     }
 
     [SupportedOSPlatform("windows")]
@@ -339,6 +319,7 @@ public interface IScoreboardOcr
 {
     bool Available { get; }
     Task<string> ReadAsync(byte[] png, CancellationToken ct);
+    Task<IReadOnlyList<SiegeSlim.Core.OcrLine>> ReadLinesAsync(byte[] png, CancellationToken ct);
 }
 
 public static class OcrFactory
@@ -357,6 +338,8 @@ public sealed class MissingOcr : IScoreboardOcr
 {
     public bool Available => false;
     public Task<string> ReadAsync(byte[] png, CancellationToken ct) => Task.FromResult("");
+    public Task<IReadOnlyList<SiegeSlim.Core.OcrLine>> ReadLinesAsync(byte[] png, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SiegeSlim.Core.OcrLine>>([]);
 }
 
 public static class WinToast

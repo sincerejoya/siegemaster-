@@ -118,6 +118,18 @@ public sealed class PlayerHeader
     public double? Hs { get; set; }
     public RateLine? Ranked { get; init; }
     public RateLine? RankedSolo { get; init; }
+    public RateLine? Casual { get; init; }
+    public RateLine? Unranked { get; init; }
+    public RateLine? Arcade { get; init; }
+
+    public RateLine? RatesFor(string? playlist)
+    {
+        var key = (playlist ?? "").Trim().ToLowerInvariant();
+        if (key.Contains("quick") || key.Contains("casual")) return Casual ?? Ranked;
+        if (key.Contains("unranked") || key.Contains("standard")) return Unranked ?? Ranked;
+        if (key.Contains("arcade") || key.Contains("deathmatch")) return Arcade ?? Ranked;
+        return Ranked;
+    }
     public string PlatformLabel => Platform switch
     {
         "pc" or "uplay" => "PC",
@@ -323,8 +335,8 @@ public sealed class RoundMark
 public sealed class LiveMatch
 {
     public string? MatchId { get; init; }
-    public string? Map { get; init; }
-    public string? Playlist { get; init; }
+    public string? Map { get; set; }
+    public string? Playlist { get; set; }
     public string Source { get; set; } = "";
     public string StatusText { get; set; } = "";
     public bool InMatch { get; set; }

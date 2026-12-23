@@ -99,6 +99,14 @@ public static class SkinTheme
             card = SkinMath.Hex(CurrentHue, 0.12 * glow, 0.055);
             cardTop = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.08);
         }
+        windowTop = "#070709";
+        windowBase = "#070709";
+        card = "#0F1014";
+        cardTop = "#0F1014";
+        nav = "#0B0C10";
+        chip = "#12141A";
+        input = "#12141A";
+        border = SkinMath.Hex(CurrentHue, 0.18, 0.16);
         AccentHex = accent;
         AccentSoftHex = soft;
         var app = Application.Current;
@@ -114,15 +122,15 @@ public static class SkinTheme
         Set(app, "Skin.Card", translucent ? Tint(cardTop, Math.Max(alpha, (byte)150)) : Gradient(cardTop, card));
         Set(app, "Skin.CardBorder", Solid(border));
         var (lineR, lineG, lineB) = SkinMath.Hsl(CurrentHue, 0.45, 0.62);
-        Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(80, lineR, lineG, lineB)));
+        Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)));
+        Set(app, "Skin.Good", Solid("#34D399"));
+        Set(app, "Skin.Bad", Solid("#FB7185"));
         Set(app, "Skin.Nav", translucent ? Tint(nav, alpha) : Solid(nav));
         Set(app, "Skin.Chip", translucent ? Tint(chip, Math.Max(alpha, (byte)170)) : Solid(chip));
         Set(app, "Skin.ChipBorder", Solid(chipBorder));
         Set(app, "Skin.Input", translucent ? Tint(input, Math.Max(alpha, (byte)180)) : Solid(input));
         Set(app, "Skin.Hover", translucent ? Tint(hover, Math.Max(alpha, (byte)140)) : Solid(hover));
         Set(app, "Skin.Caption", translucent ? Tint(nav, alpha) : Solid(nav));
-        Set(app, "Skin.Good", Solid("#3DCC7A"));
-        Set(app, "Skin.Bad", Solid("#F07178"));
         ApplyWindows();
         UiDesignTheme.Apply(UiDesignTheme.Current);
     }
