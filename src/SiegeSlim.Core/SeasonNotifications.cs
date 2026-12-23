@@ -138,6 +138,20 @@ public static class SeasonNotifications
         };
     }
 
+    public static MatchNotice UpdateNotice(string version)
+    {
+        var label = string.IsNullOrWhiteSpace(version) ? "a newer version" : version.Trim().TrimStart('v');
+        return new MatchNotice
+        {
+            Kind = "update",
+            Dedupe = "update:" + label,
+            PlayerName = "",
+            SeasonLabel = "This season",
+            Badge = "Update",
+            Headline = "Update " + label + " is available.",
+        };
+    }
+
     public static MatchNotice RollbackNotice(RollbackSignal signal, RollbackFinding finding, RankSample previous, RankSample current)
     {
         return new MatchNotice

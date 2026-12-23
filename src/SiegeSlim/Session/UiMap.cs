@@ -61,6 +61,8 @@ public static class UiMap
         Matches = Dash(row.Matches),
         WinRate = Dash(row.Wr),
         Kd = Dash(row.Kd),
+        WrColor = StatTone.WinRate(Dash(row.Wr)),
+        KdColor = StatTone.Kd(Dash(row.Kd)),
         Kpm = Dash(row.Kpm),
         Hs = Dash(row.Hs),
         Atk = Join(row.Atk1, row.Atk2),

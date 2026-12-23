@@ -35,6 +35,18 @@ public sealed class NavBrushConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+public sealed class NavLineConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var on = string.Equals(value as string, parameter as string, StringComparison.Ordinal);
+        return new SolidColorBrush(Color.Parse(on ? SkinTheme.AccentHex : "#00000000"));
+    }
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed class BoolBrushConverter : IValueConverter
 {
     public static readonly BoolBrushConverter Instance = new();

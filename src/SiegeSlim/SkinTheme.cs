@@ -12,6 +12,10 @@ public static class SkinTheme
     public const string Crimson = "crimson";
     public const string Emerald = "emerald";
     public const string Glass = "glass";
+    public const string Midnight = "midnight";
+    public const string Violet = "violet";
+    public const string Amber = "amber";
+    public const string Ice = "ice";
 
     public static string Current { get; private set; } = Tactical;
     public static double CurrentHue { get; private set; } = 199;
@@ -20,6 +24,7 @@ public static class SkinTheme
     public static string AccentHex { get; private set; } = "#38BDF8";
     public static string AccentSoftHex { get; private set; } = "#123044";
     public static bool IsGlass => Current == Glass;
+    public static bool IsTranslucent => CurrentOpacity < 99.5;
 
     public readonly record struct Defaults(double Hue, double Glow, double Opacity);
 
@@ -28,6 +33,10 @@ public static class SkinTheme
         Crimson => new(347, 68, 100),
         Emerald => new(160, 62, 100),
         Glass => new(199, 48, 72),
+        Midnight => new(220, 42, 100),
+        Violet => new(270, 64, 100),
+        Amber => new(38, 66, 100),
+        Ice => new(210, 40, 100),
         _ => new(199, 62, 100),
     };
 
@@ -35,14 +44,18 @@ public static class SkinTheme
     {
         Crimson => "Crimson Champ",
         Emerald => "Emerald Night",
-        Glass => "Glass / Transparent",
+        Glass => "Glass Frost",
+        Midnight => "Midnight",
+        Violet => "Violet",
+        Amber => "Amber",
+        Ice => "Ice",
         _ => "Tactical Carbon",
     };
 
     public static string Normalize(string? id)
     {
         var text = (id ?? "").Trim().ToLowerInvariant();
-        return text is Crimson or Emerald or Tactical or Glass ? text : Tactical;
+        return text is Crimson or Emerald or Tactical or Glass or Midnight or Violet or Amber or Ice ? text : Tactical;
     }
 
     public static void Apply(string? id)
@@ -60,7 +73,7 @@ public static class SkinTheme
         Current = key;
         CurrentHue = ((hue % 360) + 360) % 360;
         CurrentGlow = Math.Clamp(glowPercent, 0, 100);
-        CurrentOpacity = Math.Clamp(opacityPercent, 20, 100);
+        CurrentOpacity = UiDesigns.ClampOpacity(opacityPercent);
         var glow = CurrentGlow / 100.0;
         var accent = SkinMath.Hex(CurrentHue, 0.78, 0.55);
         var soft = SkinMath.Hex(CurrentHue, 0.42, 0.14 + 0.06 * glow);
@@ -74,29 +87,44 @@ public static class SkinTheme
         var nav = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.06);
         var chip = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.09);
         var input = SkinMath.Hex(CurrentHue, 0.14 * glow, 0.08);
+        if (key == Glass)
+        {
+            cardTop = SkinMath.Hex(CurrentHue, 0.20 * glow, 0.12 + 0.05 * glow);
+            windowBase = SkinMath.Hex(CurrentHue, 0.18 * glow, 0.06);
+        }
+        else if (key == Midnight)
+        {
+            windowTop = SkinMath.Hex(CurrentHue, 0.16 + 0.28 * glow, 0.03 + 0.10 * glow);
+            windowBase = SkinMath.Hex(CurrentHue, 0.14 * glow, 0.035);
+            card = SkinMath.Hex(CurrentHue, 0.12 * glow, 0.055);
+            cardTop = SkinMath.Hex(CurrentHue, 0.16 * glow, 0.08);
+        }
         AccentHex = accent;
         AccentSoftHex = soft;
         var app = Application.Current;
         if (app is null) return;
-        var glass = key == Glass;
-        var alpha = (byte)Math.Round(255 * (glass ? CurrentOpacity / 100.0 : 1));
-        Set(app, "Skin.Window", glass ? Brushes.Transparent : Gradient(windowTop, windowBase));
-        Set(app, "Skin.Root", glass ? Tint(windowBase, alpha) : Gradient(windowTop, windowBase));
+        var translucent = IsTranslucent;
+        var alpha = (byte)Math.Round(255 * (translucent ? CurrentOpacity / 100.0 : 1));
+        Set(app, "Skin.Window", translucent ? Brushes.Transparent : Gradient(windowTop, windowBase));
+        Set(app, "Skin.Root", translucent ? Tint(windowBase, alpha) : Gradient(windowTop, windowBase));
         Set(app, "Skin.Fg", Solid("#F8FAFC"));
         Set(app, "Skin.Muted", Solid("#B6C2CE"));
         Set(app, "Skin.Accent", Solid(accent));
-        Set(app, "Skin.AccentSoft", glass ? Tint(soft, Math.Max(alpha, (byte)160)) : Solid(soft));
-        Set(app, "Skin.Card", glass ? Tint(cardTop, Math.Max(alpha, (byte)150)) : Gradient(cardTop, card));
+        Set(app, "Skin.AccentSoft", translucent ? Tint(soft, Math.Max(alpha, (byte)160)) : Solid(soft));
+        Set(app, "Skin.Card", translucent ? Tint(cardTop, Math.Max(alpha, (byte)150)) : Gradient(cardTop, card));
         Set(app, "Skin.CardBorder", Solid(border));
         var (lineR, lineG, lineB) = SkinMath.Hsl(CurrentHue, 0.45, 0.62);
         Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(80, lineR, lineG, lineB)));
-        Set(app, "Skin.Nav", glass ? Tint(nav, alpha) : Solid(nav));
-        Set(app, "Skin.Chip", glass ? Tint(chip, Math.Max(alpha, (byte)170)) : Solid(chip));
+        Set(app, "Skin.Nav", translucent ? Tint(nav, alpha) : Solid(nav));
+        Set(app, "Skin.Chip", translucent ? Tint(chip, Math.Max(alpha, (byte)170)) : Solid(chip));
         Set(app, "Skin.ChipBorder", Solid(chipBorder));
-        Set(app, "Skin.Input", glass ? Tint(input, Math.Max(alpha, (byte)180)) : Solid(input));
-        Set(app, "Skin.Hover", glass ? Tint(hover, Math.Max(alpha, (byte)140)) : Solid(hover));
-        Set(app, "Skin.Caption", glass ? Tint(nav, alpha) : Solid(nav));
+        Set(app, "Skin.Input", translucent ? Tint(input, Math.Max(alpha, (byte)180)) : Solid(input));
+        Set(app, "Skin.Hover", translucent ? Tint(hover, Math.Max(alpha, (byte)140)) : Solid(hover));
+        Set(app, "Skin.Caption", translucent ? Tint(nav, alpha) : Solid(nav));
+        Set(app, "Skin.Good", Solid("#3DCC7A"));
+        Set(app, "Skin.Bad", Solid("#F07178"));
         ApplyWindows();
+        UiDesignTheme.Apply(UiDesignTheme.Current);
     }
 
     public static void ApplyWindows()
@@ -108,7 +136,7 @@ public static class SkinTheme
 
     public static void ApplyWindow(Window window)
     {
-        if (IsGlass)
+        if (IsTranslucent)
         {
             window.TransparencyLevelHint =
             [
@@ -125,6 +153,7 @@ public static class SkinTheme
             if (Application.Current?.Resources.TryGetResource("Skin.Window", window.ActualThemeVariant, out var brush) == true && brush is IBrush skin)
                 window.Background = skin;
         }
+        UiDesignTheme.ApplyWindow(window);
     }
 
     static void Set(Application app, string key, object brush)

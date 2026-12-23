@@ -9,7 +9,7 @@
       </StackPanel>
       <Button Grid.Column="1" Classes="chip" Content="{Binding CheckLabel}" Command="{Binding CheckNowCommand}" VerticalAlignment="Center"/>
     </Grid>
-    <TextBlock Text="No this-season rollbacks or recent banned players yet." Classes="muted" IsVisible="{Binding Empty}"/>
+    <TextBlock Text="No updates, this-season rollbacks, or recent banned players yet." Classes="muted" IsVisible="{Binding Empty}"/>
     <ScrollViewer IsVisible="{Binding !Empty}" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>

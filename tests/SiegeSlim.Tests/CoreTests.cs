@@ -1442,3 +1442,52 @@ public class LiveMatchFixTests
         Assert.Equal(3700, currentOnly.Rp);
     }
 }
+
+public class UiDesignAndUpdateTests
+{
+    [Theory]
+    [InlineData(null, "TacticalGlass")]
+    [InlineData("esports-broadcast", "EsportsBroadcast")]
+    [InlineData("MinimalStealth", "MinimalStealth")]
+    [InlineData("unknown", "TacticalGlass")]
+    public void Ui_design_ids_normalize(string? input, string expected) =>
+        Assert.Equal(expected, UiDesigns.Normalize(input));
+
+    [Theory]
+    [InlineData(10, 25)]
+    [InlineData(25, 25)]
+    [InlineData(72, 72)]
+    [InlineData(140, 100)]
+    public void Opacity_stays_between_25_and_100(double input, double expected) =>
+        Assert.Equal(expected, UiDesigns.ClampOpacity(input));
+
+    [Theory]
+    [InlineData("1.24", "#3DCC7A")]
+    [InlineData("0.82", "#F07178")]
+    [InlineData("—", "#F8FAFC")]
+    public void Kd_tones_mark_standout_values(string text, string color) =>
+        Assert.Equal(color, StatTone.Kd(text));
+
+    [Fact]
+    public void Startup_update_check_is_never_throttled()
+    {
+        Assert.True(UpdatePolicy.StartupDue());
+        Assert.False(UpdatePolicy.Due(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        Assert.True(UpdatePolicy.IsNewer("0.2.5", "0.2.4"));
+        Assert.False(UpdatePolicy.IsNewer("0.2.4", "0.2.5"));
+    }
+
+    [Fact]
+    public void Update_notices_dedupe_by_version()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "siege-update-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(path);
+        var notice = SeasonNotifications.UpdateNotice("0.2.5");
+        Assert.Equal("update", notice.Kind);
+        Assert.True(store.AddNotice("local", DateTimeOffset.UtcNow, notice));
+        Assert.False(store.AddNotice("local", DateTimeOffset.UtcNow, notice));
+        Assert.Equal(1, store.UnreadNotices("local"));
+        store.MarkNoticesSeen("local");
+        Assert.Equal(0, store.UnreadNotices("local"));
+    }
+}
