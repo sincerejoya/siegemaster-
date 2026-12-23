@@ -29,6 +29,7 @@ public sealed class AppSession : IDisposable
     CancellationTokenSource? _lobbyCts;
     int _lobbyGen;
     string? _seenMatch;
+    string _previousNav = MainViewState.Home;
     int _noticeBusy;
     bool _inMatch;
     string _seasonLabel = "This season";
@@ -76,7 +77,7 @@ public sealed class AppSession : IDisposable
     {
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
         Shell.ShowLiveCommand = new RelayCommand(_ => ShowTab("live"));
-        Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab(Shell.Nav == "notifications" ? "live" : "notifications"));
+        Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab(MainViewState.ToggleNotifications(Shell.Nav, _previousNav)));
         Shell.ShowSeasonCommand = new RelayCommand(_ =>
         {
             ShowTab("season");
@@ -768,8 +769,10 @@ public sealed class AppSession : IDisposable
 
     void ShowTab(string nav)
     {
+        if (nav == MainViewState.Notifications && Shell.Nav != MainViewState.Notifications)
+            _previousNav = Shell.Nav;
         Shell.Nav = nav;
-        if (nav == "notifications")
+        if (nav == MainViewState.Notifications)
         {
             var id = Data.SelfProfileId ?? "local";
             _store.MarkNoticesSeen(id);

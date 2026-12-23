@@ -117,7 +117,7 @@ public sealed class UbiClient : IDisposable
 
     public async Task<List<UbiProfileRef>> LookupNamesAsync(UbiSession session, IReadOnlyList<string> names, string platformType, CancellationToken ct)
     {
-        var clean = names.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        var clean = ScoreboardText.LookupNames(names).Take(50).ToList();
         if (clean.Count == 0) return [];
         var joined = string.Join(',', clean.Select(Uri.EscapeDataString));
         var platform = platformType is "xbl" or "psn" ? platformType : "uplay";
