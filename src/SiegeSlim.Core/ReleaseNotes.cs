@@ -36,6 +36,12 @@ public static class ReleaseNotes
             "Click the button again to cancel.",
             "A Tab press outside Siege is ignored, and the scan stays armed.",
         ],
+        ["0.2.16"] =
+        [
+            "Tab scans keep all five players on each team.",
+            "Right-click Open on stats.cc uses the player's Ubisoft ID.",
+            "If that ID is missing, SiegeMaster looks it up before opening the page.",
+        ],
     };
 
     public static string Normalize(string? version) =>

@@ -2220,6 +2220,145 @@ public class Release0215Tests
     }
 }
 
+public class Release0216Tests
+{
+    [Theory]
+    [InlineData(0.322, 0.772)]
+    [InlineData(0.288, 0.800)]
+    [InlineData(0.280, 0.808)]
+    public void Five_v_five_keeps_edge_rows_on_stretched_aspect_ratios(double yourFirst, double enemyLast)
+    {
+        var lines = new List<OcrLine>();
+        for (var i = 0; i < 5; i++)
+        {
+            var y = i == 0 ? yourFirst : ScoreboardLayout.YourCenters[i];
+            lines.Add(new("ally" + i, 0.28, y - 0.01, 0.14, 0.02));
+        }
+        for (var i = 0; i < 5; i++)
+        {
+            var y = i == 4 ? enemyLast : ScoreboardLayout.EnemyCenters[i];
+            lines.Add(new("foe" + i, 0.28, y - 0.01, 0.14, 0.02));
+        }
+        var scan = ScoreboardLayout.Read(lines);
+        Assert.Equal(["ally0", "ally1", "ally2", "ally3", "ally4", "foe0", "foe1", "foe2", "foe3", "foe4"], scan.Names);
+        Assert.Equal(0, ScoreboardLayout.SlotFor(yourFirst));
+        Assert.Equal(9, ScoreboardLayout.SlotFor(enemyLast));
+    }
+
+    [Fact]
+    public void Missing_edge_rows_are_listed_for_per_row_ocr()
+    {
+        var lines = new List<OcrLine>
+        {
+            new("ally1", 0.30, ScoreboardLayout.YourCenters[1] - 0.01, 0.12, 0.02),
+            new("ally2", 0.30, ScoreboardLayout.YourCenters[2] - 0.01, 0.12, 0.02),
+            new("ally3", 0.30, ScoreboardLayout.YourCenters[3] - 0.01, 0.12, 0.02),
+            new("ally4", 0.30, ScoreboardLayout.YourCenters[4] - 0.01, 0.12, 0.02),
+            new("foe0", 0.30, ScoreboardLayout.EnemyCenters[0] - 0.01, 0.12, 0.02),
+            new("foe1", 0.30, ScoreboardLayout.EnemyCenters[1] - 0.01, 0.12, 0.02),
+            new("foe2", 0.30, ScoreboardLayout.EnemyCenters[2] - 0.01, 0.12, 0.02),
+            new("foe3", 0.30, ScoreboardLayout.EnemyCenters[3] - 0.01, 0.12, 0.02),
+        };
+        var scan = ScoreboardLayout.Read(lines);
+        Assert.True(ScoreboardLayout.NeedsRowFallback(scan));
+        Assert.Equal([0, 9], ScoreboardLayout.MissingSlots(scan.Names));
+        scan = ScoreboardLayout.WithSlot(scan, 0, "ally0");
+        scan = ScoreboardLayout.WithSlot(scan, 9, "foe4");
+        Assert.False(ScoreboardLayout.NeedsRowFallback(scan));
+        Assert.Equal("ally0", scan.Names[0]);
+        Assert.Equal("foe4", scan.Names[9]);
+    }
+
+    [Fact]
+    public void Short_siege_names_are_kept()
+    {
+        Assert.Equal("n0b", ScoreboardText.PlayerName("n0b"));
+        Assert.Equal("A12", ScoreboardText.PlayerName("A12"));
+        Assert.True(ScoreboardText.IsLookupName("A12"));
+    }
+
+    [Fact]
+    public void Row_crop_upscales_and_writes_a_readable_png()
+    {
+        var rgb = new byte[40 * 40 * 3];
+        for (var i = 0; i < rgb.Length; i += 3)
+        {
+            rgb[i] = 40;
+            rgb[i + 1] = 40;
+            rgb[i + 2] = 40;
+        }
+        var png = PngRgb.Write(rgb, 40, 40);
+        var crop = PngRgb.CropUpscaleContrast(png, 0.16, 0.275, 0.64, 0.36);
+        var (outRgb, width, height) = PngRgb.Read(crop);
+        Assert.True(width >= 16 && height >= 8);
+        Assert.Equal(width * height * 3, outRgb.Length);
+    }
+
+    [Fact]
+    public void Stats_and_reputation_urls_include_the_profile_id()
+    {
+        const string id = "f67508fb-fd32-414e-8c8c-e1dff7b2eb92";
+        Assert.Equal("https://stats.cc/siege/jumpmaster-/" + id, PlayerLinkOpen.Stats("jumpmaster-", id));
+        Assert.Equal("https://reputation.gg/players/jumpmaster-/" + id, PlayerLinkOpen.Reputation("jumpmaster-", id));
+    }
+
+    [Fact]
+    public async Task Missing_profile_id_is_resolved_before_the_link_opens()
+    {
+        const string id = "f67508fb-fd32-414e-8c8c-e1dff7b2eb92";
+        var stats = await PlayerLinkOpen.StatsAsync("jumpmaster-", "", _ => Task.FromResult<string?>(id));
+        var reputation = await PlayerLinkOpen.ReputationAsync("jumpmaster-", null, _ => Task.FromResult<string?>(id));
+        Assert.Equal(id, stats.ProfileId);
+        Assert.Equal("https://stats.cc/siege/jumpmaster-/" + id, stats.Url);
+        Assert.Equal("https://reputation.gg/players/jumpmaster-/" + id, reputation.Url);
+    }
+
+    [Fact]
+    public async Task Unresolved_profile_falls_back_to_the_name_url()
+    {
+        var stats = await PlayerLinkOpen.StatsAsync("jumpmaster-", "  ", _ => Task.FromResult<string?>(null));
+        Assert.Equal("https://stats.cc/siege/jumpmaster-", stats.Url);
+        Assert.DoesNotContain("/siege/jumpmaster-/", stats.Url);
+        Assert.False(stats.Url.EndsWith("/siege/", StringComparison.Ordinal));
+        Assert.False(stats.Url.EndsWith("/siege/jumpmaster-/", StringComparison.Ordinal));
+        var reputation = await PlayerLinkOpen.ReputationAsync("jumpmaster-", "", _ => Task.FromResult<string?>(null));
+        Assert.Equal("https://reputation.gg/", reputation.Url);
+        Assert.DoesNotContain("/players/jumpmaster-/", reputation.Url);
+    }
+
+    [Fact]
+    public async Task Resolve_profile_id_looks_up_uplay_then_other_platforms()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("platformType=uplay", StringComparison.Ordinal)) return """{"profiles":[]}""";
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+                return """{"profiles":[{"profileId":"p-xbl","userId":"u1","nameOnPlatform":"jumpmaster-","platformType":"xbl"}]}""";
+            return "{}";
+        });
+        var ubi = new UbiClient(handler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { UbiTicket = "ticket", UbiSessionId = "sid", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1) });
+        var db = Path.Combine(Path.GetTempPath(), "siege-id-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        var data = new SiegeData(new StatsCcClient(() => null, new RouteHandler(_ => "{}")), ubi, store, secrets, new ArenyzeClient(() => null));
+        var id = await data.ResolveProfileIdAsync("jumpmaster-", CancellationToken.None);
+        Assert.Equal("p-xbl", id);
+        Assert.Contains(handler.Calls, call => call.Contains("platformType=uplay", StringComparison.Ordinal));
+        Assert.Contains(handler.Calls, call => call.Contains("platformType=xbl", StringComparison.Ordinal) || call.Contains("platformType=psn", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Patch_notes_for_0216_mention_five_v_five_and_stats_cc()
+    {
+        var notes = ReleaseNotes.For("0.2.16");
+        Assert.Contains(notes, line => line.Contains("five players", StringComparison.OrdinalIgnoreCase) || line.Contains("5", StringComparison.Ordinal));
+        Assert.Contains(notes, line => line.Contains("stats.cc", StringComparison.OrdinalIgnoreCase));
+    }
+}
+
 sealed class StatusHandler : HttpMessageHandler
 {
     readonly Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> _reply;

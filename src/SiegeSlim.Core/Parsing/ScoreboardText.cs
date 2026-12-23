@@ -210,7 +210,7 @@ public static class ScoreboardText
 
     public static bool IsName(string name)
     {
-        if (name.Length is < 3 or > 15) return false;
+        if (name.Length is < 3 or > 16) return false;
         if (Noise.Contains(name)) return false;
         if (name.All(char.IsDigit)) return false;
         if (double.TryParse(name, out _)) return false;
@@ -221,7 +221,7 @@ public static class ScoreboardText
             else if (char.IsDigit(c) || c is '.' or '_' or '-') continue;
             else return false;
         }
-        return letters >= 2;
+        return letters >= 1;
     }
 
     /// <summary>Names that are safe to send in a namesOnPlatform batch. Placeholders such as ? are dropped.</summary>

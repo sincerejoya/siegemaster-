@@ -30,13 +30,13 @@ public static class ScoreboardLayout
 {
     public const double HeaderTop = 0.145;
     public const double HeaderBottom = 0.265;
-    public const double YourTop = 0.295;
-    public const double YourBottom = 0.535;
-    public const double EnemyTop = 0.555;
-    public const double EnemyBottom = 0.795;
-    public const double FooterTop = 0.805;
-    public const double NameLeft = 0.20;
-    public const double NameRight = 0.58;
+    public const double YourTop = 0.275;
+    public const double YourBottom = 0.545;
+    public const double EnemyTop = 0.545;
+    public const double EnemyBottom = 0.815;
+    public const double FooterTop = 0.825;
+    public const double NameLeft = 0.16;
+    public const double NameRight = 0.64;
     public const double DetectTop = 0.14;
     public const double DetectBottom = 0.33;
     public const double FfaHeaderTop = 0.235;
@@ -166,10 +166,62 @@ public static class ScoreboardLayout
 
     public static int SlotFor(double y)
     {
-        if (InBand(y, YourTop, YourBottom)) return Nearest(y, YourCenters);
+        if (InBand(y, YourTop, YourBottom) && y < EnemyTop) return Nearest(y, YourCenters);
         if (InBand(y, EnemyTop, EnemyBottom)) return 5 + Nearest(y, EnemyCenters);
+        if (InBand(y, YourTop, YourBottom)) return Nearest(y, YourCenters);
         return -1;
     }
+
+    public static bool NeedsRowFallback(ScoreboardScan scan)
+    {
+        if (scan.FreeForAll) return false;
+        var yours = scan.Names.Take(5).Count(KnownName);
+        var enemy = scan.Names.Skip(5).Take(5).Count(KnownName);
+        return yours < 5 || enemy < 5;
+    }
+
+    public static IReadOnlyList<int> MissingSlots(IReadOnlyList<string> names)
+    {
+        var missing = new List<int>();
+        for (var i = 0; i < 10; i++)
+        {
+            if (i >= names.Count || !KnownName(names[i])) missing.Add(i);
+        }
+        return missing;
+    }
+
+    public static (double Left, double Top, double Right, double Bottom) RowBand(int slot)
+    {
+        var yours = slot < 5;
+        var centers = yours ? YourCenters : EnemyCenters;
+        var index = yours ? slot : slot - 5;
+        var topBound = yours ? YourTop : EnemyTop;
+        var bottomBound = yours ? YourBottom : EnemyBottom;
+        var top = index == 0 ? topBound : (centers[index - 1] + centers[index]) / 2;
+        var bottom = index == centers.Length - 1 ? bottomBound : (centers[index] + centers[index + 1]) / 2;
+        return (NameLeft, top, NameRight, bottom);
+    }
+
+    public static ScoreboardScan WithSlot(ScoreboardScan scan, int slot, string? name)
+    {
+        if (slot is < 0 or > 9 || !KnownName(name)) return scan;
+        var names = scan.Names.Concat(Enumerable.Repeat("?", 10)).Take(10).ToList();
+        if (KnownName(names[slot])) return scan;
+        names[slot] = name!.Trim();
+        return new ScoreboardScan
+        {
+            Names = names,
+            Map = scan.Map,
+            Mode = scan.Mode,
+            Playlist = scan.Playlist,
+            FreeForAll = scan.FreeForAll,
+            LooksLikeScoreboard = scan.LooksLikeScoreboard || names.Count(KnownName) >= 4,
+            Ranks = scan.Ranks,
+        };
+    }
+
+    static bool KnownName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name is not ("?" or "—" or "-" or "–");
 
     public static (string Mode, string Map, string Playlist) ParseHeader(IEnumerable<string> lines)
     {

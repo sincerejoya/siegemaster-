@@ -335,6 +335,39 @@ public sealed class AppSession : IDisposable
         PublishScan();
     }
 
+    async Task<ScoreboardScan> FillMissingRowsAsync(byte[] png, ScoreboardScan scan, CancellationToken ct)
+    {
+        if (!ScoreboardLayout.NeedsRowFallback(scan)) return scan;
+        foreach (var slot in ScoreboardLayout.MissingSlots(scan.Names))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var band = ScoreboardLayout.RowBand(slot);
+                var crop = PngRgb.CropUpscaleContrast(png, band.Left, band.Top, band.Right, band.Bottom);
+                var text = await _ocr.ReadAsync(crop, ct);
+                var name = ScoreboardText.PlayerName(text);
+                if (name is null)
+                {
+                    foreach (var line in text.Split('\n'))
+                    {
+                        name = ScoreboardText.PlayerName(line);
+                        if (name is not null) break;
+                    }
+                }
+                if (name is null) continue;
+                scan = ScoreboardLayout.WithSlot(scan, slot, name);
+                AppLog.Write("Row OCR filled slot " + (slot + 1) + ": " + name);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                AppLog.Write("Row OCR: " + ex.Message);
+            }
+        }
+        return scan;
+    }
+
     async Task<ScoreboardScan> ReadScoreboardAsync()
     {
         if (!OperatingSystem.IsWindows()) return new ScoreboardScan();
@@ -349,13 +382,13 @@ public sealed class AppSession : IDisposable
         try
         {
             var lines = await _ocr.ReadLinesAsync(png, _life.Token);
+            ScoreboardScan scan;
             if (lines.Count > 0)
-            {
-                var scan = ScoreboardLayout.Read(lines);
-                return RankScan.Attach(png, lines, scan);
-            }
-            var text = await _ocr.ReadAsync(png, _life.Token);
-            return ScoreboardLayout.ReadText(text);
+                scan = ScoreboardLayout.Read(lines);
+            else
+                scan = ScoreboardLayout.ReadText(await _ocr.ReadAsync(png, _life.Token));
+            scan = await FillMissingRowsAsync(png, scan, _life.Token);
+            return RankScan.Attach(png, lines, scan);
         }
         catch (Exception ex)
         {
@@ -1177,6 +1210,42 @@ public sealed class AppSession : IDisposable
     public void OpenStatsLink(string? url) => OpenStats(url);
 
     public void OpenReputationLink(string? url) => OpenHttps(url);
+
+    public async Task OpenPlayerStatsAsync(LivePlayer player)
+    {
+        var id = await EnsureProfileIdAsync(player);
+        OpenStats(PlayerLinkOpen.Stats(player.Name, id));
+    }
+
+    public async Task OpenPlayerReputationAsync(LivePlayer player)
+    {
+        var id = await EnsureProfileIdAsync(player);
+        if (PlayerLinks.KnownProfileId(id) is null) return;
+        OpenHttps(PlayerLinkOpen.Reputation(player.Name, id));
+    }
+
+    async Task<string?> EnsureProfileIdAsync(LivePlayer player)
+    {
+        var known = PlayerLinks.KnownProfileId(player.ProfileId);
+        if (known is not null) return known;
+        if (!PlayerLinks.IsKnown(player.Name) || Shell.Live.IsSample) return null;
+        if (!Data.HasUbisoftSession) return null;
+        try
+        {
+            var resolved = await Data.ResolveProfileIdAsync(player.Name, _life.Token, Shell.Live.Platform);
+            if (PlayerLinks.KnownProfileId(resolved) is string id)
+            {
+                player.ProfileId = id;
+                Shell.Live.Refresh();
+                return id;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Profile id: " + ex.Message);
+        }
+        return null;
+    }
 
     public async void CopyName(string? name)
     {

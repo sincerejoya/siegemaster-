@@ -36,6 +36,7 @@ public interface ISiegeData
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
     Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null, bool lookupPlayers = true);
     Task<LiveRow> LookupPlayerAsync(string name, string? profileId, string? playlist, CancellationToken ct, string platform = "pc");
+    Task<string?> ResolveProfileIdAsync(string name, CancellationToken ct, string platform = "pc");
     PlayerHeader? CachedSelfHeader();
     Task RefreshSelfCacheAsync(CancellationToken ct);
     Task EnrichLobbyAsync(LiveMatch match, string? playlist, Action<LiveMatch> updated, CancellationToken ct);
@@ -804,6 +805,25 @@ public sealed class SiegeData : ISiegeData
         match.Playlist = playlist ?? match.Playlist;
         match.FreeForAll = ScoreboardLayout.IsFreeForAllText(match.Playlist);
         return match;
+    }
+
+    public async Task<string?> ResolveProfileIdAsync(string name, CancellationToken ct, string platform = "pc")
+    {
+        if (!ScoreboardText.IsLookupName(name)) return null;
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is null) return null;
+        try
+        {
+            var found = await LookupProfilesPhase1Async(session, [name.Trim()], PlatformType(platform), ct, (_, _, _) => { }).ConfigureAwait(false);
+            var hit = found.FirstOrDefault(profile => profile.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? found.FirstOrDefault();
+            return PlayerLinks.KnownProfileId(hit?.ProfileId);
+        }
+        catch (Exception ex)
+        {
+            LobbyLog.Line("Profile id: " + name + " " + ex.Message);
+            return null;
+        }
     }
 
     public async Task<LiveRow> LookupPlayerAsync(string name, string? profileId, string? playlist, CancellationToken ct, string platform = "pc")
