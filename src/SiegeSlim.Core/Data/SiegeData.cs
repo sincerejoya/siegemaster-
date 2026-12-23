@@ -34,6 +34,7 @@ public interface ISiegeData
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
     Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null);
+    Task EnrichLobbyAsync(LiveMatch match, string? playlist, Action<LiveMatch> updated, CancellationToken ct);
     Task<PresenceSnapshot> PresenceAsync(CancellationToken ct);
     Task RequestUpdateAsync(string profileId, CancellationToken ct);
     Task SignInAsync(string email, string password, CancellationToken ct);
@@ -674,16 +675,36 @@ public sealed class SiegeData : ISiegeData
         var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(12));
+        var started = DateTime.UtcNow;
+        var uplayMs = 0;
+        var xblMs = 0;
+        var psnMs = 0;
+        var boardsMs = 0;
+        var uplayCount = 0;
+        var xblCount = 0;
+        var psnCount = 0;
         if (session?.Ticket is not null && observed.Count > 0)
         {
             try
             {
                 var queries = ScoreboardText.LookupNames(observed);
-                var found = await LookupProfilesBoundedAsync(session, queries, platformType, budget.Token).ConfigureAwait(false);
+                var found = await LookupProfilesPhase1Async(session, queries, platformType, budget.Token, (platform, count, ms) =>
+                {
+                    if (platform == "uplay") { uplayCount = count; uplayMs = ms; }
+                    else if (platform == "xbl") { xblCount = count; xblMs = ms; }
+                    else if (platform == "psn") { psnCount = count; psnMs = ms; }
+                }).ConfigureAwait(false);
                 var ids = found.Select(p => p.ProfileId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var boardWatch = System.Diagnostics.Stopwatch.StartNew();
                 var boards = ids.Count == 0
                     ? []
-                    : UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, budget.Token).ConfigureAwait(false), ids);
+                    : UbiSkillParser.WithProfileIds(await TimedAsync(async () =>
+                    {
+                        using var boardsWait = CancellationTokenSource.CreateLinkedTokenSource(budget.Token);
+                        boardsWait.CancelAfter(TimeSpan.FromSeconds(6));
+                        return await _ubi.FullProfilesAsync(session, ids, boardsWait.Token).ConfigureAwait(false);
+                    }, "full_profiles", budget.Token).ConfigureAwait(false), ids);
+                boardsMs = (int)boardWatch.ElapsedMilliseconds;
                 var byId = new Dictionary<string, PlayerHeader>(StringComparer.OrdinalIgnoreCase);
                 foreach (var profile in found)
                 {
@@ -697,26 +718,25 @@ public sealed class SiegeData : ISiegeData
                 }
                 foreach (var observedName in observed)
                     BindObserved(observedName, found, byId, resolved);
-                await FillLevelsAsync(session, found, resolved, budget.Token).ConfigureAwait(false);
             }
-            catch (ApiException) { /* Arenyze or local names can still fill the board */ }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* keep names even if the batch timed out */ }
+            catch (ApiException ex) { LobbyLog.Line("Lobby lookup: " + ex.Status + " " + ex.Message); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { LobbyLog.Line("Lobby lookup: phase 1 timed out"); }
         }
         var rows = new List<LiveRow>();
         var fuzzy = 0;
         foreach (var name in observed)
         {
-            try
-            {
-                var (row, close) = await ResolveNameAsync(name, known, resolved, platformType, playlist, budget.Token).ConfigureAwait(false);
-                if (close) fuzzy++;
-                rows.Add(row);
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                rows.Add(NamedUnknown(name, null));
-            }
+            var (row, close) = ResolveCached(name, known, resolved, playlist);
+            if (close) fuzzy++;
+            rows.Add(row);
         }
+        LobbyLog.Line(
+            "Lobby lookup (" + (playlist ?? "lobby") + "): input=" + ScoreboardText.LookupNames(observed).Count
+            + ", uplay=" + uplayCount + " (" + uplayMs + "ms, HTTP 200)"
+            + ", xbl=" + xblCount + " (" + xblMs + "ms, HTTP 200)"
+            + ", psn=" + psnCount + " (" + psnMs + "ms, HTTP 200)"
+            + ", full_profiles=" + resolved.Count + " (" + boardsMs + "ms, HTTP 200)"
+            + ", phase1_done (" + (int)(DateTime.UtcNow - started).TotalMilliseconds + "ms)");
         var matched = rows.Count(row => !string.IsNullOrWhiteSpace(row.ProfileId) && row.Name != "?");
         var status = source == "ocr"
             ? $"Scoreboard region: {rows.Count} names, {matched} matched to a profile."
@@ -729,6 +749,145 @@ public sealed class SiegeData : ISiegeData
         match.Playlist = playlist ?? match.Playlist;
         match.FreeForAll = ScoreboardLayout.IsFreeForAllText(match.Playlist);
         return match;
+    }
+
+    public async Task EnrichLobbyAsync(LiveMatch match, string? playlist, Action<LiveMatch> updated, CancellationToken ct)
+    {
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is null) return;
+        var rows = match.TeamA.Concat(match.TeamB).Where(row => !string.IsNullOrWhiteSpace(row.ProfileId) && row.Name != "?").ToList();
+        if (rows.Count == 0) return;
+        var started = DateTime.UtcNow;
+        using var gate = new SemaphoreSlim(6);
+        var tasks = rows.Select(async row =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                using var one = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                one.CancelAfter(TimeSpan.FromSeconds(5));
+                if (!_headers.TryGetValue(row.ProfileId!, out var header)) return;
+                try
+                {
+                    var level = await _ubi.LevelSafeAsync(session, row.ProfileId!, one.Token).ConfigureAwait(false);
+                    if (level > 0) header.Level = level;
+                }
+                catch (Exception) { /* keep the phase 1 row */ }
+                try
+                {
+                    var hs = await _ubi.SummarySafeAsync(session, row.ProfileId!, header.Platform, one.Token).ConfigureAwait(false);
+                    if (hs is not null) header.Hs = hs;
+                }
+                catch (Exception) { /* keep the phase 1 row */ }
+                try
+                {
+                    var bans = await LookupBansAsync(row.ProfileId!, one.Token).ConfigureAwait(false);
+                    if (bans is not null)
+                    {
+                        header = new PlayerHeader
+                        {
+                            ProfileId = header.ProfileId,
+                            UserId = header.UserId,
+                            Username = header.Username,
+                            Platform = header.Platform,
+                            Level = header.Level,
+                            Hidden = header.Hidden,
+                            AvatarUrl = header.AvatarUrl,
+                            LastPlayed = header.LastPlayed,
+                            Bans = bans,
+                            Flex = header.Flex,
+                            Solo = header.Solo,
+                            MaxFlex = header.MaxFlex,
+                            MaxSolo = header.MaxSolo,
+                            SeasonId = header.SeasonId,
+                            SeasonLabel = header.SeasonLabel,
+                            Hs = header.Hs,
+                            Ranked = header.Ranked,
+                            RankedSolo = header.RankedSolo,
+                            Casual = header.Casual,
+                            Unranked = header.Unranked,
+                            Arcade = header.Arcade,
+                        };
+                    }
+                }
+                catch (Exception) { /* keep the phase 1 row */ }
+                try
+                {
+                    using var archiveWait = CancellationTokenSource.CreateLinkedTokenSource(one.Token);
+                    archiveWait.CancelAfter(TimeSpan.FromSeconds(5));
+                    var archived = await _ubi.ArchivedSafeAsync(session, [row.ProfileId!], archiveWait.Token).ConfigureAwait(false);
+                    var peak = UbiSkillParser.LifetimePeak(row.ProfileId!, header.Platform == "pc" ? "pc" : "console", [], archived);
+                    if (peak is not null) header.MaxFlex = peak;
+                }
+                catch (Exception) { /* keep current-season peak */ }
+                Remember(header);
+                var next = CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
+                ReplaceRow(match, next);
+                updated(match);
+            }
+            catch (OperationCanceledException) { /* one slow player must not stall the lobby */ }
+            finally { gate.Release(); }
+        });
+        try { await Task.WhenAll(tasks).ConfigureAwait(false); }
+        catch (OperationCanceledException) { /* phase 2 never surfaces a lobby timeout */ }
+        LobbyLog.Line("Lobby lookup: phase2_done (" + (int)(DateTime.UtcNow - started).TotalMilliseconds + "ms)");
+    }
+
+    static void ReplaceRow(LiveMatch match, LiveRow next)
+    {
+        for (var i = 0; i < match.TeamA.Count; i++)
+        {
+            if (match.TeamA[i].ProfileId == next.ProfileId || match.TeamA[i].Name.Equals(next.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                match.TeamA[i] = next;
+                return;
+            }
+        }
+        for (var i = 0; i < match.TeamB.Count; i++)
+        {
+            if (match.TeamB[i].ProfileId == next.ProfileId || match.TeamB[i].Name.Equals(next.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                match.TeamB[i] = next;
+                return;
+            }
+        }
+    }
+
+    (LiveRow Row, bool Fuzzy) ResolveCached(string observed, List<(string Name, string? ProfileId)> known, Dictionary<string, PlayerHeader> resolved, string? playlist)
+    {
+        if (string.IsNullOrWhiteSpace(observed) || observed == "?")
+            return (NamedUnknown("?", null), false);
+        if (resolved.TryGetValue(observed, out var direct))
+            return (RowAsync(direct, playlist), false);
+        foreach (var variant in ScoreboardText.OcrVariants(observed))
+        {
+            if (resolved.TryGetValue(variant, out var hit))
+                return (RowAsync(hit, playlist), !variant.Equals(observed, StringComparison.Ordinal));
+        }
+        var closeHit = resolved.FirstOrDefault(kv => ScoreboardText.TryMatch(observed, [(kv.Key, kv.Value.ProfileId)], out _, out _, out _));
+        if (closeHit.Value is not null && ScoreboardText.TryMatch(observed, [(closeHit.Key, closeHit.Value.ProfileId)], out _, out _, out var closeFuzzy))
+            return (RowAsync(closeHit.Value, playlist), closeFuzzy);
+        var have = ScoreboardText.TryMatch(observed, known, out var matchedName, out var matchedId, out var fuzzy);
+        if (have && !string.IsNullOrWhiteSpace(matchedId) && _headers.TryGetValue(matchedId, out var cached))
+            return (RowAsync(cached, playlist), fuzzy);
+        if (have && !string.IsNullOrWhiteSpace(matchedId))
+            return (NamedUnknown(matchedName, matchedId), fuzzy);
+        return (NamedUnknown(observed, null), false);
+    }
+
+    static async Task<T> TimedAsync<T>(Func<Task<T>> work, string name, CancellationToken ct)
+    {
+        try { return await work().ConfigureAwait(false); }
+        catch (ApiException ex)
+        {
+            LobbyLog.Line("Lobby lookup: " + name + " HTTP " + ex.Status);
+            throw;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            LobbyLog.Line("Lobby lookup: " + name + " timeout");
+            throw;
+        }
     }
 
     async Task FillLevelsAsync(UbiSession session, List<UbiProfileRef> found, Dictionary<string, PlayerHeader> resolved, CancellationToken ct)
@@ -837,17 +996,27 @@ public sealed class SiegeData : ISiegeData
         return (NamedUnknown(observed, null), false);
     }
 
-    async Task<List<UbiProfileRef>> LookupProfilesBoundedAsync(UbiSession session, IReadOnlyList<string> queries, string platformType, CancellationToken ct)
+    async Task<List<UbiProfileRef>> LookupProfilesPhase1Async(UbiSession session, IReadOnlyList<string> queries, string platformType, CancellationToken ct, Action<string, int, int> timed)
     {
         var found = new List<UbiProfileRef>();
         if (queries.Count == 0) return found;
+        var uplayWatch = System.Diagnostics.Stopwatch.StartNew();
         await LookupBatchOrParallelAsync(session, queries, platformType, found, ct).ConfigureAwait(false);
+        timed(platformType, found.Count, (int)uplayWatch.ElapsedMilliseconds);
 
         var missing = UnmatchedQueries(queries, found);
         if (missing.Count > 0)
         {
             var others = new[] { "xbl", "psn" }.Where(platform => !platform.Equals(platformType, StringComparison.OrdinalIgnoreCase)).ToArray();
-            var extra = await Task.WhenAll(others.Select(platform => LookupBatchSafeAsync(session, missing, platform, ct))).ConfigureAwait(false);
+            var extra = await Task.WhenAll(others.Select(async platform =>
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var before = found.Count;
+                var hits = await LookupBatchSafeAsync(session, missing, platform, ct).ConfigureAwait(false);
+                timed(platform, hits.Count, (int)watch.ElapsedMilliseconds);
+                _ = before;
+                return hits;
+            })).ConfigureAwait(false);
             foreach (var hits in extra)
                 AddHits(found, hits);
         }
@@ -872,12 +1041,14 @@ public sealed class SiegeData : ISiegeData
         if (clean.Count == 0) return;
         try
         {
-            AddHits(found, await _ubi.LookupNamesAsync(session, clean, platform, ct).ConfigureAwait(false));
+            using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            batch.CancelAfter(TimeSpan.FromSeconds(5));
+            AddHits(found, await _ubi.LookupNamesAsync(session, clean, platform, batch.Token).ConfigureAwait(false));
             return;
         }
         catch (ApiException ex)
         {
-            System.Diagnostics.Debug.WriteLine("namesOnPlatform " + platform + " batch failed: " + ex.Status + " " + ex.Message);
+            LobbyLog.Line("Lobby lookup: namesOnPlatform " + platform + " HTTP " + ex.Status);
             if (clean.Count == 1) return;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

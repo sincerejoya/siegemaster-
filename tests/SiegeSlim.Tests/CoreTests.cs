@@ -1825,13 +1825,12 @@ public class Release0210Tests
     [Fact]
     public void Sample_lobby_is_a_ranked_5v5_and_a_real_match_replaces_it()
     {
-        var sample = SampleLobby.Create("jumpmaster-");
+        var sample = SampleLobby.Create("jumpmaster-", new Random(7));
         Assert.Equal("Ranked", sample.Playlist);
-        Assert.Equal("Clubhouse", sample.Map);
+        Assert.False(string.IsNullOrWhiteSpace(sample.Map));
         Assert.Equal(5, sample.TeamA.Count);
         Assert.Equal(5, sample.TeamB.Count);
         Assert.Contains(sample.TeamA, row => row.Name == "jumpmaster-" && row.IsSelf);
-        Assert.Contains(sample.TeamA.Concat(sample.TeamB), row => row.MaxRank.Contains("#412"));
         Assert.DoesNotContain(sample.TeamA.Concat(sample.TeamB), row => row.Name == "?");
 
         var live = StatsParser.FromNames(
@@ -1850,5 +1849,79 @@ public class Release0210Tests
         Assert.Equal(["master7s", "EliteGhost238", "ImRangerForrest", "jumpmaster-"], live.TeamA.Select(row => row.Name));
         Assert.Equal(["xv-cz", "intrepidNovel", "bjork._", "sonrixxs"], live.TeamB.Select(row => row.Name));
         Assert.DoesNotContain(live.TeamA.Concat(live.TeamB), row => row.Name == "?");
+    }
+}
+
+public class Release0211Tests
+{
+    [Fact]
+    public async Task Phase1_returns_before_slow_secondary_stats_and_phase2_never_throws_timeout()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+                return """{"profiles":[{"profileId":"p1","userId":"u1","nameOnPlatform":"Alpha","platformType":"uplay"}]}""";
+            if (path.Contains("full_profiles", StringComparison.Ordinal))
+                return """
+                    {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+                      {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":21,"max_rank_points":3063,"season_id":44},
+                        "season_statistics":{"kills":10,"deaths":5,"match_outcomes":{"wins":3,"losses":1}}}]}
+                    ]}]}
+                    """;
+            if (path.Contains("public_profile", StringComparison.Ordinal) || path.Contains("playerstats", StringComparison.Ordinal) || path.Contains("archived_profile", StringComparison.Ordinal))
+            {
+                Thread.Sleep(1500);
+                return "{}";
+            }
+            return "{}";
+        });
+        var ubi = new UbiClient(handler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        ubi.Cache.Wait = (_, _) => Task.CompletedTask;
+        var stats = new StatsCcClient(() => null, new RouteHandler(_ => "{}"));
+        stats.Cache.Spacing = TimeSpan.Zero;
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { UbiTicket = "ticket", UbiSessionId = "sid", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1) });
+        var db = Path.Combine(Path.GetTempPath(), "siege-phase-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        var data = new SiegeData(stats, ubi, store, secrets, new ArenyzeClient(() => null));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var match = await data.LookupNamesAsync(["Alpha"], "ocr", CancellationToken.None, playlist: "Quick Match");
+        Assert.True(watch.ElapsedMilliseconds < 1200, "phase 1 waited on secondary stats");
+        Assert.Contains(match.TeamA, row => row.Name == "Alpha" && row.Flex.Contains("Platinum"));
+        await data.EnrichLobbyAsync(match, "Quick Match", _ => { }, CancellationToken.None);
+        Assert.Contains(match.TeamA, row => row.Name == "Alpha");
+    }
+
+    [Fact]
+    public void Presence_405_backs_off_after_the_first_failure()
+    {
+        var gate = new PresenceBackoff();
+        Assert.True(gate.ShouldPoll);
+        Assert.True(gate.NoteFailure("Ubisoft returned 405"));
+        Assert.False(gate.ShouldPoll);
+        Assert.False(gate.NoteFailure("Ubisoft returned 405"));
+        Assert.Equal(1, gate.Logged405);
+    }
+
+    [Fact]
+    public void Rng_sample_lobby_has_ten_distinct_players_operator_assets_and_varies()
+    {
+        var first = SampleLobby.Create("jumpmaster-", new Random(1));
+        var second = SampleLobby.Create("jumpmaster-", new Random(2));
+        var rows = first.TeamA.Concat(first.TeamB).ToList();
+        Assert.Equal(10, rows.Select(row => row.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(rows, row =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(row.Flex));
+            Assert.NotEqual("unranked", RankEmblems.Parse(row.Flex).File);
+            Assert.Contains(row.Operator, SampleLobby.Operators);
+            var asset = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SiegeSlim", "Assets", "operators", row.Operator + ".png"));
+            Assert.True(File.Exists(asset), asset);
+        });
+        Assert.NotEqual(
+            string.Join('|', rows.Select(row => row.Name + row.Kd + row.Operator)),
+            string.Join('|', second.TeamA.Concat(second.TeamB).Select(row => row.Name + row.Kd + row.Operator)));
     }
 }
