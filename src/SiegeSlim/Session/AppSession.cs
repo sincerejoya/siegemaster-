@@ -258,23 +258,9 @@ public sealed class AppSession : IDisposable
 
     async Task LoadLiveAsync()
     {
-        if (Data.SelfProfileId is null) return;
-        try
-        {
-            var match = await Data.LatestMatchAsync(Data.SelfProfileId, _life.Token);
-            if (match is null) return;
-            match.Source = "api";
-            UiMap.ApplyLive(Shell.Live, match);
-            StampLive();
-            Shell.Live.Refresh();
-            PublishNotices();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Write(ex.Message);
-            Note(ex, text => Shell.Live.Status = text, text => Shell.Live.Status = Friendly(ex));
-            Shell.Live.Refresh();
-        }
+        // Stored history stays off Live Match. Startup keeps the RNG sample lobby
+        // until this session scans, pastes names, or loads a replay.
+        await Task.CompletedTask;
     }
 
     async Task PasteAsync()
@@ -551,13 +537,13 @@ public sealed class AppSession : IDisposable
 
     void ShowSampleLobby()
     {
-        var match = SampleLobby.Create(Data.UbisoftName ?? Data.AccountName);
+        var match = LiveMatchStartup.InitialBoard(Data.UbisoftName ?? Data.AccountName);
         UiMap.ApplyLive(Shell.Live, match);
         Shell.Live.IsSample = true;
         Shell.Live.Playlist = match.Playlist ?? "Ranked";
         Shell.Live.Map = match.Map ?? "Clubhouse";
         Shell.Live.HasMap = MapThumbnails.Key(Shell.Live.Map) is not null;
-        Shell.Live.Status = "Sample Ranked lobby. Scan a match to replace it.";
+        Shell.Live.Status = LiveMatchStartup.SampleStatus;
         Shell.Live.Loading = false;
         if (Shell.Live.TeamB.Count > 0)
         {

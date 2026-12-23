@@ -215,21 +215,32 @@ public class AvatarView : Control
         AvaloniaProperty.Register<AvatarView, string?>(nameof(Player));
     public static readonly StyledProperty<string?> UrlProperty =
         AvaloniaProperty.Register<AvatarView, string?>(nameof(Url));
+    public static readonly StyledProperty<string?> OperatorProperty =
+        AvaloniaProperty.Register<AvatarView, string?>(nameof(Operator));
 
     static readonly Dictionary<string, Bitmap> Memory = new(StringComparer.Ordinal);
 
     public string? Player { get => GetValue(PlayerProperty); set => SetValue(PlayerProperty, value); }
     public string? Url { get => GetValue(UrlProperty); set => SetValue(UrlProperty, value); }
+    public string? Operator { get => GetValue(OperatorProperty); set => SetValue(OperatorProperty, value); }
 
     Bitmap? _remote;
     int _token;
 
-    static AvatarView() => AffectsRender<AvatarView>(PlayerProperty, UrlProperty);
+    static AvatarView() => AffectsRender<AvatarView>(PlayerProperty, UrlProperty, OperatorProperty);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == UrlProperty) _ = LoadAsync(Url);
+        if (change.Property == UrlProperty || change.Property == OperatorProperty)
+            _ = LoadAsync(AvatarUrl());
+    }
+
+    string? AvatarUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(Url)) return Url;
+        var key = OperatorArt.Key(Operator);
+        return key.Length == 0 ? null : "avares://SiegeSlim/Assets/operators/" + key + ".png";
     }
 
     async Task LoadAsync(string? url)
@@ -251,11 +262,19 @@ public class AvatarView : Control
         {
             try
             {
-                var uri = new Uri(url);
-                if (AssetLoader.Exists(uri))
+                var key = Path.GetFileNameWithoutExtension(url);
+                var local = OperatorArt.Get(key);
+                if (local is null)
                 {
-                    using var stream = AssetLoader.Open(uri);
-                    var local = new Bitmap(stream);
+                    var uri = new Uri(url);
+                    if (AssetLoader.Exists(uri))
+                    {
+                        using var stream = AssetLoader.Open(uri);
+                        local = new Bitmap(stream);
+                    }
+                }
+                if (local is not null)
+                {
                     Memory[url] = local;
                     _remote = local;
                     InvalidateVisual();

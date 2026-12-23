@@ -1925,3 +1925,79 @@ public class Release0211Tests
             string.Join('|', second.TeamA.Concat(second.TeamB).Select(row => row.Name + row.Kd + row.Operator)));
     }
 }
+
+public class Release0212Tests
+{
+    [Fact]
+    public async Task Startup_keeps_the_rng_sample_lobby_even_when_a_stored_match_exists()
+    {
+        var db = Path.Combine(Path.GetTempPath(), "siege-startup-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        store.SaveRoster("self", new StoredRoster
+        {
+            MatchKey = "qm-last",
+            PlayedAt = DateTimeOffset.UtcNow,
+            Playlist = "Quick Match",
+            Source = "ocr",
+            Players =
+            [
+                new RosterPlayer { Name = "master7s" },
+                new RosterPlayer { Name = "EliteGhost238" },
+                new RosterPlayer { Name = "ImRangerForrest" },
+                new RosterPlayer { Name = "jumpmaster-", Self = true },
+                new RosterPlayer { Name = "xv-cz" },
+                new RosterPlayer { Name = "intrepidNovel" },
+                new RosterPlayer { Name = "sonrixxs" },
+                new RosterPlayer { Name = "bjork._" },
+            ],
+        });
+        var ubi = new UbiClient(new RouteHandler(_ => "{}"));
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        var stats = new StatsCcClient(() => null, new RouteHandler(_ => "{}"));
+        stats.Cache.Spacing = TimeSpan.Zero;
+        var data = new SiegeData(stats, ubi, store, new MemorySecretStore(), new ArenyzeClient(() => null));
+        var stored = await data.LatestMatchAsync("self", CancellationToken.None);
+        Assert.NotNull(stored);
+        Assert.Equal("Latest match stored on this PC.", stored!.StatusText);
+        Assert.Contains(stored.TeamA.Concat(stored.TeamB), row => row.Name == "master7s");
+
+        var board = LiveMatchStartup.InitialBoard("jumpmaster-", stored, new Random(11));
+        Assert.Equal("sample", board.Source);
+        Assert.Equal(LiveMatchStartup.SampleStatus, board.StatusText);
+        Assert.True(LiveMatchStartup.ShouldKeepSample(sessionHasLiveBoard: false));
+        Assert.False(LiveMatchStartup.ShouldKeepSample(sessionHasLiveBoard: true));
+        var rows = board.TeamA.Concat(board.TeamB).ToList();
+        Assert.Equal(10, rows.Count);
+        Assert.Equal(10, rows.Select(row => row.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain(rows, row => row.Name is "master7s" or "EliteGhost238" or "ImRangerForrest");
+        Assert.All(rows, row =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(row.Kd) || row.Kd is "—" or "?");
+            Assert.False(string.IsNullOrWhiteSpace(row.Wr) || row.Wr is "—" or "?");
+            Assert.NotEqual("unranked", RankEmblems.Parse(row.Flex).File);
+            Assert.Contains(row.Operator, SampleLobby.Operators);
+            var asset = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SiegeSlim", "Assets", "operators", row.Operator + ".png"));
+            Assert.True(File.Exists(asset), asset);
+            var bytes = File.ReadAllBytes(asset);
+            Assert.True(bytes.Length > 1500, asset);
+            Assert.Equal(0x89, bytes[0]);
+            Assert.Equal((byte)'P', bytes[1]);
+            Assert.Equal((byte)'N', bytes[2]);
+            Assert.Equal((byte)'G', bytes[3]);
+        });
+
+        var live = StatsParser.FromNames(
+        [
+            new LiveRow { Name = "master7s" },
+            new LiveRow { Name = "EliteGhost238" },
+            new LiveRow { Name = "ImRangerForrest" },
+            new LiveRow { Name = "jumpmaster-" },
+            new LiveRow { Name = "xv-cz" },
+            new LiveRow { Name = "intrepidNovel" },
+            new LiveRow { Name = "bjork._" },
+            new LiveRow { Name = "sonrixxs" },
+        ], "ocr", "live");
+        Assert.Contains(live.TeamA.Concat(live.TeamB), row => row.Name == "master7s");
+        Assert.NotEqual("sample", live.Source);
+    }
+}
