@@ -27,7 +27,9 @@ public sealed class ShellModel : UiObject
     public ICommand OpenNoticePlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand RemoveReactionCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleOverlayCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowAppearanceCommand { get; set; } = RelayCommand.Noop;
     public AppearanceModel Appearance { get; } = new();
+    public string AppearanceTip => "Appearance · " + Appearance.SkinName;
     public string UpdateNotice { get; set; } = "";
     public bool UpdateNoticeVisible { get; set; }
     public string SourceNotice { get; set; } = "";

@@ -52,6 +52,7 @@ public static class ReleaseNotes
         [
             "Open on stats.cc now uses the player's Ubisoft ID, so the page no longer 404s.",
             "If that ID cannot be found, SiegeMaster copies the username and opens stats.cc search.",
+            "The top bar uses a paint bucket icon for Appearance instead of a bulky overlay label.",
         ],
     };
 
