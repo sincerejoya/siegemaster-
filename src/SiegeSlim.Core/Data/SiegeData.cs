@@ -33,7 +33,10 @@ public interface ISiegeData
     Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct);
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
-    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null);
+    Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null, bool lookupPlayers = true);
+    Task<LiveRow> LookupPlayerAsync(string name, string? profileId, string? playlist, CancellationToken ct, string platform = "pc");
+    PlayerHeader? CachedSelfHeader();
+    Task RefreshSelfCacheAsync(CancellationToken ct);
     Task EnrichLobbyAsync(LiveMatch match, string? playlist, Action<LiveMatch> updated, CancellationToken ct);
     Task<PresenceSnapshot> PresenceAsync(CancellationToken ct);
     Task RequestUpdateAsync(string profileId, CancellationToken ct);
@@ -90,6 +93,54 @@ public sealed class SiegeData : ISiegeData
             Expiration = blob.UbiExpiration,
         };
         Preferences = AppPreferences.Load(store);
+        LoadSelfCache();
+    }
+
+    void LoadSelfCache()
+    {
+        var cached = CachedSelfProfile.Parse(_store.Get("self-header"));
+        if (cached?.Header is null || string.IsNullOrWhiteSpace(cached.Header.ProfileId)) return;
+        _headers[cached.Header.ProfileId] = cached.Header;
+    }
+
+    public PlayerHeader? CachedSelfHeader()
+    {
+        var id = SelfProfileId;
+        if (!string.IsNullOrWhiteSpace(id) && _headers.TryGetValue(id, out var header)) return header;
+        return CachedSelfProfile.Parse(_store.Get("self-header"))?.Header;
+    }
+
+    public async Task RefreshSelfCacheAsync(CancellationToken ct)
+    {
+        var id = SelfProfileId;
+        var name = UbisoftName ?? AccountName;
+        if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(id)) return;
+        var cached = CachedSelfProfile.Parse(_store.Get("self-header"));
+        if (cached is { Header: not null } && cached.IsFresh(DateTimeOffset.UtcNow) && !string.IsNullOrWhiteSpace(cached.Header.ProfileId))
+        {
+            _headers[cached.Header.ProfileId] = cached.Header;
+            return;
+        }
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+                await LookupPlayerAsync(name, id, "Ranked", ct).ConfigureAwait(false);
+            else if (!string.IsNullOrWhiteSpace(id))
+                Remember(await LoadHeaderAsync(id, ct).ConfigureAwait(false));
+        }
+        catch (Exception) { /* keep the last cached self row */ }
+    }
+
+    void SaveSelfCache(PlayerHeader header)
+    {
+        var selfId = SelfProfileId;
+        var selfName = UbisoftName ?? AccountName;
+        var mine = (!string.IsNullOrWhiteSpace(selfId) && header.ProfileId.Equals(selfId, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(selfName) && header.Username.Equals(selfName, StringComparison.OrdinalIgnoreCase));
+        if (!mine) return;
+        _store.Set("self-header", new CachedSelfProfile { SavedAt = DateTimeOffset.UtcNow, Header = header }.ToJson());
+        if (string.IsNullOrWhiteSpace(_store.Get("self")))
+            _store.Set("self", header.ProfileId);
     }
 
     public AppPreferences Preferences { get; private set; }
@@ -663,7 +714,7 @@ public sealed class SiegeData : ISiegeData
         return names.Count == 0 ? null : await LookupNamesAsync(names, "local", ct).ConfigureAwait(false);
     }
 
-    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null)
+    public async Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null, bool lookupPlayers = true)
     {
         var platformType = PlatformType(platform);
         var known = _store.AllPlayers()
@@ -683,7 +734,7 @@ public sealed class SiegeData : ISiegeData
         var uplayCount = 0;
         var xblCount = 0;
         var psnCount = 0;
-        if (session?.Ticket is not null && observed.Count > 0)
+        if (lookupPlayers && session?.Ticket is not null && observed.Count > 0)
         {
             try
             {
@@ -728,7 +779,7 @@ public sealed class SiegeData : ISiegeData
         {
             var (row, close) = ResolveCached(name, known, resolved, playlist);
             if (close) fuzzy++;
-            rows.Add(row);
+            rows.Add(ApplySelfCache(row, name, playlist));
         }
         LobbyLog.Line(
             "Lobby lookup (" + (playlist ?? "lobby") + "): input=" + ScoreboardText.LookupNames(observed).Count
@@ -736,6 +787,7 @@ public sealed class SiegeData : ISiegeData
             + ", xbl=" + xblCount + " (" + xblMs + "ms, HTTP 200)"
             + ", psn=" + psnCount + " (" + psnMs + "ms, HTTP 200)"
             + ", full_profiles=" + resolved.Count + " (" + boardsMs + "ms, HTTP 200)"
+            + ", lookup=" + (lookupPlayers ? "all" : "names")
             + ", phase1_done (" + (int)(DateTime.UtcNow - started).TotalMilliseconds + "ms)");
         var matched = rows.Count(row => !string.IsNullOrWhiteSpace(row.ProfileId) && row.Name != "?");
         var status = source == "ocr"
@@ -749,6 +801,48 @@ public sealed class SiegeData : ISiegeData
         match.Playlist = playlist ?? match.Playlist;
         match.FreeForAll = ScoreboardLayout.IsFreeForAllText(match.Playlist);
         return match;
+    }
+
+    public async Task<LiveRow> LookupPlayerAsync(string name, string? profileId, string? playlist, CancellationToken ct, string platform = "pc")
+    {
+        var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
+        if (session?.Ticket is null) return NamedUnknown(name, profileId);
+        var platformType = PlatformType(platform);
+        try
+        {
+            List<UbiProfileRef> found;
+            if (!string.IsNullOrWhiteSpace(profileId) && !profileId.StartsWith("sample-", StringComparison.Ordinal))
+            {
+                found = await _ubi.ProfilesByIdsAsync(session, [profileId], ct).ConfigureAwait(false);
+            }
+            else
+            {
+                found = await LookupProfilesPhase1Async(session, [name], platformType, ct, (_, _, _) => { }).ConfigureAwait(false);
+            }
+            var profile = found.FirstOrDefault();
+            if (profile is null) return NamedUnknown(name, profileId);
+            var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, [profile.ProfileId], ct).ConfigureAwait(false), [profile.ProfileId]);
+            var header = UbiSkillParser.Header(profile, boards);
+            header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards) ?? header.MaxFlex;
+            header = Remember(header);
+            LobbyLog.Line("Player lookup: " + name + " ok");
+            return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
+        }
+        catch (Exception ex)
+        {
+            LobbyLog.Line("Player lookup: " + name + " " + ex.Message);
+            return NamedUnknown(name, profileId);
+        }
+    }
+
+    LiveRow ApplySelfCache(LiveRow row, string observed, string? playlist)
+    {
+        var selfName = UbisoftName ?? AccountName;
+        if (string.IsNullOrWhiteSpace(selfName) || !observed.Equals(selfName, StringComparison.OrdinalIgnoreCase))
+            return row;
+        var header = CachedSelfHeader();
+        if (header is null) return row;
+        return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
     }
 
     public async Task EnrichLobbyAsync(LiveMatch match, string? playlist, Action<LiveMatch> updated, CancellationToken ct)
@@ -1239,6 +1333,7 @@ public sealed class SiegeData : ISiegeData
     {
         if (!string.IsNullOrWhiteSpace(header.ProfileId))
             _headers[header.ProfileId] = header;
+        SaveSelfCache(header);
         return header;
     }
 

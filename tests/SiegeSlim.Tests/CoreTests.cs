@@ -2001,3 +2001,64 @@ public class Release0212Tests
         Assert.NotEqual("sample", live.Source);
     }
 }
+
+public class Release0213Tests
+{
+    [Fact]
+    public void Live_lookup_defaults_to_click_to_scan()
+    {
+        Assert.Equal(LiveLookup.Click, LiveLookup.Normalize(null));
+        Assert.Equal(LiveLookup.Click, new AppPreferences().LiveLookupMode);
+        Assert.False(LiveLookup.AutoLoadAll(new AppPreferences().LiveLookupMode));
+        Assert.True(LiveLookup.AutoLoadAll("auto"));
+    }
+
+    [Fact]
+    public async Task Click_to_scan_lobby_load_makes_zero_ubisoft_calls_and_fills_self_from_cache()
+    {
+        var hits = 0;
+        var handler = new RouteHandler(_ =>
+        {
+            hits++;
+            return "{}";
+        });
+        var ubi = new UbiClient(handler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        var stats = new StatsCcClient(() => null, new RouteHandler(_ => "{}"));
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { UbiTicket = "ticket", UbiSessionId = "sid", UbiName = "jumpmaster-", UbiProfileId = "self-1", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1) });
+        var db = Path.Combine(Path.GetTempPath(), "siege-self-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        store.Set("self", "self-1");
+        store.Set("self-header", new CachedSelfProfile
+        {
+            SavedAt = DateTimeOffset.UtcNow,
+            Header = new PlayerHeader
+            {
+                ProfileId = "self-1",
+                Username = "jumpmaster-",
+                Level = 220,
+                Flex = UbiRanks.Chip(21, 3100),
+                Ranked = new RateLine { Matches = 40, Wins = 22, Losses = 18, Kills = 50, Deaths = 40, Kd = 1.25, Wr = 55 },
+            },
+        }.ToJson());
+        var data = new SiegeData(stats, ubi, store, secrets, new ArenyzeClient(() => null));
+        var match = await data.LookupNamesAsync(["jumpmaster-", "master7s"], "ocr", CancellationToken.None, lookupPlayers: false);
+        Assert.Equal(0, hits);
+        var self = match.TeamA.Concat(match.TeamB).First(row => row.Name == "jumpmaster-");
+        Assert.Contains("Platinum", self.Flex);
+        Assert.Equal("1.25", self.Kd);
+        var other = match.TeamA.Concat(match.TeamB).First(row => row.Name == "master7s");
+        Assert.True(other.Unknown || other.Flex is "?" or "—" or "");
+    }
+
+    [Fact]
+    public void Startup_sample_stays_when_cached_self_and_stored_roster_exist()
+    {
+        var stored = StatsParser.FromNames([new LiveRow { Name = "master7s" }], "local", "Latest match stored on this PC.");
+        var board = LiveMatchStartup.InitialBoard("jumpmaster-", stored, new Random(3));
+        Assert.Equal("sample", board.Source);
+        Assert.Equal(10, board.TeamA.Count + board.TeamB.Count);
+        Assert.DoesNotContain(board.TeamA.Concat(board.TeamB), row => row.Name == "master7s");
+    }
+}
