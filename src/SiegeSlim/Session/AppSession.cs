@@ -95,10 +95,14 @@ public sealed class AppSession : IDisposable
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
         Shell.Live.ArmTabCommand = new RelayCommand(_ =>
         {
+            AppLog.Write("Scan triggered (arm)");
             _scan.ArmNextTab();
-            ClearLobbyForNewMatch();
+            _scan.BeginScan();
             PublishScan();
+            _ = ScanAsync();
         });
+        Shell.Live.LoadAllCommand = new RelayCommand(_ => _ = LoadAllPlayersAsync());
+        Shell.Live.ScanPlayerCommand = new RelayCommand(p => _ = ScanPlayerAsync(p as LivePlayer));
         Shell.Live.ToggleAutoScanCommand = new RelayCommand(_ =>
         {
             _scan.SetAutoScan(!_scan.AutoScan);
@@ -174,6 +178,8 @@ public sealed class AppSession : IDisposable
         var opacity = p.SkinOpacity < 0 || p.SkinOpacity >= 99.5 ? SkinTheme.GlassOpacity : p.SkinOpacity;
         Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, opacity, UiDesigns.TacticalGlass);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
+        Settings.LiveLookupMode = LiveLookup.Normalize(p.LiveLookupMode);
+        Shell.Live.ClickToScan = !LiveLookup.AutoLoadAll(p.LiveLookupMode);
         Settings.ReduceMotion = p.ReduceMotion;
         Settings.Lightweight = p.LiveLightweight;
         SiegeSlim.Controls.MotionBehaviors.ReduceMotion = p.ReduceMotion;
@@ -218,6 +224,8 @@ public sealed class AppSession : IDisposable
         p.SkinGlow = Shell.Appearance.Glow;
         p.SkinOpacity = Shell.Appearance.Opacity;
         p.AutoScanOnMatch = Settings.AutoScanOnMatch;
+        p.LiveLookupMode = LiveLookup.Normalize(Settings.LiveLookupMode);
+        Shell.Live.ClickToScan = !LiveLookup.AutoLoadAll(p.LiveLookupMode);
         p.ReduceMotion = Settings.ReduceMotion;
         p.LiveLightweight = Settings.Lightweight;
         Shell.Live.Lightweight = Settings.Lightweight;
@@ -277,9 +285,11 @@ public sealed class AppSession : IDisposable
 
     async Task ScanAsync()
     {
+        AppLog.Write("Scan triggered");
         if (!OperatingSystem.IsWindows() || !_ocr.Available)
         {
             _scan.FailScan();
+            AppLog.Write("OCR read 0 names");
             Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build. Paste names in the box until then.";
             Shell.Live.Refresh();
             PublishScan();
@@ -292,6 +302,8 @@ public sealed class AppSession : IDisposable
             catch (OperationCanceledException) { return; }
             scan = await ReadScoreboardAsync();
         }
+        var read = scan.Names.Count(name => name is not ("?" or ""));
+        AppLog.Write("OCR read " + read + " names");
         if (scan.Names.All(name => name is "?" or ""))
         {
             _scan.FailScan();
@@ -474,7 +486,10 @@ public sealed class AppSession : IDisposable
         LiveMatch? match = null;
         try
         {
-            match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist);
+            var lookupAll = LiveLookup.AutoLoadAll(Data.Preferences.LiveLookupMode);
+            match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist, lookupAll);
+            if (!lookupAll)
+                match.StatusText = "Lobby names loaded. Click the scan button beside a player to load their stats.";
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             match.FreeForAll = Shell.Live.FreeForAll;
@@ -510,7 +525,64 @@ public sealed class AppSession : IDisposable
             }
         }
         if (match is null || gen != _lobbyGen) return;
-        _ = EnrichLobbyInBackground(match, playlist ?? Shell.Live.Playlist, gen, ct);
+        _ = Data.RefreshSelfCacheAsync(ct);
+        if (LiveLookup.AutoLoadAll(Data.Preferences.LiveLookupMode))
+            _ = EnrichLobbyInBackground(match, playlist ?? Shell.Live.Playlist, gen, ct);
+    }
+
+    async Task LoadAllPlayersAsync()
+    {
+        var names = Shell.Live.TeamA.Concat(Shell.Live.TeamB).Select(row => row.Name).Where(name => !string.IsNullOrWhiteSpace(name) && name != "?").ToList();
+        if (names.Count == 0) return;
+        AppLog.Write("Scan triggered (load all)");
+        var previous = Data.Preferences.LiveLookupMode;
+        Data.Preferences.LiveLookupMode = LiveLookup.Auto;
+        try { await FillNames(names, "manual", Shell.Live.Playlist, Shell.Live.Map, Shell.Live.FreeForAll); }
+        finally { Data.Preferences.LiveLookupMode = previous; }
+    }
+
+    async Task ScanPlayerAsync(LivePlayer? player)
+    {
+        if (player is null || string.IsNullOrWhiteSpace(player.Name) || player.Name == "?" || Shell.Live.IsSample) return;
+        player.Scanning = true;
+        Shell.Live.Refresh();
+        AppLog.Write("Player scan: " + player.Name);
+        try
+        {
+            var row = await Data.LookupPlayerAsync(player.Name, player.ProfileId, Shell.Live.Playlist, _life.Token, Shell.Live.Platform);
+            var next = UiMap.Row(row);
+            ReplaceLivePlayer(player, next);
+            StampLive();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Player scan: " + ex.Message);
+        }
+        finally
+        {
+            player.Scanning = false;
+            Shell.Live.Refresh();
+        }
+    }
+
+    void ReplaceLivePlayer(LivePlayer current, LivePlayer next)
+    {
+        for (var i = 0; i < Shell.Live.TeamA.Count; i++)
+        {
+            if (!ReferenceEquals(Shell.Live.TeamA[i], current) && Shell.Live.TeamA[i].Name != current.Name) continue;
+            next.ReactionChips = Shell.Live.TeamA[i].ReactionChips;
+            Shell.Live.TeamA[i] = next;
+            Shell.Live.TeamA = [.. Shell.Live.TeamA];
+            return;
+        }
+        for (var i = 0; i < Shell.Live.TeamB.Count; i++)
+        {
+            if (!ReferenceEquals(Shell.Live.TeamB[i], current) && Shell.Live.TeamB[i].Name != current.Name) continue;
+            next.ReactionChips = Shell.Live.TeamB[i].ReactionChips;
+            Shell.Live.TeamB[i] = next;
+            Shell.Live.TeamB = [.. Shell.Live.TeamB];
+            return;
+        }
     }
 
     async Task EnrichLobbyInBackground(LiveMatch match, string? playlist, int gen, CancellationToken ct)

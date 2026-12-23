@@ -42,6 +42,7 @@ public sealed class AppPreferences
     public double SkinOpacity { get; set; } = -1;
     public bool AutoScanOnMatch { get; set; } = true;
     public string LiveStatsMode { get; set; } = "lifetime";
+    public string LiveLookupMode { get; set; } = LiveLookup.Click;
     public bool LiveLightweight { get; set; }
     public string LivePlatform { get; set; } = "pc";
     public string GraphMetric { get; set; } = "rp";

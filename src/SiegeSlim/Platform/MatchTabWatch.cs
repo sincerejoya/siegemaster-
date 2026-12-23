@@ -50,10 +50,16 @@ public sealed class MatchTabWatch : IDisposable
                 if (!string.IsNullOrWhiteSpace(newest))
                 {
                     var rec = MatchReplay.NewestReplay(Path.Combine(MatchReplay.Folder(), newest));
-                    if (!string.IsNullOrWhiteSpace(rec) && !string.Equals(_replayStamp, rec + File.GetLastWriteTimeUtc(rec).Ticks, StringComparison.Ordinal))
+                    if (!string.IsNullOrWhiteSpace(rec))
                     {
-                        _replayStamp = rec + File.GetLastWriteTimeUtc(rec).Ticks;
-                        ReplayReady?.Invoke(rec);
+                        var stamp = rec + File.GetLastWriteTimeUtc(rec).Ticks;
+                        if (_replayStamp is null)
+                            _replayStamp = stamp;
+                        else if (!string.Equals(_replayStamp, stamp, StringComparison.Ordinal))
+                        {
+                            _replayStamp = stamp;
+                            ReplayReady?.Invoke(rec);
+                        }
                     }
                 }
             }
@@ -72,7 +78,10 @@ public sealed class MatchTabWatch : IDisposable
         var edge = tab && !_tabDown;
         _tabDown = tab;
         if (edge && _scan.TryConsumeTab(now))
+        {
+            AppLog.Write("Scan triggered (tab)");
             ScanRequested?.Invoke();
+        }
     }
 
     [SupportedOSPlatform("windows")]

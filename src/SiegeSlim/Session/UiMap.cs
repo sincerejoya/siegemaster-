@@ -82,6 +82,7 @@ public static class UiMap
         Score = Dash(row.Score),
         Ping = Dash(row.Ping),
         Operator = Dash(row.Operator),
+        AllowScan = row.ProfileId is null || !row.ProfileId.StartsWith("sample-", StringComparison.Ordinal),
     };
 
     static string? SampleAvatar(LiveRow row)

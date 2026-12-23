@@ -80,6 +80,10 @@ public sealed class LiveModel : UiObject
     public ICommand SetPlatformCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAutoScanCommand { get; set; } = RelayCommand.Noop;
     public ICommand ArmTabCommand { get; set; } = RelayCommand.Noop;
+    public ICommand LoadAllCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ScanPlayerCommand { get; set; } = RelayCommand.Noop;
+    public bool ClickToScan { get; set; } = true;
+    public bool ShowLoadAll => ClickToScan && !IsSample;
     public List<LivePlayer> TeamA { get; set; } = [];
     public List<LivePlayer> TeamB { get; set; } = [];
     public string AvgA { get; set; } = "";
@@ -132,6 +136,10 @@ public sealed class LivePlayer
     public string NameBadge { get; set; } = "";
     public string NameTip { get; set; } = "";
     public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
+    public bool Scanning { get; set; }
+    public bool AllowScan { get; set; } = true;
+    public bool ShowScanButton => AllowScan && !string.IsNullOrWhiteSpace(Name) && Name != "?" && !Scanning;
+    public string ScanGlyph => Scanning ? "…" : "⌕";
 }
 
 public sealed class SeasonStatsModel : UiObject
@@ -346,7 +354,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.12";
+    public string Version { get; set; } = "0.2.13";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
@@ -374,6 +382,17 @@ public sealed class SettingsModel : UiObject
     public bool OpenOverlayOnGameLaunch { get; set; }
     public bool StreamerMode { get; set; }
     public bool AutoScanOnMatch { get; set; } = true;
+    public string LiveLookupMode { get; set; } = "click";
+    public bool ClickToScanLookup
+    {
+        get => !string.Equals(LiveLookupMode, "auto", StringComparison.OrdinalIgnoreCase);
+        set => LiveLookupMode = value ? "click" : "auto";
+    }
+    public bool AutoLoadAllLookup
+    {
+        get => string.Equals(LiveLookupMode, "auto", StringComparison.OrdinalIgnoreCase);
+        set { if (value) LiveLookupMode = "auto"; }
+    }
     public bool AutoShowOnMatch { get; set; }
     public string UpdateRepository { get; set; } = "";
     public string UpdateFeedUrl { get; set; } = "";

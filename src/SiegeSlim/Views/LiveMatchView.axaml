@@ -8,6 +8,7 @@
       <Border Classes="row" Classes.you="{Binding IsSelf}" Height="38">
         <Grid ColumnDefinitions="*,56,56,52,68,54,54,54,54,88" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="chip" Content="{Binding ScanGlyph}" ToolTip.Tip="Load player stats" Padding="4,0" MinHeight="22" MinWidth="22" FontSize="12" Command="{Binding $parent[Window].DataContext.Live.ScanPlayerCommand}" CommandParameter="{Binding}" IsVisible="{Binding ShowScanButton}"/>
             <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Operator="{Binding Operator}" Width="24" Height="24"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Classes="player" Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="Right-click for stats.cc, reputation.gg, and reactions">
@@ -104,7 +105,10 @@
             <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}" Padding="12,5"/>
           </StackPanel>
         </Border>
-        <Button Grid.Column="2" Classes="chip" Content="{Binding OverlayChip}" Command="{Binding $parent[Window].DataContext.ToggleOverlayCommand}" VerticalAlignment="Center" ToolTip.Tip="Toggle the compact scoreboard overlay"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="chip" Content="Load all" Command="{Binding LoadAllCommand}" IsVisible="{Binding ShowLoadAll}" ToolTip.Tip="Load stats for every player in this lobby"/>
+          <Button Classes="chip" Content="{Binding OverlayChip}" Command="{Binding $parent[Window].DataContext.ToggleOverlayCommand}" ToolTip.Tip="Toggle the compact scoreboard overlay"/>
+        </StackPanel>
       </Grid>
       <StackPanel Grid.Row="1" Spacing="8">
         <Border Classes="card" Margin="16,6,16,0" IsVisible="{Binding FreeForAll}">

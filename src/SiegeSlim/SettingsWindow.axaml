@@ -105,6 +105,10 @@
             <Border Classes="card">
               <StackPanel Spacing="14">
                 <ToggleSwitch Content="Auto-scan on match start" IsChecked="{Binding AutoScanOnMatch}"/>
+                <TextBlock Text="Live Match Lookup" FontWeight="SemiBold"/>
+                <RadioButton Content="Click to scan each player" IsChecked="{Binding ClickToScanLookup}" GroupName="LiveLookup"/>
+                <RadioButton Content="Auto-load all players" IsChecked="{Binding AutoLoadAllLookup}" GroupName="LiveLookup"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Click to scan avoids Ubisoft API rate limits. A match scan fills names immediately; use the button beside a player, or Load all, to fetch ranks and stats."/>
                 <ToggleSwitch Content="Enable the scoreboard overlay" IsChecked="{Binding ScoreboardEnabled}"/>
                 <ToggleSwitch Content="Hold the scoreboard key (off = toggle)" IsChecked="{Binding ScoreboardHold}"/>
                 <ToggleSwitch Content="Show overlay when a match starts" IsChecked="{Binding AutoShowOnMatch}"/>
