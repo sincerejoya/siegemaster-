@@ -76,7 +76,12 @@ public sealed class AppSession : IDisposable
     {
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
         Shell.ShowLiveCommand = new RelayCommand(_ => ShowTab("live"));
-        Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab("notifications"));
+        Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab(Shell.Nav == "notifications" ? "live" : "notifications"));
+        Shell.ShowSeasonCommand = new RelayCommand(_ =>
+        {
+            ShowTab("season");
+            _ = LoadSeasonStatsAsync();
+        });
         Shell.OpenNoticePlayerCommand = new RelayCommand(p => OpenNoticePlayer(p as NoticeItem));
         Shell.Notifications.CheckNowCommand = new RelayCommand(_ => _ = CheckNowAsync());
         Settings.Appearance = Shell.Appearance;
@@ -164,7 +169,7 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
-        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, p.SkinOpacity);
+        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, p.SkinOpacity, p.UiDesign);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Settings.ReduceMotion = p.ReduceMotion;
         Settings.Lightweight = p.LiveLightweight;
@@ -175,6 +180,8 @@ public sealed class AppSession : IDisposable
         Settings.Platform = Shell.Live.Platform;
         Settings.PasteText = Shell.Live.PasteText;
         ApplyLook(false);
+        Shell.Nav = "season";
+        _ = LoadSeasonStatsAsync();
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
             ? "A token is saved for this Windows user."
             : "Optional. A public repository does not need a token. A private one needs read access to releases. It stays on this PC.";
@@ -202,6 +209,7 @@ public sealed class AppSession : IDisposable
         p.OpenOverlayOnGameLaunch = Settings.OpenOverlayOnGameLaunch;
         p.StreamerMode = Settings.StreamerMode;
         p.Skin = Shell.Appearance.Skin;
+        p.UiDesign = Shell.Appearance.UiDesign;
         p.SkinHue = Shell.Appearance.Hue;
         p.SkinGlow = Shell.Appearance.Glow;
         p.SkinOpacity = Shell.Appearance.Opacity;
@@ -450,6 +458,7 @@ public sealed class AppSession : IDisposable
         _lobbyCts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
         var ct = _lobbyCts.Token;
         ShowPlaceholderLobby(names);
+        ShowTab("live");
         Shell.Live.Loading = true;
         Shell.Live.StatusLabel = "Scanning…";
         Shell.Live.Refresh();
@@ -592,7 +601,9 @@ public sealed class AppSession : IDisposable
     {
         var look = Shell.Appearance;
         SkinTheme.Apply(look.Skin, look.Hue, look.Glow, look.Opacity);
+        UiDesignTheme.Apply(look.UiDesign);
         Data.Preferences.Skin = look.Skin;
+        Data.Preferences.UiDesign = look.UiDesign;
         Data.Preferences.SkinHue = look.Hue;
         Data.Preferences.SkinGlow = look.Glow;
         Data.Preferences.SkinOpacity = look.Opacity;
@@ -753,6 +764,70 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
+    async Task LoadSeasonStatsAsync()
+    {
+        var season = Shell.Season;
+        var id = Data.SelfProfileId;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            season.Status = "Sign in with Ubisoft to load your current season.";
+            season.Name = Data.AccountName ?? "Your account";
+            season.Refresh();
+            return;
+        }
+
+        season.Status = "Loading current season…";
+        season.Name = Data.AccountName ?? "Your account";
+        season.Refresh();
+        try
+        {
+            var header = await Data.RefreshHeaderAsync(id, _life.Token);
+            Ui(() => ApplySeason(header));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Season stats: " + ex.Message);
+            Ui(() =>
+            {
+                season.Status = Friendly(ex);
+                season.Refresh();
+            });
+        }
+    }
+
+    void ApplySeason(PlayerHeader header)
+    {
+        var season = Shell.Season;
+        var ranked = header.Ranked;
+        season.Name = string.IsNullOrWhiteSpace(header.Username) ? (Data.AccountName ?? "Your account") : header.Username;
+        season.Season = SeasonNotifications.Label(header);
+        season.Level = header.Level > 0 ? header.Level.ToString() : "—";
+        season.Flex = header.Flex?.Name ?? "—";
+        season.FlexColor = header.Flex?.Color ?? "#8b8d93";
+        season.FlexRp = header.Flex?.Rp is int flexRp ? flexRp + " RP" : "";
+        season.FlexTip = header.Flex is null ? "Flex rank unavailable" : "Flex · " + header.Flex.Name + (header.Flex.Rp is int rp ? " · " + rp + " RP" : "");
+        season.Solo = header.Solo?.Name ?? "—";
+        season.SoloColor = header.Solo?.Color ?? "#8b8d93";
+        season.SoloRp = header.Solo?.Rp is int soloRp ? soloRp + " RP" : "";
+        season.SoloTip = header.Solo is null ? "Solo/Duo rank unavailable" : "Solo/Duo · " + header.Solo.Name + (header.Solo.Rp is int srp ? " · " + srp + " RP" : "");
+        season.Peak = header.MaxFlex?.Name ?? "—";
+        season.PeakColor = header.MaxFlex?.Color ?? "#8b8d93";
+        season.PeakRp = header.MaxFlex?.Rp is int peakRp ? peakRp + " RP" : "";
+        season.PeakTip = header.MaxFlex is null ? "Lifetime peak rank and RP" : "Lifetime peak · " + header.MaxFlex.Name + (header.MaxFlex.Rp is int prp ? " · " + prp + " RP" : "");
+        season.Matches = ranked is null ? "—" : ranked.Matches.ToString();
+        season.Record = ranked is null ? "—" : ranked.Wins + " / " + ranked.Losses;
+        season.WinRate = Fmt.Wr(ranked?.Wr);
+        season.Kd = Fmt.Kd(ranked?.Kd);
+        var kpm = ranked?.Kpm ?? (ranked is { Matches: > 0 } ? Math.Round(ranked.Kills / (double)ranked.Matches, 2) : null);
+        season.Kpm = Fmt.Num(kpm);
+        season.Hs = Fmt.Wr(ranked?.Hs ?? header.Hs);
+        season.WrColor = StatTone.WinRate(season.WinRate);
+        season.KdColor = StatTone.Kd(season.Kd);
+        season.Status = season.Season + " · Ranked Flex and Solo for this account.";
+        season.Refresh();
+        Shell.Refresh();
+    }
+
     void PublishNotices()
     {
         var id = Data.SelfProfileId ?? "local";
@@ -866,12 +941,24 @@ public sealed class AppSession : IDisposable
         await _updates.CheckAsync(quiet: false);
     }
 
+    void RememberUpdateNotice()
+    {
+        if (!_updates.NoticeVisible || string.IsNullOrWhiteSpace(_updates.Latest)) return;
+        var id = Data.SelfProfileId ?? "local";
+        if (_store.AddNotice(id, DateTimeOffset.UtcNow, SeasonNotifications.UpdateNotice(_updates.Latest)))
+            PublishNotices();
+        else
+            Shell.HasUnreadNotifications = _store.UnreadNotices(id) > 0;
+        Shell.Refresh();
+    }
+
     void PublishUpdate()
     {
         Ui(() =>
         {
             Shell.UpdateNotice = _updates.Notice;
             Shell.UpdateNoticeVisible = _updates.NoticeVisible;
+            RememberUpdateNotice();
             Settings.Version = _updates.Current;
             Settings.LatestVersion = string.IsNullOrEmpty(_updates.Latest) ? "—" : _updates.Latest;
             Settings.ReleaseNotes = string.IsNullOrEmpty(_updates.Notes) ? "—" : _updates.Notes;

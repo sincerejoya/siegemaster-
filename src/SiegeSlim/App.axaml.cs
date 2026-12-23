@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using SiegeSlim.Core;
 
 namespace SiegeSlim;
 
@@ -14,6 +15,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         SkinTheme.Apply(SkinTheme.Tactical);
+        UiDesignTheme.Apply(UiDesigns.TacticalGlass);
     }
 
     public override void OnFrameworkInitializationCompleted()

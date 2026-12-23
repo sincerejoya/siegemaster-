@@ -60,32 +60,25 @@ public sealed class AppUpdates
 
     public async Task ResumeOrCheckAsync()
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(6), _token()).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
         if (_data.Preferences.UpdateApplyRequested)
         {
             await ApplyAsync().ConfigureAwait(false);
             return;
         }
-        await CheckAsync(quiet: true).ConfigureAwait(false);
+        await CheckAsync(quiet: true, force: true).ConfigureAwait(false);
     }
 
     public Task QuietCheckAsync() => CheckAsync(quiet: true);
 
-    public async Task CheckAsync(bool quiet)
+    public Task CheckAsync(bool quiet) => CheckAsync(quiet, force: !quiet);
+
+    public async Task CheckAsync(bool quiet, bool force)
     {
         if (!await _gate.WaitAsync(0).ConfigureAwait(false)) return;
         try
         {
             var prefs = _data.Preferences;
-            if (quiet && !UpdatePolicy.Due(prefs.UpdateCheckedAt, DateTimeOffset.UtcNow)) return;
+            if (quiet && !force && !UpdatePolicy.Due(prefs.UpdateCheckedAt, DateTimeOffset.UtcNow)) return;
 
             var feed = UpdatePolicy.ResolveFeed(prefs.UpdateFeedUrl, prefs.UpdateRepository, BakedRepository);
             if (feed is null)
@@ -98,8 +91,10 @@ public sealed class AppUpdates
 
             if (!OperatingSystem.IsWindows())
             {
-                Status = "Version " + Current + ". Update & restart runs in the Windows install. Feed " + feed + ".";
                 CanApply = false;
+                await DescribeRemoteAsync(feed, UpdatePolicy.Channel(prefs.UpdateChannel) == UpdatePolicy.Beta).ConfigureAwait(false);
+                Stamp();
+                SurfaceIfNewer();
                 return;
             }
 
@@ -111,13 +106,9 @@ public sealed class AppUpdates
             {
                 CanApply = false;
                 NoticeVisible = false;
-                if (quiet)
-                {
-                    Status = "Version " + Current + ". This copy was not installed by Setup.exe, so it cannot apply an update.";
-                    return;
-                }
                 await DescribeRemoteAsync(feed, channel == UpdatePolicy.Beta).ConfigureAwait(false);
                 Stamp();
+                SurfaceIfNewer();
                 return;
             }
 
@@ -322,6 +313,15 @@ public sealed class AppUpdates
         Notes = body.Length > 800 ? body[..800] : body;
         Status = "Latest " + (beta ? "beta" : "stable") + " release is " + Latest
             + ". This copy is " + Current + " and was not installed by Setup.exe, so Update & restart stays off.";
+        SurfaceIfNewer();
+    }
+
+    void SurfaceIfNewer()
+    {
+        if (!UpdatePolicy.IsNewer(Latest, Current)) return;
+        Notice = "Update " + Latest + " is available.";
+        NoticeVisible = true;
+        Status = Notice + (CanApply ? "" : " Install Setup.exe to apply it.");
     }
 
     void Stamp()

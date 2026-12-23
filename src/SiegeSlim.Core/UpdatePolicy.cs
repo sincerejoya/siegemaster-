@@ -15,6 +15,25 @@ public static class UpdatePolicy
     public static bool Due(DateTimeOffset? lastCheck, DateTimeOffset now) =>
         lastCheck is null || now - lastCheck >= QuietInterval;
 
+    /// <summary>Startup always checks, even if a quiet check ran recently.</summary>
+    public static bool StartupDue() => true;
+
+    public static bool IsNewer(string? latest, string? current)
+    {
+        if (!TryVersion(latest, out var next) || !TryVersion(current, out var now)) return false;
+        return next > now;
+    }
+
+    static bool TryVersion(string? text, out Version version)
+    {
+        version = new Version(0, 0);
+        var value = (text ?? "").Trim().TrimStart('v', 'V');
+        if (value.Length == 0) return false;
+        var cut = value.IndexOfAny(['-', '+']);
+        if (cut > 0) value = value[..cut];
+        return Version.TryParse(value, out version!);
+    }
+
     /// <summary>
     /// First non-empty value wins: an explicit feed URL, then owner/name, then the repository baked in by CI.
     /// Owner/name becomes a GitHub Releases URL. Anything else is ignored.

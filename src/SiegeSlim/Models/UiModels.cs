@@ -10,13 +10,16 @@ public sealed class ShellModel : UiObject
     public bool ExitRequested { get; set; }
     public LiveModel Live { get; } = new();
     public NotificationsModel Notifications { get; } = new();
-    public string Nav { get; set; } = "live";
-    public bool ShowLive => Nav != "notifications";
+    public SeasonStatsModel Season { get; } = new();
+    public string Nav { get; set; } = "season";
+    public bool ShowLive => Nav != "notifications" && Nav != "season";
     public bool ShowNotifications => Nav == "notifications";
+    public bool ShowSeason => Nav == "season";
     public bool HasUnreadNotifications { get; set; }
     public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowLiveCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowNotificationsCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowSeasonCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenNoticePlayerCommand { get; set; } = RelayCommand.Noop;
     public ICommand RemoveReactionCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleOverlayCommand { get; set; } = RelayCommand.Noop;
@@ -80,6 +83,8 @@ public sealed class LivePlayer
     public string Kd { get; set; } = "";
     public string Kpm { get; set; } = "";
     public string Hs { get; set; } = "";
+    public string KdColor { get; set; } = "#F8FAFC";
+    public string WrColor { get; set; } = "#F8FAFC";
     public string Atk { get; set; } = "";
     public string Def { get; set; } = "";
     public string Max { get; set; } = "";
@@ -107,9 +112,37 @@ public sealed class LivePlayer
     public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
 }
 
+public sealed class SeasonStatsModel : UiObject
+{
+    public string Status { get; set; } = "Sign in with Ubisoft to load your current season.";
+    public string Name { get; set; } = "Your account";
+    public string Season { get; set; } = "This season";
+    public string Level { get; set; } = "—";
+    public string Flex { get; set; } = "—";
+    public string FlexColor { get; set; } = "#8b8d93";
+    public string FlexTip { get; set; } = "Flex rank unavailable";
+    public string FlexRp { get; set; } = "";
+    public string Solo { get; set; } = "—";
+    public string SoloColor { get; set; } = "#8b8d93";
+    public string SoloTip { get; set; } = "Solo/Duo rank unavailable";
+    public string SoloRp { get; set; } = "";
+    public string Peak { get; set; } = "—";
+    public string PeakColor { get; set; } = "#8b8d93";
+    public string PeakTip { get; set; } = "Lifetime peak rank and RP";
+    public string PeakRp { get; set; } = "";
+    public string Matches { get; set; } = "—";
+    public string Record { get; set; } = "—";
+    public string WinRate { get; set; } = "—";
+    public string Kd { get; set; } = "—";
+    public string Kpm { get; set; } = "—";
+    public string Hs { get; set; } = "—";
+    public string WrColor { get; set; } = StatTone.Neutral;
+    public string KdColor { get; set; } = StatTone.Neutral;
+}
+
 public sealed class NotificationsModel : UiObject
 {
-    public string Status { get; set; } = "This season's RP adjustments and recent banned players.";
+    public string Status { get; set; } = "Updates, this season's RP adjustments, and recent banned players.";
     public bool Checking { get; set; }
     public string CheckLabel => Checking ? "Checking…" : "Check now";
     public bool Empty => Items.Count == 0;
@@ -152,19 +185,24 @@ public sealed class AppearanceModel : UiObject
 {
     bool _quiet;
     string _skin = "tactical";
+    string _design = UiDesigns.TacticalGlass;
     double _hue = 199;
     double _glow = 62;
     double _opacity = 100;
 
     public AppearanceModel()
     {
+        SetDesignCommand = new RelayCommand(p =>
+        {
+            _design = UiDesigns.Normalize(p as string);
+            Notify();
+        });
         SetSkinCommand = new RelayCommand(p =>
         {
             _skin = SkinTheme.Normalize(p as string);
             var defaults = SkinTheme.DefaultFor(_skin);
             _hue = defaults.Hue;
             _glow = defaults.Glow;
-            _opacity = defaults.Opacity;
             Notify();
         });
         PresetCommand = new RelayCommand(p =>
@@ -189,6 +227,17 @@ public sealed class AppearanceModel : UiObject
         set
         {
             _skin = SkinTheme.Normalize(value);
+            if (_quiet) Refresh();
+            else Notify();
+        }
+    }
+
+    public string UiDesign
+    {
+        get => _design;
+        set
+        {
+            _design = UiDesigns.Normalize(value);
             if (_quiet) Refresh();
             else Notify();
         }
@@ -225,7 +274,7 @@ public sealed class AppearanceModel : UiObject
         get => _opacity;
         set
         {
-            var next = Math.Clamp(value, 20, 100);
+            var next = UiDesigns.ClampOpacity(value);
             if (Math.Abs(next - _opacity) < 0.05) return;
             _opacity = next;
             if (_quiet) Refresh();
@@ -234,22 +283,30 @@ public sealed class AppearanceModel : UiObject
     }
 
     public string SkinName => SkinTheme.DisplayName(_skin);
+    public string DesignName => UiDesigns.DisplayName(_design);
     public string HueText => $"{_hue:0}°";
     public string GlowText => $"{_glow:0}%";
     public string OpacityText => $"{_opacity:0}%";
+    public bool DesignEsports => _design == UiDesigns.EsportsBroadcast;
+    public bool DesignStealth => _design == UiDesigns.MinimalStealth;
+    public string TeamALabel => DesignEsports ? "YOUR TEAM" : "Your team";
+    public string TeamBLabel => DesignEsports ? "ENEMY TEAM" : "Enemy team";
+    public string ArmScanLabel => DesignStealth ? "Arm scan" : "Arm next scan";
+    public ICommand SetDesignCommand { get; }
     public ICommand SetSkinCommand { get; }
     public ICommand PresetCommand { get; }
     public ICommand ResetCommand { get; }
     public Action? Changed;
 
-    public void Load(string? skin, double hue, double glow, double opacity = -1)
+    public void Load(string? skin, double hue, double glow, double opacity = -1, string? design = null)
     {
         _quiet = true;
         _skin = SkinTheme.Normalize(skin);
+        _design = UiDesigns.Normalize(design);
         var defaults = SkinTheme.DefaultFor(_skin);
         _hue = hue < 0 ? defaults.Hue : Math.Clamp(hue, 0, 360);
         _glow = glow < 0 ? defaults.Glow : Math.Clamp(glow, 0, 100);
-        _opacity = opacity < 0 ? defaults.Opacity : Math.Clamp(opacity, 20, 100);
+        _opacity = opacity < 0 ? UiDesigns.ClampOpacity(defaults.Opacity) : UiDesigns.ClampOpacity(opacity);
         _quiet = false;
         Refresh();
     }
@@ -267,7 +324,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.4";
+    public string Version { get; set; } = "0.2.5";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

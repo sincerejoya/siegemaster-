@@ -18,7 +18,7 @@
   <Border Background="{DynamicResource Skin.Root}">
     <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
       <controls:WindowCaption Title="Scoreboard" Subtitle="Alt+X toggles this window · not drawn inside the game"/>
-      <v:LiveMatchView Grid.Row="1" Margin="8" Compact="True" DataContext="{Binding Live}"/>
+      <v:LiveMatchView Grid.Row="1" Margin="{DynamicResource Design.ViewMargin}" Compact="True" DataContext="{Binding Live}"/>
     </Grid>
   </Border>
 </Window>

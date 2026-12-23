@@ -5,7 +5,7 @@
              x:Name="Root">
   <UserControl.Resources>
     <DataTemplate x:Key="TeamTable">
-      <Border Classes="card" Padding="12">
+      <Border Classes="card">
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="2.2*,1.6*,64,72,60,60,60,56,1.3*" Margin="0,0,0,6">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
@@ -57,8 +57,8 @@
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="12" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="4" Text="{Binding WinRate}" FontSize="12" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="5" Text="{Binding Kd}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding WinRate}" Foreground="{Binding WrColor, Converter={StaticResource Hex}}" FontSize="{DynamicResource Design.StatFontSize}" FontWeight="{DynamicResource Design.StatFontWeight}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Kd}" Foreground="{Binding KdColor, Converter={StaticResource Hex}}" FontSize="{DynamicResource Design.StatFontSize}" FontWeight="{DynamicResource Design.StatFontWeight}" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="6" Text="{Binding Hs}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="7" Text="{Binding Ban}" Foreground="#f05252" FontSize="12" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding MaxTip}">
@@ -73,7 +73,7 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="LightTable">
-      <Border Classes="card" Padding="12">
+      <Border Classes="card">
         <StackPanel>
           <Grid ColumnDefinitions="2*,1.4*,80,90">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
@@ -117,7 +117,7 @@
                       <TextBlock Text="{Binding Solo}" FontSize="11" Classes="muted" VerticalAlignment="Center" ToolTip.Tip="{Binding SoloTip}"/>
                     </StackPanel>
                   </StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding Kd}" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Kd}" Foreground="{Binding KdColor, Converter={StaticResource Hex}}" FontSize="{DynamicResource Design.StatFontSize}" FontWeight="{DynamicResource Design.StatFontWeight}" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="12" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
@@ -127,7 +127,7 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="MatchTable">
-      <Border Classes="card" Padding="12">
+      <Border Classes="card">
         <StackPanel>
           <Grid ColumnDefinitions="2*,1.2*,1*,60,60,60,70,70,70,70">
             <TextBlock Text="Player" Classes="muted" FontSize="11"/>
@@ -198,8 +198,8 @@
           </StackPanel>
           <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="3" Text="{Binding Matches}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="4" Text="{Binding WinRate}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="5" Text="{Binding Kd}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="4" Text="{Binding WinRate}" Foreground="{Binding WrColor, Converter={StaticResource Hex}}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="5" Text="{Binding Kd}" Foreground="{Binding KdColor, Converter={StaticResource Hex}}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="6" Text="{Binding Hs}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="7" Text="{Binding Ban}" Foreground="#f05252" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding MaxTip}">
@@ -222,8 +222,8 @@
         </StackPanel>
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}"/>
-        <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}"/>
+        <Button Classes="nav" Content="Lifetime" Command="{Binding SetStatsModeCommand}" CommandParameter="lifetime" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=lifetime}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=lifetime}" BorderBrush="{Binding StatsMode, Converter={StaticResource NavLine}, ConverterParameter=lifetime}"/>
+        <Button Classes="nav" Content="This Match" Command="{Binding SetStatsModeCommand}" CommandParameter="match" Background="{Binding StatsMode, Converter={StaticResource NavBg}, ConverterParameter=match}" Foreground="{Binding StatsMode, Converter={StaticResource NavFg}, ConverterParameter=match}" BorderBrush="{Binding StatsMode, Converter={StaticResource NavLine}, ConverterParameter=match}"/>
       </StackPanel>
     </Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -232,15 +232,25 @@
           <c:SkeletonPulse/>
           <c:SkeletonPulse/>
         </StackPanel>
-        <TextBlock Text="Your team" Classes="muted"/>
-        <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
-        <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
-        <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
+        <TextBlock Text="{Binding $parent[Window].DataContext.Appearance.TeamALabel}" Classes="teamhead"/>
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="{DynamicResource Design.TeamStripeWidth}" Background="{DynamicResource Design.TeamAStripe}" Margin="0,0,6,0"/>
+          <StackPanel Grid.Column="1">
+            <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
+            <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
+            <ContentControl Content="{Binding TeamA}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
+          </StackPanel>
+        </Grid>
         <TextBlock Text="{Binding AvgA}" Margin="0,0,0,6"/>
-        <TextBlock Text="Enemy team" Classes="muted"/>
-        <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
-        <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
-        <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
+        <TextBlock Text="{Binding $parent[Window].DataContext.Appearance.TeamBLabel}" Classes="teamhead"/>
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="{DynamicResource Design.TeamStripeWidth}" Background="{DynamicResource Design.TeamBStripe}" Margin="0,0,6,0"/>
+          <StackPanel Grid.Column="1">
+            <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource TeamTable}" IsVisible="{Binding ShowLifetime}"/>
+            <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource LightTable}" IsVisible="{Binding ShowLight}"/>
+            <ContentControl Content="{Binding TeamB}" ContentTemplate="{StaticResource MatchTable}" IsVisible="{Binding ShowMatch}"/>
+          </StackPanel>
+        </Grid>
         <TextBlock Text="{Binding AvgB}"/>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
           <TextBlock Text="Rounds" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -275,8 +285,10 @@
     </Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="6">
-        <TextBlock Text="Your team" Classes="muted" FontSize="12" FontWeight="SemiBold"/>
-        <Border Classes="card" Padding="8,6">
+        <TextBlock Text="{Binding $parent[Window].DataContext.Appearance.TeamALabel}" Classes="teamhead"/>
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="{DynamicResource Design.TeamStripeWidth}" Background="{DynamicResource Design.TeamAStripe}" Margin="0,0,6,0"/>
+        <Border Grid.Column="1" Classes="card">
           <StackPanel>
             <Grid ColumnDefinitions="1.8*,52,44,52,44,44,44,40,56" Margin="0,0,0,4">
               <TextBlock Text="Player" Classes="muted" FontSize="11" FontWeight="SemiBold"/>
@@ -292,9 +304,12 @@
             <ItemsControl ItemsSource="{Binding TeamA}" ItemTemplate="{StaticResource OverlayTable}"/>
           </StackPanel>
         </Border>
+        </Grid>
         <TextBlock Text="{Binding AvgA}" FontSize="13" FontWeight="SemiBold" Margin="2,0,0,2"/>
-        <TextBlock Text="Enemy team" Classes="muted" FontSize="12" FontWeight="SemiBold"/>
-        <Border Classes="card" Padding="8,6">
+        <TextBlock Text="{Binding $parent[Window].DataContext.Appearance.TeamBLabel}" Classes="teamhead"/>
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="{DynamicResource Design.TeamStripeWidth}" Background="{DynamicResource Design.TeamBStripe}" Margin="0,0,6,0"/>
+        <Border Grid.Column="1" Classes="card">
           <StackPanel>
             <Grid ColumnDefinitions="1.8*,52,44,52,44,44,44,40,56" Margin="0,0,0,4">
               <TextBlock Text="Player" Classes="muted" FontSize="11" FontWeight="SemiBold"/>
@@ -310,6 +325,7 @@
             <ItemsControl ItemsSource="{Binding TeamB}" ItemTemplate="{StaticResource OverlayTable}"/>
           </StackPanel>
         </Border>
+        </Grid>
         <TextBlock Text="{Binding AvgB}" FontSize="13" FontWeight="SemiBold" Margin="2,0,0,0"/>
       </StackPanel>
     </ScrollViewer>
