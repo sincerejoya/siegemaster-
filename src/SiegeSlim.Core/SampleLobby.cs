@@ -32,7 +32,7 @@ public static class SampleLobby
         var rows = new List<LiveRow>();
         for (var i = 0; i < 10; i++)
             rows.Add(RandomRow(names[i], i == 0 && you is not null, ops[i], rng));
-        var match = StatsParser.FromNames(rows, "sample", "Sample Ranked lobby. Scan a match to replace it.");
+        var match = StatsParser.FromNames(rows, "sample", LiveMatchStartup.SampleStatus);
         match.Playlist = "Ranked";
         match.Map = Maps[rng.Next(Maps.Length)];
         match.FreeForAll = false;
@@ -41,7 +41,7 @@ public static class SampleLobby
 
     static LiveRow RandomRow(string name, bool self, string op, Random rng)
     {
-        var flexRank = rng.Next(8, 38);
+        var flexRank = rng.Next(16, 41);
         var soloRank = Math.Clamp(flexRank + rng.Next(-3, 3), 1, 40);
         var maxRank = Math.Clamp(Math.Max(flexRank, soloRank) + rng.Next(0, 4), flexRank, 40);
         var flexRp = RpFor(flexRank, rng);
