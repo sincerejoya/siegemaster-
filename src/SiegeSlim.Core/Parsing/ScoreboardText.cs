@@ -223,6 +223,30 @@ public static class ScoreboardText
         return letters >= 2;
     }
 
+    /// <summary>Names that are safe to send in a namesOnPlatform batch. Placeholders such as ? are dropped.</summary>
+    public static bool IsLookupName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        var clean = name.Trim();
+        if (clean is "?" or "—" or "-" or "–") return false;
+        if (clean.Length < 3 || clean.Length > 20) return false;
+        return IsName(clean);
+    }
+
+    public static List<string> LookupNames(IEnumerable<string?> names)
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in names)
+        {
+            if (!IsLookupName(raw)) continue;
+            var clean = raw!.Trim();
+            if (!seen.Add(clean)) continue;
+            list.Add(clean);
+        }
+        return list;
+    }
+
     static List<string> Dedupe(IEnumerable<string> names)
     {
         var list = new List<string>();

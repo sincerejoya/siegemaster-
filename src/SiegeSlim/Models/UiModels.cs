@@ -12,9 +12,13 @@ public sealed class ShellModel : UiObject
     public NotificationsModel Notifications { get; } = new();
     public SeasonStatsModel Season { get; } = new();
     public string Nav { get; set; } = "season";
-    public bool ShowLive => Nav != "notifications" && Nav != "season";
-    public bool ShowNotifications => Nav == "notifications";
-    public bool ShowSeason => Nav == "season";
+    public bool IsHomeView => MainViewState.IsHome(Nav);
+    public bool IsLiveMatchView => MainViewState.IsLive(Nav);
+    public bool IsNotificationsView => MainViewState.IsNotifications(Nav);
+    public bool IsSettingsView => false;
+    public bool ShowLive => IsLiveMatchView;
+    public bool ShowNotifications => IsNotificationsView;
+    public bool ShowSeason => IsHomeView;
     public bool HasUnreadNotifications { get; set; }
     public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowLiveCommand { get; set; } = RelayCommand.Noop;
@@ -333,7 +337,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.7";
+    public string Version { get; set; } = "0.2.8";
     public string Zoom { get; set; } = "1.00";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";

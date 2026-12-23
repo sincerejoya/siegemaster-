@@ -1213,6 +1213,43 @@ sealed class RouteHandler : HttpMessageHandler
     }
 }
 
+sealed class SplitLookupHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+        if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+        {
+            var start = path.IndexOf("namesOnPlatform=", StringComparison.Ordinal) + "namesOnPlatform=".Length;
+            var end = path.IndexOf("&platformType=", StringComparison.Ordinal);
+            var joined = path[start..end];
+            if (joined.Contains(','))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("bad batch") });
+            if (joined.Equals("Alpha", StringComparison.OrdinalIgnoreCase))
+                return Json("""{"profiles":[{"profileId":"p1","userId":"u1","nameOnPlatform":"Alpha","platformType":"uplay"}]}""");
+            if (joined.Equals("Bravo", StringComparison.OrdinalIgnoreCase))
+                return Json("""{"profiles":[{"profileId":"p2","userId":"u2","nameOnPlatform":"Bravo","platformType":"uplay"}]}""");
+            return Json("""{"profiles":[]}""");
+        }
+        if (path.Contains("full_profiles", StringComparison.Ordinal))
+            return Json("""
+                {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+                  {"board_id":"ranked","full_profiles":[
+                    {"profile":{"id":"p1","rank":21,"rank_points":3035,"max_rank":21,"max_rank_points":3063,"season_id":44},"season_statistics":{"kills":10,"deaths":5,"match_outcomes":{"wins":3,"losses":1}}},
+                    {"profile":{"id":"p2","rank":18,"rank_points":2745,"max_rank":18,"max_rank_points":2745,"season_id":44},"season_statistics":{"kills":9,"deaths":8,"match_outcomes":{"wins":3,"losses":2}}}
+                  ]}
+                ]}]}
+                """);
+        return Json("{}");
+    }
+
+    static Task<HttpResponseMessage> Json(string body) =>
+        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+        });
+}
+
 public class LiveMatchFixTests
 {
     [Fact]
@@ -1589,5 +1626,168 @@ public class ScoreboardLayoutTests
         Assert.Contains("OutOf1t", variants);
         Assert.Contains("Out0fIt", variants);
         Assert.Contains("OutOfIt", variants);
+    }
+}
+
+public class Release028Tests
+{
+    [Fact]
+    public void Main_window_shows_exactly_one_view()
+    {
+        foreach (var nav in new[] { MainViewState.Home, MainViewState.Live, MainViewState.Notifications, "settings", "" })
+        {
+            Assert.Equal(nav is MainViewState.Home or MainViewState.Live or MainViewState.Notifications ? 1 : 0, MainViewState.VisibleCount(nav));
+            Assert.False(MainViewState.IsHome(nav) && MainViewState.IsLive(nav));
+            Assert.False(MainViewState.IsLive(nav) && MainViewState.IsNotifications(nav));
+            Assert.False(MainViewState.IsHome(nav) && MainViewState.IsNotifications(nav));
+        }
+        Assert.True(MainViewState.IsHome("season"));
+        Assert.True(MainViewState.IsLive("live"));
+        Assert.True(MainViewState.IsNotifications("notifications"));
+        Assert.Equal("notifications", MainViewState.ToggleNotifications("season", "live"));
+        Assert.Equal("season", MainViewState.ToggleNotifications("notifications", "season"));
+        Assert.Equal("live", MainViewState.ToggleNotifications("notifications", "live"));
+    }
+
+    [Fact]
+    public void Lookup_names_drop_placeholders_and_short_tokens()
+    {
+        var names = ScoreboardText.LookupNames(["?", "", "ab", "jumpmaster-", "FUNKY-_-EHHHH", "C007BARROTTE", "??", "no"]);
+        Assert.Equal(["jumpmaster-", "FUNKY-_-EHHHH", "C007BARROTTE"], names);
+        Assert.False(ScoreboardText.IsLookupName("?"));
+        Assert.False(ScoreboardText.IsLookupName("ab"));
+    }
+
+    [Fact]
+    public async Task Names_on_platform_never_sends_question_marks_and_keeps_valid_names()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("%3F", StringComparison.OrdinalIgnoreCase) || path.Contains("namesOnPlatform=?", StringComparison.Ordinal))
+                throw new InvalidOperationException("placeholder leaked into namesOnPlatform");
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+                return """{"profiles":[{"profileId":"p1","userId":"u1","nameOnPlatform":"Alpha","platformType":"uplay"}]}""";
+            return "{}";
+        });
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        client.Cache.Wait = (_, _) => Task.CompletedTask;
+        var session = new UbiSession { AppId = UbiClient.MainAppId, Ticket = "ticket", SessionId = "sid", Expiration = DateTimeOffset.UtcNow.AddHours(2) };
+        var found = await client.LookupNamesAsync(session, ["?", "Alpha", "x", ""], "uplay", CancellationToken.None);
+        Assert.Single(found);
+        Assert.Equal("Alpha", found[0].Name);
+        Assert.DoesNotContain(handler.Calls, call => call.Contains("%3F", StringComparison.OrdinalIgnoreCase) || call.Contains("namesOnPlatform=?", StringComparison.Ordinal));
+        Assert.Contains(handler.Calls, call => call.Contains("namesOnPlatform=Alpha", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Free_for_all_and_quick_match_keep_ranked_ranks_when_mode_boards_are_missing()
+    {
+        var boards = UbiSkillParser.FullProfiles("""
+            {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+              {"board_id":"ranked","full_profiles":[{"profile":{"id":"p1","rank":24,"rank_points":3470,"max_rank":27,"max_rank_points":3600,"season_id":44,"top_rank_position":0},
+                "season_statistics":{"kills":189,"deaths":128,"match_outcomes":{"wins":24,"losses":9,"abandons":0}}}]},
+              {"board_id":"ranked_solo","full_profiles":[{"profile":{"id":"p1","rank":21,"rank_points":3100,"max_rank":21,"max_rank_points":3100,"season_id":44},
+                "season_statistics":{"kills":40,"deaths":30,"match_outcomes":{"wins":8,"losses":4,"abandons":0}}}]}
+            ]}]}
+            """);
+        var header = UbiSkillParser.Header(new UbiProfileRef { ProfileId = "p1", Name = "jumpmaster-", PlatformType = "uplay" }, boards, 448);
+        var ffa = StatsParser.RowFromProfile(header, "jumpmaster-", false, playlist: "Free For All");
+        var quick = StatsParser.RowFromProfile(header, "jumpmaster-", false, playlist: "Quick Match");
+        Assert.Equal("448", ffa.Level);
+        Assert.Contains("Platinum", ffa.Flex);
+        Assert.Contains("3,470", ffa.Flex);
+        Assert.Contains("Platinum", ffa.Solo);
+        Assert.Contains("Emerald", ffa.MaxRank);
+        Assert.Equal("33", ffa.Matches);
+        Assert.Equal("73%", ffa.Wr);
+        Assert.Equal("1.48", ffa.Kd);
+        Assert.Equal("5.73", ffa.Kpm);
+        Assert.Equal(ffa.Flex, quick.Flex);
+        Assert.Equal(ffa.Level, quick.Level);
+        Assert.Equal(ffa.Matches, quick.Matches);
+        Assert.Equal(header.Ranked?.Kpm, header.RatesFor("Free For All")?.Kpm);
+        Assert.Equal(header.Ranked?.Kpm, header.RatesFor("Quick Match")?.Kpm);
+    }
+
+    [Fact]
+    public async Task Lobby_lookup_survives_a_placeholder_and_hydrates_a_local_profile()
+    {
+        var handler = new RouteHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.Contains("%3F", StringComparison.OrdinalIgnoreCase) || path.Contains("namesOnPlatform=?", StringComparison.Ordinal))
+                return "";
+            if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
+            {
+                if (path.Contains("jumpmaster-", StringComparison.OrdinalIgnoreCase))
+                    return """{"profiles":[{"profileId":"self1","userId":"u1","nameOnPlatform":"jumpmaster-","platformType":"uplay"}]}""";
+                return """{"profiles":[]}""";
+            }
+            if (path.Contains("profileIds=", StringComparison.Ordinal) || path.Contains("profileids=", StringComparison.Ordinal))
+                return """{"profiles":[{"profileId":"self1","userId":"u1","nameOnPlatform":"jumpmaster-","platformType":"uplay"}]}""";
+            if (path.Contains("full_profiles", StringComparison.Ordinal))
+                return """
+                    {"platform_families_full_profiles":[{"platform_family":"pc","board_ids_full_profiles":[
+                      {"board_id":"ranked","full_profiles":[{"profile":{"id":"self1","rank":24,"rank_points":3470,"max_rank":27,"max_rank_points":3600,"season_id":44,"top_rank_position":0},
+                        "season_statistics":{"kills":189,"deaths":128,"match_outcomes":{"wins":24,"losses":9,"abandons":0}}}]}
+                    ]}]}
+                    """;
+            if (path.Contains("progression", StringComparison.Ordinal) || path.Contains("level", StringComparison.OrdinalIgnoreCase))
+                return """{"level":448}""";
+            return "{}";
+        });
+        var ubi = new UbiClient(handler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        ubi.Cache.Wait = (_, _) => Task.CompletedTask;
+        var stats = new StatsCcClient(() => null, new RouteHandler(_ => "{}"));
+        stats.Cache.Spacing = TimeSpan.Zero;
+        stats.Cache.Wait = (_, _) => Task.CompletedTask;
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { UbiTicket = "ticket", UbiSessionId = "sid", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1), UbiProfileId = "self1" });
+        var db = Path.Combine(Path.GetTempPath(), "siege-ffa-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        store.SaveRoster("self1", new StoredRoster
+        {
+            MatchKey = "prev",
+            PlayedAt = DateTimeOffset.UtcNow,
+            Players = [new RosterPlayer { Name = "jumpmaster-", ProfileId = "self1", Self = true }],
+        });
+        var data = new SiegeData(stats, ubi, store, secrets, new ArenyzeClient(() => null));
+        data.SetSelf("self1");
+        var match = await data.LookupNamesAsync(
+            ["ElegantEagle", "Zyminthebig2026", "cinnakami", "?", "C007BARROTTE", "FUNKY-_-EHHHH", "ItMeKev", "vanllbat", "Bobrossnarwhal", "jumpmaster-"],
+            "ocr",
+            CancellationToken.None,
+            playlist: "Free For All");
+        Assert.DoesNotContain(handler.Calls, call => call.Contains("namesOnPlatform", StringComparison.Ordinal) && (call.Contains("%3F", StringComparison.OrdinalIgnoreCase) || call.Contains("namesOnPlatform=?", StringComparison.Ordinal)));
+        var rows = match.TeamA.Concat(match.TeamB).ToList();
+        var self = rows.First(row => row.Name == "jumpmaster-");
+        Assert.False(self.Unknown);
+        Assert.Contains("Platinum", self.Flex);
+        Assert.Equal("33", self.Matches);
+        Assert.Equal("1.48", self.Kd);
+        Assert.Equal("5.73", self.Kpm);
+        Assert.True(match.FreeForAll);
+    }
+
+    [Fact]
+    public async Task Failed_batch_lookup_retries_smaller_groups()
+    {
+        var handler = new SplitLookupHandler();
+        var ubi = new UbiClient(handler);
+        ubi.Cache.Spacing = TimeSpan.Zero;
+        ubi.Cache.Wait = (_, _) => Task.CompletedTask;
+        var stats = new StatsCcClient(() => null, new RouteHandler(_ => "{}"));
+        stats.Cache.Spacing = TimeSpan.Zero;
+        var secrets = new MemorySecretStore();
+        secrets.Save(new SecretBlob { UbiTicket = "ticket", UbiSessionId = "sid", UbiExpiration = DateTimeOffset.UtcNow.AddHours(1) });
+        var db = Path.Combine(Path.GetTempPath(), "siege-split-" + Guid.NewGuid().ToString("N") + ".db");
+        using var store = new LocalStore(db);
+        var data = new SiegeData(stats, ubi, store, secrets, new ArenyzeClient(() => null));
+        var match = await data.LookupNamesAsync(["Alpha", "Bravo"], "manual", CancellationToken.None, playlist: "Quick Match");
+        Assert.Contains(match.TeamA, row => row.Name == "Alpha" && row.Flex.Contains("Platinum") && row.Matches == "4");
+        Assert.Contains(match.TeamA, row => row.Name == "Bravo" && row.Flex.Contains("Gold") && row.Matches == "5");
     }
 }

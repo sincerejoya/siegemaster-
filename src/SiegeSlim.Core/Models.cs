@@ -125,10 +125,10 @@ public sealed class PlayerHeader
     public RateLine? RatesFor(string? playlist)
     {
         var key = (playlist ?? "").Trim().ToLowerInvariant();
-        if (key.Contains("quick") || key.Contains("casual")) return Casual ?? Ranked;
-        if (key.Contains("unranked") || key.Contains("standard")) return Unranked ?? Ranked;
-        if (key.Contains("arcade") || key.Contains("deathmatch") || key.Contains("free")) return Arcade ?? Casual ?? Ranked;
-        return Ranked;
+        if (key.Contains("quick") || key.Contains("casual")) return Casual ?? Unranked ?? Ranked;
+        if (key.Contains("unranked") || key.Contains("standard")) return Unranked ?? Casual ?? Ranked;
+        if (key.Contains("arcade") || key.Contains("deathmatch") || key.Contains("free")) return Arcade ?? Casual ?? Unranked ?? Ranked;
+        return Ranked ?? Casual ?? Unranked ?? Arcade;
     }
     public string PlatformLabel => Platform switch
     {

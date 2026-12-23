@@ -677,24 +677,26 @@ public sealed class SiegeData : ISiegeData
             try
             {
                 using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                batch.CancelAfter(TimeSpan.FromSeconds(8));
-                var queries = observed
-                    .SelectMany(ScoreboardText.OcrVariants)
-                    .Where(name => name.Length > 0 && name != "?")
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Take(40)
-                    .ToList();
-                var found = await _ubi.LookupNamesAsync(session, queries.Count > 0 ? queries : observed, platformType, batch.Token).ConfigureAwait(false);
-                var ids = found.Select(p => p.ProfileId).ToList();
-                var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, batch.Token).ConfigureAwait(false), ids);
+                batch.CancelAfter(TimeSpan.FromSeconds(20));
+                var queries = ScoreboardText.LookupNames(observed);
+                var found = await LookupProfilesRobustAsync(session, queries, platformType, batch.Token).ConfigureAwait(false);
+                var ids = found.Select(p => p.ProfileId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var boards = ids.Count == 0
+                    ? []
+                    : UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, ids, batch.Token).ConfigureAwait(false), ids);
+                var byId = new Dictionary<string, PlayerHeader>(StringComparer.OrdinalIgnoreCase);
                 foreach (var profile in found)
                 {
                     var header = UbiSkillParser.Header(profile, boards);
                     if (header.Ranked is null && boards.Count > 0)
                         header = UbiSkillParser.Header(profile, boards, 0, boards.FirstOrDefault(b => b.BoardId == "ranked")?.Hs);
                     header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards) ?? header.MaxFlex;
-                    resolved[profile.Name] = Remember(header);
+                    header = Remember(header);
+                    byId[profile.ProfileId] = header;
+                    resolved[profile.Name] = header;
                 }
+                foreach (var observedName in observed)
+                    BindObserved(observedName, found, byId, resolved);
                 await EnrichHeadersAsync(session, found, resolved, boards, ct).ConfigureAwait(false);
             }
             catch (ApiException) { /* Arenyze or local names can still fill the board */ }
@@ -799,8 +801,103 @@ public sealed class SiegeData : ISiegeData
             catch (ApiException) { /* name stays unmatched */ }
         }
         if (have && !string.IsNullOrWhiteSpace(matchedId))
+        {
+            try
+            {
+                var header = await TryHeaderAsync(matchedId, ct).ConfigureAwait(false);
+                if (header is not null)
+                    return (RowAsync(header, playlist), fuzzy);
+            }
+            catch (ApiException) { /* keep the local profile id even if stats miss */ }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* keep the local profile id */ }
             return (NamedUnknown(matchedName, matchedId), fuzzy);
+        }
         return (NamedUnknown(observed, null), false);
+    }
+
+    async Task<List<UbiProfileRef>> LookupProfilesRobustAsync(UbiSession session, IReadOnlyList<string> queries, string platformType, CancellationToken ct)
+    {
+        var found = new List<UbiProfileRef>();
+        if (queries.Count == 0) return found;
+        var platforms = new[] { platformType, "uplay", "psn", "xbl" }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        await LookupBatchOrSplitAsync(session, queries, platforms[0], found, ct).ConfigureAwait(false);
+
+        var missing = UnmatchedQueries(queries, found);
+        if (missing.Count > 0)
+        {
+            var variants = ScoreboardText.LookupNames(missing.SelectMany(ScoreboardText.OcrVariants))
+                .Where(name => !queries.Contains(name, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            if (variants.Count > 0)
+                await LookupBatchOrSplitAsync(session, variants, platforms[0], found, ct).ConfigureAwait(false);
+        }
+
+        missing = UnmatchedQueries(queries, found);
+        foreach (var platform in platforms.Skip(1))
+        {
+            if (missing.Count == 0) break;
+            await LookupBatchOrSplitAsync(session, missing, platform, found, ct).ConfigureAwait(false);
+            missing = UnmatchedQueries(queries, found);
+        }
+
+        missing = UnmatchedQueries(queries, found);
+        foreach (var name in missing)
+        {
+            foreach (var platform in platforms)
+            {
+                await LookupBatchOrSplitAsync(session, [name], platform, found, ct).ConfigureAwait(false);
+                if (UnmatchedQueries([name], found).Count == 0) break;
+                foreach (var variant in ScoreboardText.LookupNames(ScoreboardText.OcrVariants(name)))
+                {
+                    if (variant.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+                    await LookupBatchOrSplitAsync(session, [variant], platform, found, ct).ConfigureAwait(false);
+                    if (UnmatchedQueries([name], found).Count == 0) break;
+                }
+                if (UnmatchedQueries([name], found).Count == 0) break;
+            }
+        }
+        return found
+            .GroupBy(p => p.ProfileId, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+    }
+
+    async Task LookupBatchOrSplitAsync(UbiSession session, IReadOnlyList<string> names, string platform, List<UbiProfileRef> found, CancellationToken ct)
+    {
+        var clean = ScoreboardText.LookupNames(names);
+        if (clean.Count == 0) return;
+        try
+        {
+            var hits = await _ubi.LookupNamesAsync(session, clean, platform, ct).ConfigureAwait(false);
+            foreach (var hit in hits)
+            {
+                if (found.Any(p => p.ProfileId.Equals(hit.ProfileId, StringComparison.OrdinalIgnoreCase))) continue;
+                found.Add(hit);
+            }
+            return;
+        }
+        catch (ApiException)
+        {
+            if (clean.Count == 1) return;
+        }
+        var mid = Math.Max(1, clean.Count / 2);
+        await LookupBatchOrSplitAsync(session, clean.Take(mid).ToList(), platform, found, ct).ConfigureAwait(false);
+        await LookupBatchOrSplitAsync(session, clean.Skip(mid).ToList(), platform, found, ct).ConfigureAwait(false);
+    }
+
+    static List<string> UnmatchedQueries(IReadOnlyList<string> queries, IReadOnlyList<UbiProfileRef> found)
+    {
+        var known = found.Select(p => (p.Name, (string?)p.ProfileId)).ToList();
+        return queries.Where(query => !ScoreboardText.TryMatch(query, known, out _, out _, out _)).ToList();
+    }
+
+    static void BindObserved(string observed, IReadOnlyList<UbiProfileRef> found, IReadOnlyDictionary<string, PlayerHeader> byId, Dictionary<string, PlayerHeader> resolved)
+    {
+        if (resolved.ContainsKey(observed)) return;
+        var known = found.Select(p => (p.Name, (string?)p.ProfileId)).ToList();
+        if (!ScoreboardText.TryMatch(observed, known, out _, out var id, out _) || string.IsNullOrWhiteSpace(id)) return;
+        if (byId.TryGetValue(id, out var header))
+            resolved[observed] = header;
     }
 
     LiveRow RowAsync(PlayerHeader header, string? playlist = null) =>
