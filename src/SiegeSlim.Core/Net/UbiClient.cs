@@ -18,8 +18,11 @@ public sealed class UbiClient : IDisposable
     const string DataDevHost = "https://prod.datadev.ubisoft.com";
 
     readonly HttpClient _http;
+    readonly SemaphoreSlim _refreshGate = new(1, 1);
 
     public StatsCache Cache { get; }
+    public Action<UbiSession>? SessionRefreshed { get; set; }
+    public bool SessionExpired { get; private set; }
 
     public UbiClient(HttpMessageHandler? handler = null, string? cacheDirectory = null)
     {
@@ -308,6 +311,21 @@ public sealed class UbiClient : IDisposable
 
     async Task<string> SendAsync(UbiSession session, string path, CancellationToken ct)
     {
+        await EnsureFreshAsync(session, ct).ConfigureAwait(false);
+        try
+        {
+            return await SendOnceAsync(session, path, ct).ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.Status == 401)
+        {
+            if (!await TryRefreshAsync(session, ct, force: true).ConfigureAwait(false))
+                throw new ApiException("Ubisoft session expired — sign in again in Settings", 401);
+            return await SendOnceAsync(session, path, ct).ConfigureAwait(false);
+        }
+    }
+
+    async Task<string> SendOnceAsync(UbiSession session, string path, CancellationToken ct)
+    {
         using var req = new HttpRequestMessage(HttpMethod.Get, Host + path);
         Apply(req, session);
         try
@@ -324,6 +342,50 @@ public sealed class UbiClient : IDisposable
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new ApiException("Ubisoft took too long to respond.", 408);
+        }
+    }
+
+    async Task EnsureFreshAsync(UbiSession session, CancellationToken ct)
+    {
+        if (session.Expiration is DateTimeOffset expires && expires <= DateTimeOffset.UtcNow.AddMinutes(5))
+            await TryRefreshAsync(session, ct).ConfigureAwait(false);
+    }
+
+    async Task<bool> TryRefreshAsync(UbiSession session, CancellationToken ct, bool force = false)
+    {
+        if (string.IsNullOrWhiteSpace(session.RememberTicket))
+        {
+            SessionExpired = true;
+            return false;
+        }
+        var before = session.Ticket;
+        await _refreshGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!string.Equals(session.Ticket, before, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(session.Ticket))
+                return true;
+            if (!force && session.Expiration is DateTimeOffset expires && expires > DateTimeOffset.UtcNow.AddMinutes(5) && !string.IsNullOrWhiteSpace(session.Ticket))
+                return true;
+            var refreshed = await RememberAsync(session.RememberTicket, ct).ConfigureAwait(false);
+            session.Ticket = refreshed.Ticket;
+            session.SessionId = refreshed.SessionId;
+            session.Expiration = refreshed.Expiration;
+            session.RememberTicket = refreshed.RememberTicket ?? session.RememberTicket;
+            session.UserId = refreshed.UserId ?? session.UserId;
+            session.ProfileId = refreshed.ProfileId ?? session.ProfileId;
+            session.Name = refreshed.Name ?? session.Name;
+            SessionExpired = false;
+            SessionRefreshed?.Invoke(session);
+            return !string.IsNullOrWhiteSpace(session.Ticket);
+        }
+        catch (ApiException ex) when (ex.Status is 401 or 403)
+        {
+            SessionExpired = true;
+            return false;
+        }
+        finally
+        {
+            _refreshGate.Release();
         }
     }
 
@@ -475,5 +537,5 @@ public sealed class UbiSession
     public string? Email { get; set; }
     public DateTimeOffset? Expiration { get; set; }
     public bool NeedsTwoFactor => string.IsNullOrWhiteSpace(Ticket) && !string.IsNullOrWhiteSpace(TwoFactorTicket);
-    public bool IsFresh => !string.IsNullOrWhiteSpace(Ticket) && (Expiration is null || Expiration > DateTimeOffset.UtcNow.AddMinutes(2));
+    public bool IsFresh => !string.IsNullOrWhiteSpace(Ticket) && (Expiration is null || Expiration > DateTimeOffset.UtcNow.AddMinutes(5));
 }

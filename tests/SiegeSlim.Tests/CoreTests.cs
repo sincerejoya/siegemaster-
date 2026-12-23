@@ -2082,3 +2082,84 @@ public class Release0213Tests
         Assert.DoesNotContain(board.TeamA.Concat(board.TeamB), row => row.Name == "master7s");
     }
 }
+
+public class Release0214Tests
+{
+    [Fact]
+    public async Task Http_401_refreshes_the_remember_ticket_and_retries_once()
+    {
+        var profiles = 0;
+        var refreshes = 0;
+        var handler = new StatusHandler(req =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.Contains("/v3/profiles/sessions", StringComparison.Ordinal))
+            {
+                refreshes++;
+                Assert.Equal("rm_v1 t=remember-1", req.Headers.GetValues("Authorization").Single());
+                return (HttpStatusCode.OK, """{"ticket":"fresh-ticket","sessionId":"sid-2","rememberMeTicket":"remember-2","expiration":"2026-12-23T08:00:00Z","userId":"uid","nameOnPlatform":"jumpmaster-"}""");
+            }
+            profiles++;
+            if (profiles == 1) return (HttpStatusCode.Unauthorized, """{"message":"expired"}""");
+            Assert.Equal("ubi_v1 t=fresh-ticket", req.Headers.GetValues("Authorization").Single());
+            return (HttpStatusCode.OK, """{"platform_families_full_profiles":[]}""");
+        });
+        using var client = new UbiClient(handler);
+        client.Cache.Spacing = TimeSpan.Zero;
+        var session = new UbiSession
+        {
+            Ticket = "stale-ticket",
+            SessionId = "sid-1",
+            RememberTicket = "remember-1",
+            Expiration = DateTimeOffset.UtcNow.AddHours(2),
+        };
+        var boards = await client.FullProfilesAsync(session, ["p1"], CancellationToken.None);
+        Assert.Empty(boards);
+        Assert.Equal(1, refreshes);
+        Assert.Equal(2, profiles);
+        Assert.Equal("fresh-ticket", session.Ticket);
+        Assert.Equal("remember-2", session.RememberTicket);
+        Assert.False(client.SessionExpired);
+    }
+
+    [Fact]
+    public void Scoreboard_verifier_rejects_loading_screen_noise()
+    {
+        var noise = new List<OcrLine> { new("loaded", 0.40, 0.50, 0.10, 0.03) };
+        var scan = ScoreboardLayout.Read(noise);
+        Assert.False(scan.LooksLikeScoreboard);
+        Assert.Null(ScoreboardText.PlayerName("loaded"));
+        Assert.All(scan.Names, name => Assert.Equal("?", name));
+    }
+
+    [Fact]
+    public void Rank_matcher_reads_bundled_emblems_and_rejects_blank_crops()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SiegeSlim", "Assets", "ranks"));
+        var templates = new List<RankTemplate>();
+        foreach (var slug in new[] { "gold-i", "platinum-iii", "champion-i", "legend" })
+        {
+            var (rgb, width, height) = PngRgb.Read(File.ReadAllBytes(Path.Combine(root, slug + ".png")));
+            templates.Add(RankIconMatcher.Template(slug, rgb, width, height));
+        }
+        var gold = PngRgb.Read(File.ReadAllBytes(Path.Combine(root, "gold-i.png")));
+        var resized = PngRgb.Resize(gold.Rgb, gold.Width, gold.Height, 18);
+        var match = RankIconMatcher.Match(resized, 18, 18, templates);
+        Assert.NotNull(match);
+        Assert.Equal("gold-i", match!.Value.Slug);
+
+        var blank = new byte[24 * 24 * 3];
+        Assert.Null(RankIconMatcher.Match(blank, 24, 24, templates));
+    }
+}
+
+sealed class StatusHandler : HttpMessageHandler
+{
+    readonly Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> _reply;
+    public StatusHandler(Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> reply) => _reply = reply;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var (status, body) = _reply(request);
+        return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+    }
+}

@@ -18,6 +18,7 @@ public static class ScoreboardText
         "free", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th",
         "copper", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "champion",
         "flex", "solo", "duo", "kd", "kpm", "hs", "wr", "rp", "pc", "psn", "xbox",
+        "loaded", "loading", "ready", "score", "all", "opponents", "yourteam",
     };
 
     public static IReadOnlyList<string> ParsePasted(string? text)
@@ -209,7 +210,7 @@ public static class ScoreboardText
 
     public static bool IsName(string name)
     {
-        if (name.Length is < 2 or > 20) return false;
+        if (name.Length is < 3 or > 15) return false;
         if (Noise.Contains(name)) return false;
         if (name.All(char.IsDigit)) return false;
         if (double.TryParse(name, out _)) return false;
@@ -217,7 +218,7 @@ public static class ScoreboardText
         foreach (var c in name)
         {
             if (char.IsLetter(c)) letters++;
-            else if (char.IsDigit(c) || c is '.' or '_' or '-' or '[' or ']') continue;
+            else if (char.IsDigit(c) || c is '.' or '_' or '-') continue;
             else return false;
         }
         return letters >= 2;

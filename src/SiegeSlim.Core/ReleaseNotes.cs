@@ -23,6 +23,13 @@ public static class ReleaseNotes
             "Click the button beside a player to load only that player's stats.",
             "The sample lobby stays up until you scan, paste names, or a new replay arrives.",
         ],
+        ["0.2.14"] =
+        [
+            "Ubisoft sign-in refreshes itself when the session expires.",
+            "Tab scans wait for the scoreboard and ignore random screen words.",
+            "Ranked matches can read each player's rank icon from the Tab scoreboard.",
+            "If Ubisoft asks you to sign in again, Settings will say so.",
+        ],
     };
 
     public static string Normalize(string? version) =>

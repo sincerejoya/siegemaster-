@@ -10,7 +10,7 @@
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>SiegeSlim</RootNamespace>
     <AssemblyName>SiegeSlim</AssemblyName>
-    <Version>0.2.13</Version>
+    <Version>0.2.14</Version>
     <ApplicationIcon>Assets\siegemaster.ico</ApplicationIcon>
     <Product>SiegeMaster</Product>
     <AssemblyTitle>SiegeMaster</AssemblyTitle>
