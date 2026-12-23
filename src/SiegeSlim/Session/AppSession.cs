@@ -77,6 +77,7 @@ public sealed class AppSession : IDisposable
     void Wire()
     {
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
+        Shell.ShowAppearanceCommand = new RelayCommand(_ => OpenSettings("Appearance"));
         Shell.ShowLiveCommand = new RelayCommand(_ => ShowTab("live"));
         Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab(MainViewState.ToggleNotifications(Shell.Nav, _previousNav)));
         Shell.ShowSeasonCommand = new RelayCommand(_ =>

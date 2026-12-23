@@ -2451,6 +2451,7 @@ public class Release0217Tests
         Assert.Contains(notes, line => line.Contains("Copy", StringComparison.OrdinalIgnoreCase) || line.Contains("username", StringComparison.OrdinalIgnoreCase));
         var next = ReleaseNotes.For("0.2.18");
         Assert.Contains(next, line => line.Contains("404", StringComparison.Ordinal) || line.Contains("Ubisoft ID", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(next, line => line.Contains("paint bucket", StringComparison.OrdinalIgnoreCase) || line.Contains("Appearance", StringComparison.OrdinalIgnoreCase));
     }
 
     static (byte[] Rgb, int Width, int Height) SyntheticScoreboard(ScoreboardPreset preset)
