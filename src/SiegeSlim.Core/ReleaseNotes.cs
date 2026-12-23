@@ -1,0 +1,84 @@
+namespace SiegeSlim.Core;
+
+/// <summary>Short plain-English patch notes shown in the Notifications feed.</summary>
+public static class ReleaseNotes
+{
+    static readonly Dictionary<string, string[]> Notes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["0.2.11"] =
+        [
+            "Lobby names and ranks show up faster, without the old timeout banner.",
+            "Live Match logs lookup timing so problems are easier to spot.",
+            "The startup sample lobby uses Siege operator icons.",
+        ],
+        ["0.2.12"] =
+        [
+            "Live Match keeps the sample lobby on startup instead of last match history.",
+            "Sample players use real Siege operator icons.",
+        ],
+        ["0.2.13"] =
+        [
+            "Arm next scan now reads the scoreboard right away.",
+            "Your own stats load from this PC first, then refresh in the background.",
+            "Click the button beside a player to load only that player's stats.",
+            "The sample lobby stays up until you scan, paste names, or a new replay arrives.",
+        ],
+    };
+
+    public static string Normalize(string? version) =>
+        (version ?? "").Trim().TrimStart('v', 'V');
+
+    public static IReadOnlyList<string> For(string? version, string? githubNotes = null)
+    {
+        var key = Normalize(version);
+        if (Notes.TryGetValue(key, out var bullets)) return bullets;
+        var fromGitHub = Split(githubNotes);
+        return fromGitHub.Count > 0 ? fromGitHub : ["Bug fixes and small improvements."];
+    }
+
+    public static string Body(string? version, string? githubNotes = null) =>
+        string.Join("\n", For(version, githubNotes).Select(line => "• " + line));
+
+    static List<string> Split(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return [];
+        return notes.Replace("\r", "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.TrimStart('•', '-', '*', ' '))
+            .Where(line => line.Length > 0 && !line.StartsWith("Merge pull request", StringComparison.OrdinalIgnoreCase))
+            .Take(4)
+            .ToList();
+    }
+}
+
+public static class PatchNotes
+{
+    public static bool IsUpgrade(string? lastSeen, string current) =>
+        string.IsNullOrWhiteSpace(lastSeen) || UpdatePolicy.IsNewer(current, lastSeen);
+
+    public static MatchNotice Notice(string version, string? githubNotes = null)
+    {
+        var label = ReleaseNotes.Normalize(version);
+        return new MatchNotice
+        {
+            Kind = "patch",
+            Dedupe = "patch:" + label,
+            SeasonLabel = "Update",
+            Badge = "What's new",
+            Headline = "What's new in v" + label,
+            Map = ReleaseNotes.Body(label, githubNotes),
+        };
+    }
+
+    public static bool ApplyLaunch(LocalStore store, AppPreferences preferences, string profileId, string currentVersion)
+    {
+        var current = ReleaseNotes.Normalize(currentVersion);
+        if (string.IsNullOrWhiteSpace(current)) return false;
+        var added = false;
+        if (IsUpgrade(preferences.LastSeenVersion, current))
+            added = store.AddNotice(profileId, DateTimeOffset.UtcNow, Notice(current));
+        preferences.LastSeenVersion = current;
+        preferences.Save(store);
+        return added;
+    }
+}

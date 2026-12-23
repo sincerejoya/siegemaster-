@@ -190,6 +190,7 @@ public sealed class AppSession : IDisposable
         Settings.PasteText = Shell.Live.PasteText;
         ApplyLook(false);
         ShowSampleLobby();
+        ShowPatchNotes();
         Shell.Nav = "season";
         _ = LoadSeasonStatsAsync();
         Settings.UpdateTokenHint = _secrets.Load().UpdateToken is { Length: > 0 }
@@ -982,6 +983,13 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
+    void ShowPatchNotes()
+    {
+        var id = Data.SelfProfileId ?? "local";
+        PatchNotes.ApplyLaunch(_store, Data.Preferences, id, AppUpdates.AssemblyVersion);
+        PublishNotices();
+    }
+
     void PublishNotices()
     {
         var id = Data.SelfProfileId ?? "local";
@@ -1006,7 +1014,9 @@ public sealed class AppSession : IDisposable
                 PlayerName = string.IsNullOrWhiteSpace(notice.PlayerName) ? notice.Headline : notice.PlayerName,
                 CanOpenPlayer = !string.IsNullOrWhiteSpace(notice.ReputationUrl) && notice.ReputationUrl.Contains("reputation.gg", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(notice.PlayerName),
                 ReputationUrl = notice.ReputationUrl,
-                MatchLine = string.IsNullOrWhiteSpace(notice.Side)
+                MatchLine = notice.Kind is "patch" or "update"
+                    ? notice.Map
+                    : string.IsNullOrWhiteSpace(notice.Side)
                     ? (string.IsNullOrWhiteSpace(notice.Map) ? "" : notice.Map + (string.IsNullOrWhiteSpace(notice.Playlist) ? "" : " · " + notice.Playlist) + " · " + (notice.PlayedAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? row.At.ToLocalTime().ToString("MMM d, yyyy h:mm tt")))
                     : notice.Map + (string.IsNullOrWhiteSpace(notice.Playlist) ? "" : " · " + notice.Playlist) + " · " + notice.Side + " · " + (notice.PlayedAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? ""),
                 RpText = SeasonNotifications.RpText(notice.RpDelta),
@@ -1099,7 +1109,9 @@ public sealed class AppSession : IDisposable
     {
         if (!_updates.NoticeVisible || string.IsNullOrWhiteSpace(_updates.Latest)) return;
         var id = Data.SelfProfileId ?? "local";
-        if (_store.AddNotice(id, DateTimeOffset.UtcNow, SeasonNotifications.UpdateNotice(_updates.Latest)))
+        var added = _store.AddNotice(id, DateTimeOffset.UtcNow, SeasonNotifications.UpdateNotice(_updates.Latest));
+        added |= _store.AddNotice(id, DateTimeOffset.UtcNow, PatchNotes.Notice(_updates.Latest, _updates.Notes));
+        if (added)
             PublishNotices();
         else
             Shell.HasUnreadNotifications = _store.UnreadNotices(id) > 0;

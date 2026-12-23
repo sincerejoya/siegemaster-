@@ -53,6 +53,7 @@ public sealed class AppPreferences
     public bool StatsCcFallback { get; set; }
     public bool ReduceMotion { get; set; }
     public string LastBanCheckDate { get; set; } = "";
+    public string LastSeenVersion { get; set; } = "";
 
     public static AppPreferences Load(LocalStore store)
     {
