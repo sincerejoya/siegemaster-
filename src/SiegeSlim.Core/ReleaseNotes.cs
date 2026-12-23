@@ -48,6 +48,11 @@ public static class ReleaseNotes
             "Usernames are read from the name column only, without icon junk.",
             "Right-click any player row to open stats.cc, reputation.gg, or copy the username.",
         ],
+        ["0.2.18"] =
+        [
+            "Open on stats.cc now uses the player's Ubisoft ID, so the page no longer 404s.",
+            "If that ID cannot be found, SiegeMaster copies the username and opens stats.cc search.",
+        ],
     };
 
     public static string Normalize(string? version) =>

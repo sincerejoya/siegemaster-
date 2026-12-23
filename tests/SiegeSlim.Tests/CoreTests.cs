@@ -131,7 +131,8 @@ public class ReputationTests
         Assert.Equal(
             "https://stats.cc/siege/jumpmaster-/f67508fb-fd32-414e-8c8c-e1dff7b2eb92",
             StatsCcLinks.Profile("jumpmaster-", "f67508fb-fd32-414e-8c8c-e1dff7b2eb92"));
-        Assert.Equal("https://stats.cc/siege/jumpmaster-", StatsCcLinks.Profile("jumpmaster-", "  "));
+        Assert.Equal("https://stats.cc/siege", StatsCcLinks.Profile("jumpmaster-", "  "));
+        Assert.Equal("https://stats.cc/siege", StatsCcLinks.BuildStatsCcUrl("jumpmaster-", null));
         Assert.Equal("https://stats.cc/siege", StatsCcLinks.Profile("  ", null));
     }
 }
@@ -1281,7 +1282,10 @@ public class LiveMatchFixTests
         Assert.Equal("p-alpha", LiveProfileTarget.ProfileId("p-alpha", "self-profile"));
         Assert.NotEqual("self-profile", LiveProfileTarget.ProfileId("p-alpha", "self-profile"));
         Assert.Null(LiveProfileTarget.ProfileId("", "self-profile"));
-        Assert.Equal("https://stats.cc/siege/Alpha/p-alpha", PlayerLinks.Stats("Alpha", "p-alpha"));
+        Assert.Equal("https://stats.cc/siege", PlayerLinks.Stats("Alpha", "p-alpha"));
+        Assert.Equal(
+            "https://stats.cc/siege/Alpha/da282ee4-f1d0-4525-94e6-99b1cf4811ee",
+            PlayerLinks.Stats("Alpha", "da282ee4-f1d0-4525-94e6-99b1cf4811ee"));
     }
 
     [Fact]
@@ -2312,10 +2316,9 @@ public class Release0216Tests
     public async Task Unresolved_profile_falls_back_to_the_name_url()
     {
         var stats = await PlayerLinkOpen.StatsAsync("jumpmaster-", "  ", _ => Task.FromResult<string?>(null));
-        Assert.Equal("https://stats.cc/siege/jumpmaster-", stats.Url);
-        Assert.DoesNotContain("/siege/jumpmaster-/", stats.Url);
-        Assert.False(stats.Url.EndsWith("/siege/", StringComparison.Ordinal));
-        Assert.False(stats.Url.EndsWith("/siege/jumpmaster-/", StringComparison.Ordinal));
+        Assert.Equal("https://stats.cc/siege", stats.Url);
+        Assert.DoesNotContain("/siege/jumpmaster-", stats.Url);
+        Assert.NotEqual("https://stats.cc/siege/jumpmaster-", stats.Url);
         var reputation = await PlayerLinkOpen.ReputationAsync("jumpmaster-", "", _ => Task.FromResult<string?>(null));
         Assert.Equal("https://reputation.gg/", reputation.Url);
         Assert.DoesNotContain("/players/jumpmaster-/", reputation.Url);
@@ -2329,7 +2332,7 @@ public class Release0216Tests
             var path = req.RequestUri!.PathAndQuery;
             if (path.Contains("platformType=uplay", StringComparison.Ordinal)) return """{"profiles":[]}""";
             if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
-                return """{"profiles":[{"profileId":"p-xbl","userId":"u1","nameOnPlatform":"jumpmaster-","platformType":"xbl"}]}""";
+                return """{"profiles":[{"profileId":"da282ee4-f1d0-4525-94e6-99b1cf4811ee","userId":"u1","nameOnPlatform":"jumpmaster-","platformType":"xbl"}]}""";
             return "{}";
         });
         var ubi = new UbiClient(handler);
@@ -2340,7 +2343,7 @@ public class Release0216Tests
         using var store = new LocalStore(db);
         var data = new SiegeData(new StatsCcClient(() => null, new RouteHandler(_ => "{}")), ubi, store, secrets, new ArenyzeClient(() => null));
         var id = await data.ResolveProfileIdAsync("jumpmaster-", CancellationToken.None);
-        Assert.Equal("p-xbl", id);
+        Assert.Equal("da282ee4-f1d0-4525-94e6-99b1cf4811ee", id);
         Assert.Contains(handler.Calls, call => call.Contains("platformType=uplay", StringComparison.Ordinal));
         Assert.Contains(handler.Calls, call => call.Contains("platformType=xbl", StringComparison.Ordinal) || call.Contains("platformType=psn", StringComparison.Ordinal));
     }
@@ -2426,12 +2429,28 @@ public class Release0217Tests
     }
 
     [Fact]
+    public void BuildStatsCcUrl_requires_a_guid_and_never_emits_the_username_only_route()
+    {
+        const string guid = "da282ee4-f1d0-4525-94e6-99b1cf4811ee";
+        Assert.Equal("https://stats.cc/siege/jumpmaster-/" + guid, StatsCcLinks.BuildStatsCcUrl("jumpmaster-", guid));
+        foreach (var missing in new string?[] { null, "", "  ", "not-a-guid", "p-alpha", "sample-1" })
+        {
+            var url = StatsCcLinks.BuildStatsCcUrl("jumpmaster-", missing);
+            Assert.Equal("https://stats.cc/siege", url);
+            Assert.NotEqual("https://stats.cc/siege/jumpmaster-", url);
+            Assert.DoesNotContain("/siege/jumpmaster-", url);
+        }
+    }
+
+    [Fact]
     public void Patch_notes_for_0217_mention_stretched_scoreboards()
     {
         var notes = ReleaseNotes.For("0.2.17");
         Assert.Contains(notes, line => line.Contains("4:3", StringComparison.Ordinal) || line.Contains("stretched", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(notes, line => line.Contains("stats.cc", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(notes, line => line.Contains("Copy", StringComparison.OrdinalIgnoreCase) || line.Contains("username", StringComparison.OrdinalIgnoreCase));
+        var next = ReleaseNotes.For("0.2.18");
+        Assert.Contains(next, line => line.Contains("404", StringComparison.Ordinal) || line.Contains("Ubisoft ID", StringComparison.OrdinalIgnoreCase));
     }
 
     static (byte[] Rgb, int Width, int Height) SyntheticScoreboard(ScoreboardPreset preset)

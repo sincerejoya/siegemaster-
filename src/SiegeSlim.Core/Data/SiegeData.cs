@@ -810,18 +810,38 @@ public sealed class SiegeData : ISiegeData
     public async Task<string?> ResolveProfileIdAsync(string name, CancellationToken ct, string platform = "pc")
     {
         if (!ScoreboardText.IsLookupName(name)) return null;
+        var query = name.Trim();
+        foreach (var player in _store.AllPlayers())
+        {
+            if (!player.Name.Equals(query, StringComparison.OrdinalIgnoreCase)) continue;
+            if (PlayerLinks.KnownProfileId(player.ProfileId) is string cached) return cached;
+        }
         var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
-        if (session?.Ticket is null) return null;
+        if (session?.Ticket is not null)
+        {
+            try
+            {
+                var found = await LookupProfilesPhase1Async(session, [query], PlatformType(platform), ct, (_, _, _) => { }).ConfigureAwait(false);
+                var hit = found.FirstOrDefault(profile => profile.Name.Equals(query, StringComparison.OrdinalIgnoreCase))
+                    ?? found.FirstOrDefault();
+                if (PlayerLinks.KnownProfileId(hit?.ProfileId) is string ubi) return ubi;
+            }
+            catch (Exception ex)
+            {
+                LobbyLog.Line("Profile id: " + query + " " + ex.Message);
+            }
+        }
+        if (!UseStatsCc) return null;
         try
         {
-            var found = await LookupProfilesPhase1Async(session, [name.Trim()], PlatformType(platform), ct, (_, _, _) => { }).ConfigureAwait(false);
-            var hit = found.FirstOrDefault(profile => profile.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))
-                ?? found.FirstOrDefault();
-            return PlayerLinks.KnownProfileId(hit?.ProfileId);
+            var cat = await CatalogAsync(ct).ConfigureAwait(false);
+            var json = await _stats.ProfileByNameAsync("pc", query, ct).ConfigureAwait(false);
+            var header = StatsParser.Player(JsonRead.ParseObj(json), cat);
+            return PlayerLinks.KnownProfileId(header.ProfileId);
         }
         catch (Exception ex)
         {
-            LobbyLog.Line("Profile id: " + name + " " + ex.Message);
+            LobbyLog.Line("Profile id: " + query + " " + ex.Message);
             return null;
         }
     }
