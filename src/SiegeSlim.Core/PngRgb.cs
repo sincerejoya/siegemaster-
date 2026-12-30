@@ -9,6 +9,36 @@ public static class PngRgb
 
     public static (byte[] Rgb, int Width, int Height) Read(Stream stream)
     {
+        var (pixels, width, height, bpp) = Decode(stream);
+        if (bpp == 3) return (pixels, width, height);
+        var rgb = new byte[width * height * 3];
+        for (int src = 0, dst = 0; dst < rgb.Length; src += 4, dst += 3)
+        {
+            rgb[dst] = pixels[src];
+            rgb[dst + 1] = pixels[src + 1];
+            rgb[dst + 2] = pixels[src + 2];
+        }
+        return (rgb, width, height);
+    }
+
+    /// <summary>Same as <see cref="Read(Stream)"/> but keeps transparency. Opaque images get alpha 255.</summary>
+    public static (byte[] Rgba, int Width, int Height) ReadRgba(Stream stream)
+    {
+        var (pixels, width, height, bpp) = Decode(stream);
+        if (bpp == 4) return (pixels, width, height);
+        var rgba = new byte[width * height * 4];
+        for (int src = 0, dst = 0; dst < rgba.Length; src += 3, dst += 4)
+        {
+            rgba[dst] = pixels[src];
+            rgba[dst + 1] = pixels[src + 1];
+            rgba[dst + 2] = pixels[src + 2];
+            rgba[dst + 3] = 255;
+        }
+        return (rgba, width, height);
+    }
+
+    static (byte[] Pixels, int Width, int Height, int Bpp) Decode(Stream stream)
+    {
         using var reader = new BinaryReader(stream, System.Text.Encoding.ASCII, leaveOpen: true);
         var sig = reader.ReadBytes(8);
         if (sig.Length < 8 || sig[0] != 137 || sig[1] != 80) throw new InvalidDataException("Not a PNG.");
@@ -39,7 +69,7 @@ public static class PngRgb
             zlib.CopyTo(inflated);
         var raw = inflated.ToArray();
         var stride = width * bpp;
-        var rgb = new byte[width * height * 3];
+        var pixels = new byte[stride * height];
         var prev = new byte[stride];
         var offset = 0;
         for (var y = 0; y < height; y++)
@@ -49,17 +79,10 @@ public static class PngRgb
             Buffer.BlockCopy(raw, offset, row, 0, stride);
             offset += stride;
             Unfilter(filter, row, prev, bpp);
-            for (var x = 0; x < width; x++)
-            {
-                var src = x * bpp;
-                var dst = (y * width + x) * 3;
-                rgb[dst] = row[src];
-                rgb[dst + 1] = row[src + 1];
-                rgb[dst + 2] = row[src + 2];
-            }
+            Buffer.BlockCopy(row, 0, pixels, y * stride, stride);
             prev = row;
         }
-        return (rgb, width, height);
+        return (pixels, width, height, bpp);
     }
 
     public static byte[] Resize(byte[] rgb, int width, int height, int size)
@@ -110,6 +133,12 @@ public static class PngRgb
     public static byte[] CropUpscaleContrast(byte[] png, double left, double top, double right, double bottom)
     {
         var (rgb, width, height) = Read(png);
+        return CropUpscaleContrast(rgb, width, height, left, top, right, bottom);
+    }
+
+    /// <summary>Crops already decoded pixels, so reading ten rows does not decode the capture ten times.</summary>
+    public static byte[] CropUpscaleContrast(byte[] rgb, int width, int height, double left, double top, double right, double bottom)
+    {
         var x0 = Math.Clamp((int)Math.Floor(left * width), 0, Math.Max(0, width - 1));
         var y0 = Math.Clamp((int)Math.Floor(top * height), 0, Math.Max(0, height - 1));
         var x1 = Math.Clamp((int)Math.Ceiling(right * width), x0 + 1, width);

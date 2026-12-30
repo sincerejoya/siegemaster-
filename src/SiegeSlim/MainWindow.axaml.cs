@@ -21,7 +21,7 @@ public partial class MainWindow : Window
             if (DataContext is ShellModel shell && !shell.ExitRequested)
             {
                 e.Cancel = true;
-                Hide();
+                CaptureSafeWindow.Hide(this);
             }
         };
     }

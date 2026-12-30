@@ -3,9 +3,13 @@
              xmlns:c="using:SiegeSlim.Controls"
              x:Class="SiegeSlim.Controls.AppearancePanel">
   <StackPanel Spacing="12">
-    <TextBlock Text="Appearance" FontSize="18" FontWeight="SemiBold"/>
-    <TextBlock Text="Tactical Glass" Classes="muted"/>
-    <TextBlock Text="Color" Classes="muted"/>
+    <TextBlock Text="Design" Classes="h2"/>
+    <StackPanel Orientation="Horizontal">
+      <Button Classes="chip" Content="Tactical Glass" Margin="0,0,8,0" Command="{Binding SetDesignCommand}" CommandParameter="TacticalGlass" Background="{Binding UiDesign, Converter={StaticResource NavBg}, ConverterParameter=TacticalGlass}" Foreground="{Binding UiDesign, Converter={StaticResource NavFg}, ConverterParameter=TacticalGlass}"/>
+      <Button Classes="chip" Content="Esports Broadcast" Margin="0,0,8,0" Command="{Binding SetDesignCommand}" CommandParameter="EsportsBroadcast" Background="{Binding UiDesign, Converter={StaticResource NavBg}, ConverterParameter=EsportsBroadcast}" Foreground="{Binding UiDesign, Converter={StaticResource NavFg}, ConverterParameter=EsportsBroadcast}"/>
+      <Button Classes="chip" Content="Minimal Stealth" Margin="0,0,8,0" Command="{Binding SetDesignCommand}" CommandParameter="MinimalStealth" Background="{Binding UiDesign, Converter={StaticResource NavBg}, ConverterParameter=MinimalStealth}" Foreground="{Binding UiDesign, Converter={StaticResource NavFg}, ConverterParameter=MinimalStealth}"/>
+    </StackPanel>
+    <TextBlock Text="Color" Classes="h2"/>
     <WrapPanel Orientation="Horizontal">
       <Button Classes="chip" Content="Tactical Carbon" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="tactical" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=tactical}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=tactical}"/>
       <Button Classes="chip" Content="Crimson Champ" Margin="0,0,8,8" Command="{Binding SetSkinCommand}" CommandParameter="crimson" Background="{Binding Skin, Converter={StaticResource NavBg}, ConverterParameter=crimson}" Foreground="{Binding Skin, Converter={StaticResource NavFg}, ConverterParameter=crimson}"/>
@@ -35,9 +39,8 @@
       <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#E2E8F0" Command="{Binding PresetCommand}" CommandParameter="210" ToolTip.Tip="Ice"/>
       <Button Classes="chip" Content="Reset" Command="{Binding ResetCommand}" Margin="8,0,0,0"/>
     </StackPanel>
-    <TextBlock Text="Background opacity" Classes="muted"/>
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Window transparency" VerticalAlignment="Center"/>
+      <TextBlock Text="Background opacity" VerticalAlignment="Center"/>
       <TextBlock Grid.Column="1" Text="{Binding OpacityText}" Foreground="{DynamicResource Skin.Accent}"/>
     </Grid>
     <Slider Minimum="25" Maximum="100" Value="{Binding Opacity}" TickFrequency="1"/>

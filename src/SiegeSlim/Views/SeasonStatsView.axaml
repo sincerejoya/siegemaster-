@@ -2,81 +2,96 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:SiegeSlim.Controls"
              x:Class="SiegeSlim.Views.SeasonStatsView">
-  <StackPanel Spacing="12" MaxWidth="760">
-    <StackPanel Spacing="2">
-      <TextBlock Text="CURRENT SEASON STATS" Classes="teamhead"/>
-      <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" Foreground="#F4F7FB"/>
-      <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"/>
-    </StackPanel>
-    <Border Classes="card" Padding="16,14">
-      <Grid ColumnDefinitions="*,*,*">
-        <StackPanel Spacing="8">
-          <TextBlock Text="RANKED FLEX" Classes="col"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="36" ToolTip.Tip="{Binding FlexTip}"/>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding Flex}" FontWeight="SemiBold" Foreground="#F1F4F8" ToolTip.Tip="{Binding FlexTip}"/>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="10" MaxWidth="1100">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,6">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding Name}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Skin.Fg}"/>
+          <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+      <Grid ColumnDefinitions="*,*,*" Margin="-4,0">
+        <Border Grid.Column="0" Classes="card" Margin="4,0" Padding="18,16" ToolTip.Tip="{Binding FlexTip}">
+          <StackPanel Orientation="Horizontal" Spacing="18">
+            <c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="72"/>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="RANKED FLEX" Classes="col"/>
+              <TextBlock Text="{Binding Flex}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Skin.Fg}"/>
               <TextBlock Text="{Binding FlexRp}" Classes="muted"/>
             </StackPanel>
           </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="8">
-          <TextBlock Text="RANKED SOLO" Classes="col"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="36" ToolTip.Tip="{Binding SoloTip}"/>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding Solo}" FontWeight="SemiBold" Foreground="#F1F4F8" ToolTip.Tip="{Binding SoloTip}"/>
+        </Border>
+        <Border Grid.Column="1" Classes="card" Margin="4,0" Padding="18,16" ToolTip.Tip="{Binding SoloTip}">
+          <StackPanel Orientation="Horizontal" Spacing="18">
+            <c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="72"/>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="RANKED SOLO" Classes="col"/>
+              <TextBlock Text="{Binding Solo}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Skin.Fg}"/>
               <TextBlock Text="{Binding SoloRp}" Classes="muted"/>
             </StackPanel>
           </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="8">
-          <TextBlock Text="LIFETIME PEAK" Classes="col"/>
-          <StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding PeakTip}">
-            <c:RankBadge Rank="{Binding Peak}" Color="{Binding PeakColor}" EmblemSize="36"/>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding Peak}" FontWeight="SemiBold" Foreground="#F1F4F8"/>
+        </Border>
+        <Border Grid.Column="2" Classes="card" Margin="4,0" Padding="18,16" ToolTip.Tip="{Binding PeakTip}">
+          <StackPanel Orientation="Horizontal" Spacing="18">
+            <c:RankBadge Rank="{Binding Peak}" Color="{Binding PeakColor}" EmblemSize="72"/>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="LIFETIME PEAK" Classes="col"/>
+              <TextBlock Text="{Binding Peak}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Skin.Fg}"/>
               <TextBlock Text="{Binding PeakRp}" Classes="muted"/>
             </StackPanel>
           </StackPanel>
-        </StackPanel>
+        </Border>
       </Grid>
-    </Border>
-    <Border Classes="card" Padding="16,14">
-      <UniformGrid Columns="4">
-        <StackPanel Margin="0,0,12,12" Spacing="2">
-          <TextBlock Text="LEVEL" Classes="col"/>
-          <TextBlock Text="{Binding Level}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,12" Spacing="2">
-          <TextBlock Text="MATCHES" Classes="col"/>
-          <TextBlock Text="{Binding Matches}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,12" Spacing="2">
-          <TextBlock Text="W / L" Classes="col"/>
-          <TextBlock Text="{Binding Record}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,12" Spacing="2">
-          <TextBlock Text="WR" Classes="col"/>
-          <TextBlock Text="{Binding WinRate}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,0" Spacing="2">
-          <TextBlock Text="K/D" Classes="col"/>
-          <TextBlock Text="{Binding Kd}" Classes="kd" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,0" Spacing="2">
-          <TextBlock Text="KPM" Classes="col"/>
-          <TextBlock Text="{Binding Kpm}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Margin="0,0,12,0" Spacing="2">
-          <TextBlock Text="HS%" Classes="col"/>
-          <TextBlock Text="{Binding Hs}" Classes="hs" HorizontalAlignment="Left"/>
-        </StackPanel>
-        <StackPanel Spacing="2">
-          <TextBlock Text="SEASON" Classes="col"/>
-          <TextBlock Text="{Binding Season}" Classes="stat" HorizontalAlignment="Left"/>
-        </StackPanel>
+      <UniformGrid Columns="4" Margin="-4,-4">
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="K/D" Classes="col"/>
+            <TextBlock Text="{Binding Kd}" Classes="big" FontSize="24" Foreground="{Binding KdColor, Converter={StaticResource Hex}}"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="WIN RATE" Classes="col"/>
+            <TextBlock Text="{Binding WinRate}" Classes="big" FontSize="24" Foreground="{Binding WrColor, Converter={StaticResource Hex}}"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="W / L" Classes="col"/>
+            <TextBlock Text="{Binding Record}" Classes="big" FontSize="24"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="MATCHES" Classes="col"/>
+            <TextBlock Text="{Binding Matches}" Classes="big" FontSize="24"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="KPM" Classes="col"/>
+            <TextBlock Text="{Binding Kpm}" Classes="big" FontSize="24"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="HS%" Classes="col"/>
+            <TextBlock Text="{Binding Hs}" Classes="big" FontSize="24"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="LEVEL" Classes="col"/>
+            <TextBlock Text="{Binding Level}" Classes="big" FontSize="24"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Margin="4" Padding="16,13">
+          <StackPanel Spacing="3">
+            <TextBlock Text="SEASON" Classes="col"/>
+            <TextBlock Text="{Binding Season}" Classes="big" FontSize="24" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </Border>
       </UniformGrid>
-    </Border>
-  </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

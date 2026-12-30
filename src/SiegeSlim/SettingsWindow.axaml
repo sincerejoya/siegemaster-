@@ -26,17 +26,17 @@
       <ScrollViewer Grid.Column="1">
         <StackPanel>
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowAccount}">
-            <TextBlock Text="Account" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="Account" Classes="title"/>
             <TextBlock Text="{Binding AccountStatus}" TextWrapping="Wrap"/>
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Text="Ubisoft Connect" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+                <TextBlock Text="Ubisoft Connect" Classes="h2"/>
                 <TextBlock TextWrapping="Wrap" Text="Email and password first. If Ubisoft asks for a code, the 6-digit box appears after Login. The password is not saved. The session ticket refreshes on its own."/>
                 <StackPanel Spacing="10" IsVisible="{Binding ShowCredentials}">
                   <TextBox Watermark="Ubisoft email" Text="{Binding Email}"/>
                   <TextBox Watermark="Password (not saved)" PasswordChar="•" Text="{Binding Password}"/>
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="chip" Content="{Binding LoginLabel}" Command="{Binding SignInCommand}"/>
+                    <Button Classes="primary" Content="{Binding LoginLabel}" Command="{Binding SignInCommand}"/>
                     <Button Classes="chip" Content="Sign out" Command="{Binding SignOutCommand}"/>
                   </StackPanel>
                 </StackPanel>
@@ -52,7 +52,7 @@
             </Border>
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Text="Arenyze API — optional" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Accent}"/>
+                <TextBlock Text="Arenyze API — optional" Classes="h2"/>
                 <TextBlock TextWrapping="Wrap" Text="A free key covers lookups when Ubisoft is not signed in. The key stays on this PC."/>
                 <Button Classes="chip" Content="workbench.arenyze.com" Command="{Binding OpenArenyzeCommand}" HorizontalAlignment="Left"/>
                 <TextBox Watermark="Arenyze API key" PasswordChar="•" Text="{Binding ArenyzeKey}"/>
@@ -61,7 +61,7 @@
             </Border>
           </StackPanel>
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowAppearance}">
-            <TextBlock Text="Appearance" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="Appearance" Classes="title"/>
             <Border Classes="card">
               <controls:AppearancePanel DataContext="{Binding Appearance}"/>
             </Border>
@@ -85,49 +85,64 @@
             </Border>
           </StackPanel>
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowLive}">
-            <TextBlock Text="Live Match" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="Live Match" Classes="title"/>
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Text="Default platform" FontWeight="SemiBold"/>
+                <TextBlock Text="Default platform" Classes="h2"/>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <Button Classes="chip" Content="PC" Command="{Binding SetPlatformCommand}" CommandParameter="pc"/>
                   <Button Classes="chip" Content="Xbox" Command="{Binding SetPlatformCommand}" CommandParameter="xbl"/>
                   <Button Classes="chip" Content="PSN" Command="{Binding SetPlatformCommand}" CommandParameter="psn"/>
                 </StackPanel>
-                <TextBlock Text="Paste a lobby" FontWeight="SemiBold"/>
+                <TextBlock Text="Paste a lobby" Classes="h2"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding PasteText}" Watermark="Paste up to ten names"/>
                   <Button Grid.Column="1" Classes="chip" Content="Look up" Command="{Binding PasteCommand}" Margin="8,0,0,0"/>
                 </Grid>
-                <Button Classes="chip" Content="Toggle overlay" Command="{Binding ToggleOverlayCommand}" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
             <Border Classes="card">
               <StackPanel Spacing="14">
                 <ToggleSwitch Content="Auto-scan on match start" IsChecked="{Binding AutoScanOnMatch}"/>
-                <TextBlock Text="Live Match Lookup" FontWeight="SemiBold"/>
+                <TextBlock Text="Live Match Lookup" Classes="h2"/>
                 <RadioButton Content="Click to scan each player" IsChecked="{Binding ClickToScanLookup}" GroupName="LiveLookup"/>
                 <RadioButton Content="Auto-load all players" IsChecked="{Binding AutoLoadAllLookup}" GroupName="LiveLookup"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Click to scan avoids Ubisoft API rate limits. A match scan fills names immediately; use the button beside a player, or Load all, to fetch ranks and stats."/>
-                <ToggleSwitch Content="Enable the scoreboard overlay" IsChecked="{Binding ScoreboardEnabled}"/>
-                <ToggleSwitch Content="Hold the scoreboard key (off = toggle)" IsChecked="{Binding ScoreboardHold}"/>
-                <ToggleSwitch Content="Show overlay when a match starts" IsChecked="{Binding AutoShowOnMatch}"/>
-                <ToggleSwitch Content="Open overlay on game launch" IsChecked="{Binding OpenOverlayOnGameLaunch}"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Detection is passive: MatchReplay folder watch, Ubisoft presence, and a one-shot Tab OCR scan. Alt+Tab does not scan. There is no game-memory read."/>
               </StackPanel>
             </Border>
             <Border Classes="card">
+              <StackPanel Spacing="12">
+                <TextBlock Text="In-game overlay" Classes="h2"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="A see-through scoreboard that sits on top of Siege. Clicks go straight through it to the game. Siege has to be in Borderless."/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="chip" Content="Show or hide" Command="{Binding ToggleOverlayCommand}"/>
+                  <Button Classes="chip" Content="Move it" Command="{Binding MoveOverlayCommand}"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Text="Size" VerticalAlignment="Center"/>
+                  <Slider Grid.Column="1" Minimum="0.8" Maximum="1.6" Value="{Binding OverlayScale}"/>
+                  <TextBlock Grid.Row="1" Text="Background" VerticalAlignment="Center"/>
+                  <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding OverlayBackdrop}"/>
+                </Grid>
+                <ToggleSwitch Content="Use the overlay key" IsChecked="{Binding ScoreboardEnabled}"/>
+                <ToggleSwitch Content="Hold the key to show it (off = press to toggle)" IsChecked="{Binding ScoreboardHold}"/>
+                <ToggleSwitch Content="Show it when a match starts" IsChecked="{Binding AutoShowOnMatch}"/>
+                <ToggleSwitch Content="Show it when Siege opens" IsChecked="{Binding OpenOverlayOnGameLaunch}"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
               <StackPanel Spacing="8">
-                <TextBlock Text="Hotkeys" FontWeight="SemiBold"/>
+                <TextBlock Text="Hotkeys" Classes="h2"/>
                 <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/></TextBlock>
                 <Button Classes="chip" Content="Click, then press the main-window chord" Command="{Binding RecordMainCommand}" HorizontalAlignment="Left"/>
-                <TextBlock TextWrapping="Wrap"><Run Text="Scoreboard "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
-                <Button Classes="chip" Content="Click, then press the scoreboard key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
+                <TextBlock TextWrapping="Wrap"><Run Text="Overlay "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
+                <Button Classes="chip" Content="Click, then press the overlay key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
           </StackPanel>
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowUpdates}">
-            <TextBlock Text="Updates" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="Updates" Classes="title"/>
             <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
               <TextBlock Text="Current version" Classes="muted" Margin="0,0,0,6"/>
               <TextBlock Grid.Column="1" Text="{Binding Version}" Margin="0,0,0,6"/>

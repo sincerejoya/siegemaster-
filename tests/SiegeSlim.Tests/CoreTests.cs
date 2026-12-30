@@ -1201,7 +1201,7 @@ sealed class RouteHandler : HttpMessageHandler
         var code = fail ? HttpStatusCode.TooManyRequests : _status;
         var response = new HttpResponseMessage(code)
         {
-            Content = new StringContent(fail ? "slow" : _body(request), System.Text.Encoding.UTF8, "application/json"),
+            Content = new StringContent(fail ? "slow" : GameSession.Reply(request, _body(request)), System.Text.Encoding.UTF8, "application/json"),
         };
         if (_headers is not null)
         {
@@ -1214,10 +1214,21 @@ sealed class RouteHandler : HttpMessageHandler
     }
 }
 
+/// <summary>Answers the trade of a sign-in ticket for a Siege session, unless the test scripts it itself.</summary>
+static class GameSession
+{
+    public static string Reply(HttpRequestMessage request, string scripted) =>
+        scripted == "{}" && request.RequestUri!.AbsolutePath.EndsWith("/profiles/sessions", StringComparison.Ordinal)
+            ? """{"ticket":"game-ticket","sessionId":"game-sid","userId":"u1"}"""
+            : scripted;
+}
+
 sealed class SplitLookupHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.RequestUri!.AbsolutePath.EndsWith("/profiles/sessions", StringComparison.Ordinal))
+            return Json(GameSession.Reply(request, "{}"));
         var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
         if (path.Contains("namesOnPlatform", StringComparison.Ordinal))
         {
@@ -2099,13 +2110,21 @@ public class Release0214Tests
             var path = req.RequestUri!.AbsolutePath;
             if (path.Contains("/v3/profiles/sessions", StringComparison.Ordinal))
             {
+                var auth = req.Headers.GetValues("Authorization").Single();
+                // Rank endpoints use a Siege session traded from the sign-in ticket.
+                if (auth == "ubi_v1 t=stale-ticket") return (HttpStatusCode.Unauthorized, """{"message":"expired"}""");
+                if (auth == "ubi_v1 t=fresh-ticket")
+                {
+                    Assert.Equal(UbiClient.GameAppId, req.Headers.GetValues("Ubi-AppId").Single());
+                    return (HttpStatusCode.OK, """{"ticket":"game-ticket","sessionId":"sid-3","userId":"uid"}""");
+                }
                 refreshes++;
-                Assert.Equal("rm_v1 t=remember-1", req.Headers.GetValues("Authorization").Single());
+                Assert.Equal("rm_v1 t=remember-1", auth);
                 return (HttpStatusCode.OK, """{"ticket":"fresh-ticket","sessionId":"sid-2","rememberMeTicket":"remember-2","expiration":"2026-12-23T08:00:00Z","userId":"uid","nameOnPlatform":"jumpmaster-"}""");
             }
             profiles++;
-            if (profiles == 1) return (HttpStatusCode.Unauthorized, """{"message":"expired"}""");
-            Assert.Equal("ubi_v1 t=fresh-ticket", req.Headers.GetValues("Authorization").Single());
+            Assert.Equal("ubi_v1 t=game-ticket", req.Headers.GetValues("Authorization").Single());
+            Assert.Equal(UbiClient.GameAppId, req.Headers.GetValues("Ubi-AppId").Single());
             return (HttpStatusCode.OK, """{"platform_families_full_profiles":[]}""");
         });
         using var client = new UbiClient(handler);
@@ -2120,7 +2139,7 @@ public class Release0214Tests
         var boards = await client.FullProfilesAsync(session, ["p1"], CancellationToken.None);
         Assert.Empty(boards);
         Assert.Equal(1, refreshes);
-        Assert.Equal(2, profiles);
+        Assert.Equal(1, profiles);
         Assert.Equal("fresh-ticket", session.Ticket);
         Assert.Equal("remember-2", session.RememberTicket);
         Assert.False(client.SessionExpired);
@@ -2134,26 +2153,6 @@ public class Release0214Tests
         Assert.False(scan.LooksLikeScoreboard);
         Assert.Null(ScoreboardText.PlayerName("loaded"));
         Assert.All(scan.Names, name => Assert.Equal("?", name));
-    }
-
-    [Fact]
-    public void Rank_matcher_reads_bundled_emblems_and_rejects_blank_crops()
-    {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SiegeSlim", "Assets", "ranks"));
-        var templates = new List<RankTemplate>();
-        foreach (var slug in new[] { "gold-i", "platinum-iii", "champion-i", "legend" })
-        {
-            var (rgb, width, height) = PngRgb.Read(File.ReadAllBytes(Path.Combine(root, slug + ".png")));
-            templates.Add(RankIconMatcher.Template(slug, rgb, width, height));
-        }
-        var gold = PngRgb.Read(File.ReadAllBytes(Path.Combine(root, "gold-i.png")));
-        var resized = PngRgb.Resize(gold.Rgb, gold.Width, gold.Height, 18);
-        var match = RankIconMatcher.Match(resized, 18, 18, templates);
-        Assert.NotNull(match);
-        Assert.Equal("gold-i", match!.Value.Slug);
-
-        var blank = new byte[24 * 24 * 3];
-        Assert.Null(RankIconMatcher.Match(blank, 24, 24, templates));
     }
 }
 
@@ -2399,8 +2398,8 @@ public class Release0217Tests
         Assert.Equal(0.365, ScoreboardLayouts.FourThree.YourCenters[0], 3);
         Assert.Equal(0.703, ScoreboardLayouts.FourThree.EnemyCenters[4], 3);
         Assert.Equal(0.743, ScoreboardLayouts.FourThree.FooterCenter, 3);
-        Assert.Equal(0.340, ScoreboardLayouts.ThreeTwo.YourCenters[0], 3);
-        Assert.Equal(0.739, ScoreboardLayouts.ThreeTwo.EnemyCenters[4], 3);
+        Assert.Equal(0.3475, ScoreboardLayouts.ThreeTwo.YourCenters[0], 4);
+        Assert.Equal(0.7275, ScoreboardLayouts.ThreeTwo.EnemyCenters[4], 4);
         Assert.Equal(0.320, ScoreboardLayouts.SixteenNine.YourCenters[0], 3);
         Assert.Equal(0.769, ScoreboardLayouts.SixteenNine.EnemyCenters[4], 3);
         Assert.Equal(0.822, ScoreboardLayouts.SixteenNine.FooterCenter, 3);

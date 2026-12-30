@@ -215,6 +215,18 @@ public static class UbiSkillParser
         return rows;
     }
 
+    public static Dictionary<string, int> Levels(JsonObject root)
+    {
+        var levels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in JsonRead.Arr(root, "profiles") ?? [])
+        {
+            if (item is not JsonObject profile || JsonRead.Str(profile, "profileId") is not string id) continue;
+            var stat = (profile["stats"] as JsonObject)?["PClearanceLevel"] as JsonObject;
+            if (int.TryParse(JsonRead.Str(stat, "value"), out var level) && level > 0) levels[id] = level;
+        }
+        return levels;
+    }
+
     public static int Level(string json)
     {
         try

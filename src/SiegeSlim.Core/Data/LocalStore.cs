@@ -502,7 +502,12 @@ public sealed class LocalStore : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) _db.Dispose();
+        lock (_gate)
+        {
+            // Pooling keeps the file open on Windows after Dispose unless the pool is cleared too.
+            SqliteConnection.ClearPool(_db);
+            _db.Dispose();
+        }
     }
 
     readonly struct StoreLock : IDisposable

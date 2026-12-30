@@ -97,7 +97,12 @@ public static class SkinTheme
         Set(app, "Skin.Muted", Solid("#A7B1BF"));
         Set(app, "Skin.Accent", Solid(accent));
         Set(app, "Skin.AccentSoft", translucent ? Tint(soft, Math.Max(alpha, (byte)160)) : Solid(soft));
-        Set(app, "Skin.Card", translucent ? Tint(card, Math.Max(alpha, (byte)150)) : Solid(card));
+        Set(app, "Skin.Card", translucent ? Tint(card, Math.Max(alpha, (byte)205)) : Solid(card));
+        Set(app, "Skin.Menu", Solid(TintSlate("#171D29", CurrentHue, glow)));
+        Set(app, "Skin.Faint", Solid("#8590A0"));
+        Set(app, "Skin.OnAccent", Solid("#071018"));
+        foreach (var shade in new[] { "", "Dark1", "Dark2", "Dark3", "Light1", "Light2", "Light3" })
+            Set(app, "SystemAccentColor" + shade, Color.Parse(accent));
         Set(app, "Skin.CardBorder", new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)));
         Set(app, "Skin.RowLine", new SolidColorBrush(Color.FromArgb(9, 255, 255, 255)));
         Set(app, "Skin.Good", Solid("#34D399"));
@@ -113,7 +118,7 @@ public static class SkinTheme
         Set(app, "Glass.Card", new SolidColorBrush(Color.FromArgb(6, 255, 255, 255)));
         Set(app, "Glass.CardBorder", new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)));
         ApplyWindows();
-        UiDesignTheme.Apply(UiDesigns.TacticalGlass);
+        UiDesignTheme.Apply(UiDesignTheme.Current);
     }
 
     public static void ApplyWindows()
@@ -145,10 +150,9 @@ public static class SkinTheme
         UiDesignTheme.ApplyWindow(window);
     }
 
-    static void Set(Application app, string key, object brush)
+    static void Set(Application app, string key, object value)
     {
-        if (app.Resources.ContainsKey(key)) app.Resources[key] = brush;
-        else app.Resources.Add(key, brush);
+        app.Resources[key] = value;
     }
 
     static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));

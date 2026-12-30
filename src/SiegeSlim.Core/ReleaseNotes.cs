@@ -54,6 +54,17 @@ public static class ReleaseNotes
             "If that ID cannot be found, SiegeMaster copies the username and opens stats.cc search.",
             "The top bar uses a paint bucket icon for Appearance instead of a bulky overlay label.",
         ],
+        ["0.2.19"] =
+        [
+            "Look up stats works again, and tells you why if it can't find someone.",
+            "Load all gets stats for the whole lobby at once.",
+            "Tab scans find all ten players and read names much better, including on 3:2 and 4:3 screens.",
+            "Fresh new look for Live Match and your season page. Pick from three designs under the paint bucket.",
+            "New in-game overlay: see-through, stays on top, and your clicks go through to Siege. Play in Borderless to see it.",
+            "Closing SiegeMaster now clears it from OBS too.",
+            "The right-click menu no longer cuts off its text.",
+            "Rank badges are read in a new way during ranked scans. Tell us if one looks wrong.",
+        ],
     };
 
     public static string Normalize(string? version) =>

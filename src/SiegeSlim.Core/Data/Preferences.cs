@@ -9,6 +9,9 @@ public sealed class AppPreferences
     public bool OpenOverlayOnGameLaunch { get; set; }
     public bool StreamerMode { get; set; }
     public double OverlayZoom { get; set; } = 1;
+    public double OverlayBackdrop { get; set; } = 80;
+    public int? OverlayX { get; set; }
+    public int? OverlayY { get; set; }
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
     public bool ScoreboardHold { get; set; } = true;

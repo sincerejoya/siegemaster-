@@ -50,11 +50,12 @@ public sealed class LiveModel : UiObject
     public int TeamACount => TeamA.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
     public int TeamBCount => TeamB.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
     public int LobbyCount => Lobby.Count(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "?");
-    public string TeamACountLabel => TeamACount + (TeamACount == 1 ? " player" : " players");
-    public string TeamBCountLabel => TeamBCount + (TeamBCount == 1 ? " player" : " players");
-    public string LobbyCountLabel => "FREE FOR ALL · " + LobbyCount + (LobbyCount == 1 ? " player" : " players");
-    public string OverlayChip => "Overlay · Glass " + SkinTheme.CurrentOpacity.ToString("0") + "%";
-    public string AvgLobby { get; set; } = "";
+    public string TeamACountLabel => Players(TeamACount);
+    public string TeamBCountLabel => Players(TeamBCount);
+    public string LobbyCountLabel => Players(LobbyCount);
+    static string Players(int count) => count + (count == 1 ? " player" : " players");
+    public bool OverlayUnlocked { get; set; }
+    public ICommand LockOverlayCommand { get; set; } = RelayCommand.Noop;
     public string ModeBadge =>
         string.IsNullOrWhiteSpace(Playlist) && string.IsNullOrWhiteSpace(Map) ? ""
         : string.IsNullOrWhiteSpace(Map) ? Playlist
@@ -90,12 +91,33 @@ public sealed class LiveModel : UiObject
     public bool ShowLoadAll => ClickToScan && !IsSample;
     public List<LivePlayer> TeamA { get; set; } = [];
     public List<LivePlayer> TeamB { get; set; } = [];
-    public string AvgA { get; set; } = "";
-    public string AvgB { get; set; } = "";
+    public TeamAverages AverageA => new(TeamA);
+    public TeamAverages AverageB => new(TeamB);
+    public bool ShowStats => ShowLifetime;
+    public bool ShowMiddle => !FreeForAll && !ShowMatch;
     public List<RoundMarkVm> Rounds { get; set; } = [];
 }
 
-public sealed class LivePlayer
+/// <summary>Averages over the rows on screen, so they follow every player that gets looked up.</summary>
+public sealed class TeamAverages(IReadOnlyList<LivePlayer> rows)
+{
+    public string Kd => Mean(rows, row => row.Kd, "0.00");
+    public string Wr => Mean(rows, row => row.WinRate, "0", "%");
+    public string Kpm => Mean(rows, row => row.Kpm, "0.00");
+    public string Hs => Mean(rows, row => row.Hs, "0", "%");
+    public string Matches => Mean(rows, row => row.Matches, "0");
+
+    static string Mean(IReadOnlyList<LivePlayer> rows, Func<LivePlayer, string> pick, string format, string suffix = "")
+    {
+        var values = new List<double>();
+        foreach (var row in rows)
+            if (double.TryParse((pick(row) ?? "").TrimEnd('%'), System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture, out var value))
+                values.Add(value);
+        return values.Count == 0 ? "—" : values.Average().ToString(format, System.Globalization.CultureInfo.InvariantCulture) + suffix;
+    }
+}
+
+public sealed class LivePlayer : UiObject
 {
     public string Name { get; set; } = "";
     public string ProfileId { get; set; } = "";
@@ -142,8 +164,11 @@ public sealed class LivePlayer
     public bool HasNameBadge => !string.IsNullOrWhiteSpace(NameBadge);
     public bool Scanning { get; set; }
     public bool AllowScan { get; set; } = true;
-    public bool ShowScanButton => AllowScan && !string.IsNullOrWhiteSpace(Name) && Name != "?" && !Scanning;
-    public string ScanGlyph => Scanning ? "…" : "⌕";
+    public bool Loaded => Has(Level) || Has(Matches) || Has(Kd);
+    public bool ShowScanButton => AllowScan && !Loaded && !string.IsNullOrWhiteSpace(Name) && Name != "?";
+    public bool CanScan => !Scanning;
+    public string ScanLabel => Scanning ? "Loading…" : "Look up";
+    static bool Has(string? value) => !string.IsNullOrWhiteSpace(value) && value is not ("—" or "?");
 }
 
 public sealed class SeasonStatsModel : UiObject
@@ -336,7 +361,7 @@ public sealed class AppearanceModel : UiObject
     {
         _quiet = true;
         _skin = SkinTheme.Normalize(skin);
-        _design = UiDesigns.TacticalGlass;
+        _design = UiDesigns.Normalize(design);
         var defaults = SkinTheme.DefaultFor(_skin);
         _hue = hue < 0 ? defaults.Hue : Math.Clamp(hue, 0, 360);
         _glow = glow < 0 ? defaults.Glow : Math.Clamp(glow, 0, 100);
@@ -358,8 +383,7 @@ public sealed class SettingsModel : UiObject
     public string Skin { get; set; } = "tactical";
     public string SkinName { get; set; } = "Tactical Carbon";
     public AppearanceModel Appearance { get; set; } = new();
-    public string Version { get; set; } = "0.2.18";
-    public string Zoom { get; set; } = "1.00";
+    public string Version { get; set; } = "";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
     public string ScoreboardMode { get; set; } = "Hold";
@@ -408,6 +432,20 @@ public sealed class SettingsModel : UiObject
     public bool CanApplyUpdate { get; set; }
     public string UpdateStatus { get; set; } = "No feed is set. A packaged build uses the GitHub repository it was built from.";
     public Action? Edited { get; set; }
+    public Action? OverlayChanged { get; set; }
+    double _overlayScale = 1;
+    double _overlayBackdrop = 80;
+    public double OverlayScale
+    {
+        get => _overlayScale;
+        set { if (Set(ref _overlayScale, Math.Clamp(value, 0.8, 1.6))) OverlayChanged?.Invoke(); }
+    }
+    public double OverlayBackdrop
+    {
+        get => _overlayBackdrop;
+        set { if (Set(ref _overlayBackdrop, Math.Clamp(value, 0, 100))) OverlayChanged?.Invoke(); }
+    }
+    public ICommand MoveOverlayCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowSectionCommand { get; }
     public ICommand SaveAccountCommand { get; set; } = RelayCommand.Noop;
     public ICommand SaveArenyzeCommand { get; set; } = RelayCommand.Noop;

@@ -30,9 +30,7 @@ public partial class App : Application
             {
                 Program.Lock.FocusRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-                    window.Show();
-                    window.Activate();
+                    session.ShowMain();
                 });
             }
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -40,11 +38,11 @@ public partial class App : Application
             {
                 ToolTipText = "SiegeMaster",
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SiegeSlim/Assets/siegemaster.ico"))),
-                Command = new RelayCommand(_ => { window.Show(); window.Activate(); }),
+                Command = new RelayCommand(_ => session.ShowMain()),
             };
             var menu = new Avalonia.Controls.NativeMenu();
             var show = new Avalonia.Controls.NativeMenuItem("Show");
-            show.Click += (_, _) => { window.Show(); window.Activate(); };
+            show.Click += (_, _) => session.ShowMain();
             var settings = new Avalonia.Controls.NativeMenuItem("Settings");
             settings.Click += (_, _) => session.OpenSettings("Account");
             var exit = new Avalonia.Controls.NativeMenuItem("Exit");

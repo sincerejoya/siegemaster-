@@ -177,7 +177,7 @@ public static class ScoreboardText
     static int MatchLimit(string observed, string candidate)
     {
         var length = Math.Max(Normalize(observed).Length, Normalize(candidate).Length);
-        return length <= 4 ? 1 : 2;
+        return length <= 5 ? 1 : 2;
     }
 
     static int Levenshtein(string left, string right)
@@ -239,6 +239,13 @@ public static class ScoreboardText
         var swaps = new List<string>();
         foreach (var name in names)
         {
+            // A speck can look like a final dot.
+            if (name.EndsWith('.')) swaps.Add(name.TrimEnd('.'));
+            foreach (var (one, other) in new[] { ('S', '5'), ('B', '8'), ('Z', '2') })
+            {
+                if (name.Contains(one)) swaps.Add(name.Replace(one, other));
+                if (name.Contains(other)) swaps.Add(name.Replace(other, one));
+            }
             if (name.Contains('0')) swaps.Add(name.Replace('0', 'O'));
             if (name.Contains('O')) swaps.Add(name.Replace('O', '0'));
             if (name.Contains('o')) swaps.Add(name.Replace('o', '0'));

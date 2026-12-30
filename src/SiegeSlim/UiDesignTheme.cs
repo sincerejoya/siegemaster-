@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
@@ -6,19 +6,14 @@ using SiegeSlim.Core;
 
 namespace SiegeSlim;
 
+/// <summary>Shapes, team colors and weights for the three layouts. Hue and opacity come from <see cref="SkinTheme"/>.</summary>
 public static class UiDesignTheme
 {
     public static string Current { get; private set; } = UiDesigns.TacticalGlass;
-    public static bool IsGlass => true;
-    public static bool IsEsports => false;
-    public static bool IsStealth => false;
-
-    public static string Normalize(string? id) => UiDesigns.TacticalGlass;
-    public static string DisplayName(string? id) => "Tactical Glass";
 
     public static void Apply(string? id)
     {
-        Current = UiDesigns.TacticalGlass;
+        Current = UiDesigns.Normalize(id);
         var app = Application.Current;
         if (app is not null) ApplyResources(app);
         ApplyWindows();
@@ -33,40 +28,43 @@ public static class UiDesignTheme
 
     public static void ApplyWindow(Window window)
     {
-        window.Classes.Set("design-glass", true);
-        window.Classes.Set("design-esports", false);
-        window.Classes.Set("design-stealth", false);
+        window.Classes.Set("design-glass", Current == UiDesigns.TacticalGlass);
+        window.Classes.Set("design-esports", Current == UiDesigns.EsportsBroadcast);
+        window.Classes.Set("design-stealth", Current == UiDesigns.MinimalStealth);
     }
 
     static void ApplyResources(Application app)
     {
-        Set(app, "Design.CardCornerRadius", new CornerRadius(12));
-        Set(app, "Design.CardBorderThickness", new Thickness(1));
-        Set(app, "Design.CardPadding", new Thickness(0));
-        Set(app, "Design.NavCornerRadius", new CornerRadius(8));
-        Set(app, "Design.NavBorderThickness", new Thickness(1));
-        Set(app, "Design.ChipCornerRadius", new CornerRadius(8));
-        Set(app, "Design.TeamStripeWidth", 3d);
-        Set(app, "Design.StatFontSize", 14.5d);
-        Set(app, "Design.StatFontWeight", FontWeight.SemiBold);
-        Set(app, "Design.HeaderFontSize", 12.5d);
-        Set(app, "Design.HeaderFontWeight", FontWeight.Bold);
-        Set(app, "Design.HeaderLetterSpacing", 1d);
-        Set(app, "Design.RowMargin", new Thickness(0));
-        Set(app, "Design.ViewMargin", new Thickness(0));
-        Set(app, "Design.TeamGap", 8d);
-        Set(app, "Design.TeamAStripe", Solid("#5FD8FF"));
-        Set(app, "Design.TeamBStripe", Solid("#FF9A5C"));
-        Set(app, "Design.Hairline", new SolidColorBrush(Color.FromArgb(9, 255, 255, 255)));
-        Set(app, "Design.CardFill", new SolidColorBrush(Color.FromArgb(6, 255, 255, 255)));
-        Set(app, "Design.CardStroke", new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)));
+        var esports = Current == UiDesigns.EsportsBroadcast;
+        var stealth = Current == UiDesigns.MinimalStealth;
+        double radius = esports ? 0 : stealth ? 4 : 12;
+        double small = esports ? 0 : stealth ? 3 : 8;
+        app.Resources["Design.Radius"] = new CornerRadius(radius);
+        app.Resources["Design.RadiusSmall"] = new CornerRadius(small);
+        app.Resources["Design.RadiusPill"] = new CornerRadius(esports ? 0 : stealth ? 3 : 999);
+        app.Resources["Design.RadiusBlock"] = new CornerRadius(Math.Max(0, radius - 1), 0, 0, Math.Max(0, radius - 1));
+        app.Resources["Design.CardStroke"] = Brush(stealth ? "#00FFFFFF" : "#17FFFFFF");
+        app.Resources["Design.Line"] = Brush(stealth ? "#0AFFFFFF" : "#12FFFFFF");
+        app.Resources["Design.Hover"] = Brush("#0FFFFFFF");
+        app.Resources["Design.BlockWidth"] = esports ? 104d : 92d;
+        app.Resources["Design.BlockNumber"] = esports ? 38d : stealth ? 26d : 32d;
+        app.Resources["Design.NumberWeight"] = esports ? FontWeight.Black : stealth ? FontWeight.SemiBold : FontWeight.Bold;
+        Team(app, "A", esports ? ("#2E6BFF", "#1746C8") : ("#2F6FED", "#1B4BB4"), "#6EA8FF", stealth);
+        Team(app, "B", esports ? ("#FF6A1F", "#D1440A") : ("#E8692C", "#B34414"), "#FF9C66", stealth);
     }
 
-    static void Set(Application app, string key, object value)
+    static void Team(Application app, string key, (string Top, string Bottom) block, string text, bool stealth)
     {
-        if (app.Resources.ContainsKey(key)) app.Resources[key] = value;
-        else app.Resources.Add(key, value);
+        app.Resources["Team." + key + ".Block"] = stealth ? Brush("#0AFFFFFF") : new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Color.Parse(block.Top), 0), new GradientStop(Color.Parse(block.Bottom), 1) },
+        };
+        app.Resources["Team." + key + ".BlockText"] = Brush(stealth ? text : "#FFFFFF");
+        app.Resources["Team." + key + ".BlockLabel"] = Brush(stealth ? "#8B95A3" : "#D9FFFFFF");
+        app.Resources["Team." + key + ".Text"] = Brush(text);
     }
 
-    static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
+    static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
 }

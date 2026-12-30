@@ -27,7 +27,7 @@ public sealed class ScoreboardPreset
     }
 
     public (double Left, double Top, double Right, double Bottom) HeaderBand =>
-        (0.28, HeaderTop, 0.72, HeaderBottom);
+        (0.262, HeaderTop, 0.72, HeaderBottom);
 }
 
 /// <summary>
@@ -63,16 +63,16 @@ public static class ScoreboardLayouts
         Name = "3:2",
         HeaderTop = 0.205,
         HeaderBottom = 0.285,
-        YourTop = 0.320,
-        YourBottom = 0.528,
-        EnemyTop = 0.552,
-        EnemyBottom = 0.760,
-        FooterTop = 0.770,
-        FooterBottom = 0.805,
-        FooterCenter = 0.785,
-        Step = 0.0418,
-        YourCenters = [0.340, 0.382, 0.424, 0.465, 0.507],
-        EnemyCenters = [0.572, 0.614, 0.656, 0.697, 0.739],
+        YourTop = 0.325,
+        YourBottom = 0.527,
+        EnemyTop = 0.548,
+        EnemyBottom = 0.748,
+        FooterTop = 0.755,
+        FooterBottom = 0.790,
+        FooterCenter = 0.7705,
+        Step = 0.0399,
+        YourCenters = [0.3475, 0.3873, 0.4272, 0.4671, 0.5070],
+        EnemyCenters = [0.5681, 0.6080, 0.6478, 0.6877, 0.7275],
     };
 
     public static readonly ScoreboardPreset FourThree = new()
@@ -136,6 +136,53 @@ public static class ScoreboardLayouts
             best = preset;
         }
         return best;
+    }
+
+    /// <summary>
+    /// Siege shrinks the whole scoreboard around one height as the aspect ratio narrows, so the rows of any
+    /// layout are the 16:9 rows scaled around it. Finds the scale that lands on the names that were read.
+    /// Keeps the preset when too few names line up to be sure.
+    /// </summary>
+    public static ScoreboardPreset Refine(ScoreboardPreset preset, IReadOnlyList<OcrLine> lines)
+    {
+        const double anchor = 0.503;
+        const double close = 0.004;
+        var ys = lines.Where(line => line.X < NameRight && line.X + line.Width > NameLeft && line.CenterY > 0.29 && line.CenterY < 0.80)
+            .Select(line => line.CenterY).ToList();
+        int Hits(double[] centers) => centers.Count(center => ys.Any(y => Math.Abs(y - center) <= close));
+        double Off(double[] centers) => centers.Sum(center => ys.Count == 0 ? close : Math.Min(close, ys.Min(y => Math.Abs(y - center))));
+        var bestCenters = preset.Centers;
+        var hits = Hits(bestCenters);
+        var off = Off(bestCenters);
+        var bestScale = 0.0;
+        for (var scale = 0.70; scale <= 1.02; scale += 0.0025)
+        {
+            var centers = SixteenNine.Centers.Select(y => anchor + scale * (y - anchor)).ToArray();
+            var h = Hits(centers);
+            var o = Off(centers);
+            // Move off a measured preset only for a clearly better fit.
+            if (h < 5 || o >= off - (bestScale == 0 ? close : 0)) continue;
+            (bestCenters, hits, off, bestScale) = (centers, h, o, scale);
+        }
+        if (bestScale == 0) return preset;
+        double At(double y) => anchor + bestScale * (y - anchor);
+        var wide = SixteenNine;
+        return new ScoreboardPreset
+        {
+            Name = preset.Name,
+            HeaderTop = At(wide.HeaderTop),
+            HeaderBottom = At(wide.HeaderBottom),
+            YourTop = At(wide.YourTop),
+            YourBottom = At(wide.YourBottom),
+            EnemyTop = At(wide.EnemyTop),
+            EnemyBottom = At(wide.EnemyBottom),
+            FooterTop = At(wide.FooterTop),
+            FooterBottom = At(wide.FooterBottom),
+            FooterCenter = At(wide.FooterCenter),
+            Step = wide.Step * bestScale,
+            YourCenters = bestCenters[..5],
+            EnemyCenters = bestCenters[5..],
+        };
     }
 
     public static double[] BrightProfile(byte[] rgb, int width, int height)

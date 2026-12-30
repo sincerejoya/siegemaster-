@@ -245,21 +245,18 @@ public static class ScoreboardLayout
         else if (!string.IsNullOrWhiteSpace(mode)) playlist = "Quick Match";
 
         var map = "";
-        foreach (var token in blob.Split([' ', '\n', '\t', '|', '·', '-', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        // Whole lines first, so "CLUB HOUSE" is not taken for House.
+        foreach (var line in lines)
+        {
+            if (MapThumbnails.Key(line) is null) continue;
+            map = PrettyMap(line);
+            break;
+        }
+        if (string.IsNullOrWhiteSpace(map)) foreach (var token in blob.Split([' ', '\n', '\t', '|', '·', '-', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (MapThumbnails.Key(token) is not null)
             {
                 map = PrettyMap(token);
-                break;
-            }
-        }
-        if (string.IsNullOrWhiteSpace(map))
-        {
-            foreach (var line in lines)
-            {
-                var key = MapThumbnails.Key(line);
-                if (key is null) continue;
-                map = PrettyMap(line);
                 break;
             }
         }

@@ -16,11 +16,16 @@ public partial class RankBadge : UserControl
     public static readonly StyledProperty<double> EmblemSizeProperty =
         AvaloniaProperty.Register<RankBadge, double>(nameof(EmblemSize), 26);
 
-    static readonly Dictionary<string, Bitmap?> Emblems = new(StringComparer.OrdinalIgnoreCase);
+    public static readonly StyledProperty<bool> ShowPlaceProperty =
+        AvaloniaProperty.Register<RankBadge, bool>(nameof(ShowPlace), true);
+
+    static readonly Dictionary<string, IImage?> Emblems = new(StringComparer.OrdinalIgnoreCase);
 
     public string? Rank { get => GetValue(RankProperty); set => SetValue(RankProperty, value); }
     public string? Color { get => GetValue(ColorProperty); set => SetValue(ColorProperty, value); }
     public double EmblemSize { get => GetValue(EmblemSizeProperty); set => SetValue(EmblemSizeProperty, value); }
+
+    public bool ShowPlace { get => GetValue(ShowPlaceProperty); set => SetValue(ShowPlaceProperty, value); }
 
     public RankBadge()
     {
@@ -31,7 +36,7 @@ public partial class RankBadge : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == RankProperty || change.Property == ColorProperty || change.Property == EmblemSizeProperty)
+        if (change.Property == RankProperty || change.Property == ColorProperty || change.Property == EmblemSizeProperty || change.Property == ShowPlaceProperty)
             Update();
     }
 
@@ -44,7 +49,9 @@ public partial class RankBadge : UserControl
         Icon.Stretch = Stretch.Uniform;
         var mark = RankEmblems.Parse(Rank);
         Icon.Source = Emblem(mark.File);
-        if (mark.Place is int place)
+        // Players with no rank stay quiet so the real ranks stand out.
+        Icon.Opacity = mark.File == "unranked" ? 0.4 : 1;
+        if (ShowPlace && mark.Place is int place)
         {
             Pill.IsVisible = true;
             PlaceText.Text = "#" + place;
@@ -55,15 +62,19 @@ public partial class RankBadge : UserControl
         }
     }
 
-    static Bitmap? Emblem(string file)
+    static IImage? Emblem(string file)
     {
         if (Emblems.TryGetValue(file, out var cached)) return cached;
-        Bitmap? loaded = null;
+        IImage? loaded = null;
         var uri = new Uri("avares://SiegeSlim/Assets/ranks/" + file + ".png");
         if (AssetLoader.Exists(uri))
         {
             using var stream = AssetLoader.Open(uri);
-            loaded = new Bitmap(stream);
+            var bitmap = new Bitmap(stream);
+            // The art sits in a 500 px square with wide empty sides. Trim them so the emblem fills its cell.
+            loaded = bitmap.PixelSize == new PixelSize(500, 500)
+                ? new CroppedBitmap(bitmap, new PixelRect(70, 16, 360, 468))
+                : bitmap;
         }
         Emblems[file] = loaded;
         return loaded;

@@ -24,7 +24,6 @@ public sealed class AppSession : IDisposable
     readonly CancellationTokenSource _life = new();
     Timer? _presence;
     Timer? _updateTimer;
-    bool _overlayHeld;
     Window? _settings;
     CancellationTokenSource? _lobbyCts;
     int _lobbyGen;
@@ -47,6 +46,7 @@ public sealed class AppSession : IDisposable
         _tabs.Changed += () => Ui(PublishScan);
         _tabs.ReplayReady += path => Ui(() => _ = LoadReplayAsync(path));
         Overlay = new OverlayWindow { DataContext = Shell };
+        Overlay.Moved += SaveOverlaySpot;
         LobbyLog.Write = AppLog.Write;
         Wire();
         LoadSettings();
@@ -151,6 +151,9 @@ public sealed class AppSession : IDisposable
             _ = PasteAsync();
         });
         Settings.ToggleOverlayCommand = Shell.ToggleOverlayCommand;
+        Settings.OverlayChanged = () => Overlay.SetLook(Settings.OverlayScale, Settings.OverlayBackdrop / 100);
+        Settings.MoveOverlayCommand = new RelayCommand(_ => SetOverlayUnlocked(true));
+        Shell.Live.LockOverlayCommand = new RelayCommand(_ => SetOverlayUnlocked(false));
         Settings.OpenArenyzeCommand = new RelayCommand(_ => OpenArenyze());
         Settings.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Settings.CheckUpdateCommand = new RelayCommand(_ => _ = CheckUpdateAsync());
@@ -168,7 +171,8 @@ public sealed class AppSession : IDisposable
     public void LoadSettings()
     {
         var p = Data.Preferences;
-        Settings.Zoom = p.OverlayZoom.ToString("0.00");
+        Settings.OverlayScale = p.OverlayZoom;
+        Settings.OverlayBackdrop = p.OverlayBackdrop;
         Settings.MainHotkey = p.MainHotkey;
         Settings.ScoreboardHotkey = p.ScoreboardHotkey;
         Settings.ScoreboardHold = p.ScoreboardHold;
@@ -184,7 +188,7 @@ public sealed class AppSession : IDisposable
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
         var opacity = p.SkinOpacity < 0 || p.SkinOpacity >= 99.5 ? SkinTheme.GlassOpacity : p.SkinOpacity;
-        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, opacity, UiDesigns.TacticalGlass);
+        Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, opacity, p.UiDesign);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Settings.LiveLookupMode = LiveLookup.Normalize(p.LiveLookupMode);
         Shell.Live.ClickToScan = !LiveLookup.AutoLoadAll(p.LiveLookupMode);
@@ -217,8 +221,8 @@ public sealed class AppSession : IDisposable
     void SaveSettings()
     {
         var p = Data.Preferences;
-        if (double.TryParse(Settings.Zoom, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var zoom))
-            p.OverlayZoom = Math.Clamp(zoom, 0.8, 1.6);
+        p.OverlayZoom = Settings.OverlayScale;
+        p.OverlayBackdrop = Settings.OverlayBackdrop;
         p.MainHotkey = Settings.MainHotkey;
         p.ScoreboardHotkey = Settings.ScoreboardHotkey;
         p.ScoreboardHold = Settings.ScoreboardHold;
@@ -265,7 +269,7 @@ public sealed class AppSession : IDisposable
         _hotkeys.Apply(p);
         _watch.Apply(p.OpenOverlayOnGameLaunch);
         StartupRegistration.Apply(p.StartWithWindows);
-        Overlay.Opacity = Math.Clamp(Data.OverlayOpacity, 0.55, 1);
+        Overlay.SetLook(p.OverlayZoom, p.OverlayBackdrop / 100);
         _scan.SetAutoScan(p.AutoScanOnMatch);
         PublishScan();
         var wantPresence = p.AutoShowOnMatch || p.AutoScanOnMatch;
@@ -311,6 +315,17 @@ public sealed class AppSession : IDisposable
             catch (OperationCanceledException) { return; }
             scan = await ReadScoreboardAsync();
         }
+        else if (scan.LooksLikeScoreboard && ScoreboardLayout.NeedsRowFallback(scan) && _tabs.TabHeld)
+        {
+            // Somebody is missing. Look once more while the scoreboard is still up and keep the fuller one.
+            try { await Task.Delay(150, _life.Token); }
+            catch (OperationCanceledException) { return; }
+            if (_tabs.TabHeld)
+            {
+                var again = await ReadScoreboardAsync();
+                if (again.Names.Count(name => name is not ("?" or "")) > scan.Names.Count(name => name is not ("?" or ""))) scan = again;
+            }
+        }
         var read = scan.Names.Count(name => name is not ("?" or ""));
         AppLog.Write("OCR read " + read + " names");
         if (!scan.LooksLikeScoreboard)
@@ -336,7 +351,7 @@ public sealed class AppSession : IDisposable
         PublishScan();
     }
 
-    async Task<ScoreboardScan> ReadRowsAsync(byte[] png, ScoreboardPreset preset, ScoreboardScan scan, CancellationToken ct, bool overwrite)
+    async Task<ScoreboardScan> ReadRowsAsync(byte[] rgb, int width, int height, ScoreboardPreset preset, ScoreboardScan scan, CancellationToken ct, bool overwrite)
     {
         var slots = overwrite ? Enumerable.Range(0, 10) : ScoreboardLayout.MissingSlots(scan.Names);
         foreach (var slot in slots)
@@ -345,9 +360,11 @@ public sealed class AppSession : IDisposable
             try
             {
                 var band = ScoreboardLayout.RowBand(slot, preset);
-                var crop = PngRgb.CropUpscaleContrast(png, band.Left, band.Top, band.Right, band.Bottom);
+                var crop = PngRgb.CropUpscaleContrast(rgb, width, height, band.Left, band.Top, band.Right, band.Bottom);
                 var text = await _ocr.ReadAsync(crop, ct);
-                var name = ScoreboardText.PlayerName(text);
+                var texts = new List<string> { text };
+                foreach (var sheet in NameGlyphs.Sheets(rgb, width, height, preset, slot)) texts.Add(await _ocr.ReadAsync(sheet, ct));
+                var name = NameGlyphs.Vote(texts, rgb, width, height, preset, slot);
                 if (name is null)
                 {
                     foreach (var line in text.Split('\n'))
@@ -388,18 +405,29 @@ public sealed class AppSession : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return new ScoreboardScan();
         byte[]? png;
+        // The overlay sits on top of the game, so clear it out of the picture first.
+        var covered = CaptureSafeWindow.IsShown(Overlay);
+        if (covered)
+        {
+            Overlay.Opacity = 0;
+            await Task.Delay(60);
+        }
         try { png = DesktopCapture.CaptureScoreboardPng(); }
         catch (Exception ex)
         {
             AppLog.Write("Capture: " + ex.Message);
             return new ScoreboardScan();
         }
+        finally
+        {
+            if (covered) Overlay.Opacity = 1;
+        }
         if (png is null) return new ScoreboardScan();
         try
         {
             var (rgb, width, height) = PngRgb.Read(png);
             var lines = await _ocr.ReadLinesAsync(png, _life.Token);
-            var preset = ScoreboardLayouts.Detect(rgb, width, height, lines);
+            var preset = ScoreboardLayouts.Refine(ScoreboardLayouts.Detect(rgb, width, height, lines), lines);
             ScoreboardScan scan;
             if (lines.Count > 0)
                 scan = ScoreboardLayout.Read(lines, preset);
@@ -407,8 +435,10 @@ public sealed class AppSession : IDisposable
                 scan = ScoreboardLayout.ReadText(await _ocr.ReadAsync(png, _life.Token));
             if (!scan.FreeForAll)
             {
+                var hits = await Task.Run(() => RankScan.Read(rgb, width, height, preset), _life.Token);
+                AppLog.Write("Ranks read " + hits.Count(hit => hit is not null) + " of 10");
                 var headerBand = preset.HeaderBand;
-                var headerCrop = PngRgb.CropUpscaleContrast(png, headerBand.Left, headerBand.Top, headerBand.Right, headerBand.Bottom);
+                var headerCrop = PngRgb.CropUpscaleContrast(rgb, width, height, headerBand.Left, headerBand.Top, headerBand.Right, headerBand.Bottom);
                 var headerText = await _ocr.ReadAsync(headerCrop, _life.Token);
                 var (mode, map, playlist) = ScoreboardLayout.ParseHeader(headerText.Split('\n'));
                 scan = new ScoreboardScan
@@ -419,15 +449,15 @@ public sealed class AppSession : IDisposable
                     Playlist = string.IsNullOrWhiteSpace(playlist) ? scan.Playlist : playlist,
                     FreeForAll = scan.FreeForAll,
                     LooksLikeScoreboard = scan.LooksLikeScoreboard,
-                    Ranks = scan.Ranks,
+                    Ranks = hits.Select(hit => hit?.Slug).ToArray(),
                     Layout = preset.Name,
                 };
-                scan = await ReadRowsAsync(png, preset, scan, _life.Token, overwrite: true);
+                scan = await ReadRowsAsync(ScannedRanks.HideEmblems(rgb, width, height, preset, hits), width, height, preset, scan, _life.Token, overwrite: true);
             }
             var named = scan.Names.Count(name => name is not ("?" or ""));
             AppLog.Write("Layout: " + preset.Name);
             AppLog.Write("OCR read " + named + " names");
-            return RankScan.Attach(png, lines, scan, preset);
+            return scan;
         }
         catch (Exception ex)
         {
@@ -489,8 +519,6 @@ public sealed class AppSession : IDisposable
         Shell.Live.IsSample = false;
         Shell.Live.Map = "";
         Shell.Live.HasMap = false;
-        Shell.Live.AvgA = "";
-        Shell.Live.AvgB = "";
         Shell.Live.Rounds = [];
         Shell.Live.StatsMode = "lifetime";
         Shell.Live.Status = "Loading lobby stats…";
@@ -523,8 +551,6 @@ public sealed class AppSession : IDisposable
         Shell.Live.TeamB = [];
         Shell.Live.Map = "";
         Shell.Live.HasMap = false;
-        Shell.Live.AvgA = "";
-        Shell.Live.AvgB = "";
         Shell.Live.Rounds = [];
         Shell.Live.StatsMode = "lifetime";
         Shell.Live.Status = "New match detected. Press Tab to scan the lobby.";
@@ -587,10 +613,12 @@ public sealed class AppSession : IDisposable
             match = await Data.LookupNamesAsync(names, source, budget.Token, Shell.Live.Platform, playlist ?? Shell.Live.Playlist, lookupAll);
             if (!lookupAll)
                 match.StatusText = "Lobby names loaded. Click the scan button beside a player to load their stats.";
+            else
+                match.StatusText = LobbyStatus.Describe(match, Data.StatsNotice);
             if (!string.IsNullOrWhiteSpace(map)) match.Map = map;
             if (!string.IsNullOrWhiteSpace(playlist)) match.Playlist = playlist;
             match.FreeForAll = Shell.Live.FreeForAll;
-            ApplyScannedRanks(match, scannedRanks);
+            ApplyScannedRanks(match, names, scannedRanks);
             if (gen != _lobbyGen) return;
             UiMap.ApplyLive(Shell.Live, match);
             Shell.Live.IsSample = false;
@@ -632,17 +660,17 @@ public sealed class AppSession : IDisposable
             _ = EnrichLobbyInBackground(match, playlist ?? Shell.Live.Playlist, gen, ct);
     }
 
-    static void ApplyScannedRanks(LiveMatch match, IReadOnlyList<string?>? ranks)
+    static void ApplyScannedRanks(LiveMatch match, IReadOnlyList<string> names, IReadOnlyList<string?>? ranks)
     {
         if (ranks is null || ranks.Count == 0) return;
-        Apply(match.TeamA, ranks, 0);
-        Apply(match.TeamB, ranks, match.FreeForAll ? 0 : 5);
+        Apply(match.TeamA, ScannedRanks.ForTeam(names, ranks, 0));
+        Apply(match.TeamB, ScannedRanks.ForTeam(names, ranks, 1));
 
-        static void Apply(List<LiveRow> rows, IReadOnlyList<string?> ranks, int offset)
+        static void Apply(List<LiveRow> rows, IReadOnlyList<string?> ranks)
         {
             for (var i = 0; i < rows.Count; i++)
             {
-                var slug = offset + i < ranks.Count ? ranks[offset + i] : null;
+                var slug = i < ranks.Count ? ranks[i] : null;
                 if (string.IsNullOrWhiteSpace(slug)) continue;
                 var row = rows[i];
                 if (!string.IsNullOrWhiteSpace(row.Flex) && row.Flex is not ("?" or "—" or "")) continue;
@@ -691,8 +719,11 @@ public sealed class AppSession : IDisposable
 
     async Task LoadAllPlayersAsync()
     {
-        var names = Shell.Live.TeamA.Concat(Shell.Live.TeamB).Select(row => row.Name).Where(name => !string.IsNullOrWhiteSpace(name) && name != "?").ToList();
-        if (names.Count == 0) return;
+        // Pad your team to five, or a missing name would push an enemy onto it.
+        var your = Shell.Live.TeamA.Select(row => row.Name);
+        if (!Shell.Live.FreeForAll && Shell.Live.TeamA.Count < 5) your = your.Concat(Enumerable.Repeat("?", 5 - Shell.Live.TeamA.Count));
+        var names = your.Concat(Shell.Live.TeamB.Select(row => row.Name)).ToList();
+        if (names.All(name => string.IsNullOrWhiteSpace(name) || name == "?")) return;
         AppLog.Write("Scan triggered (load all)");
         var previous = Data.Preferences.LiveLookupMode;
         Data.Preferences.LiveLookupMode = LiveLookup.Auto;
@@ -703,23 +734,32 @@ public sealed class AppSession : IDisposable
     async Task ScanPlayerAsync(LivePlayer? player)
     {
         if (player is null || string.IsNullOrWhiteSpace(player.Name) || player.Name == "?" || Shell.Live.IsSample) return;
+        if (player.Scanning) return;
         player.Scanning = true;
-        Shell.Live.Refresh();
+        player.Refresh();
         AppLog.Write("Player scan: " + player.Name);
         try
         {
             var row = await Data.LookupPlayerAsync(player.Name, player.ProfileId, Shell.Live.Playlist, _life.Token, Shell.Live.Platform);
-            var next = UiMap.Row(row);
-            ReplaceLivePlayer(player, next);
+            if (row.Unknown)
+            {
+                // Keep the row, including a rank read from the scoreboard, and say what went wrong.
+                Shell.Live.Status = Data.LookupProblem ?? "No stats found for " + player.Name + ".";
+                return;
+            }
+            ReplaceLivePlayer(player, UiMap.Row(row));
+            Shell.Live.Status = "Loaded " + row.Name + ".";
             StampLive();
         }
         catch (Exception ex)
         {
             AppLog.Write("Player scan: " + ex.Message);
+            Shell.Live.Status = Friendly(ex);
         }
         finally
         {
             player.Scanning = false;
+            player.Refresh();
             Shell.Live.Refresh();
         }
     }
@@ -1360,30 +1400,61 @@ public sealed class AppSession : IDisposable
     public void ToggleMain()
     {
         if (Main is null) return;
-        if (Main.IsVisible) Main.Hide();
-        else { Main.Show(); Main.Activate(); }
+        if (CaptureSafeWindow.IsShown(Main)) CaptureSafeWindow.Hide(Main);
+        else ShowMain();
+    }
+
+    public void ShowMain()
+    {
+        if (Main is null) return;
+        CaptureSafeWindow.Show(Main);
+        if (Main.WindowState == WindowState.Minimized) Main.WindowState = WindowState.Normal;
+        Main.Activate();
     }
 
     public void ToggleOverlay()
     {
-        if (Overlay.IsVisible) Overlay.Hide();
+        if (CaptureSafeWindow.IsShown(Overlay)) HideOverlay();
         else ShowOverlay();
     }
 
     void HoldOverlay(bool down)
     {
-        _overlayHeld = down;
         if (down) ShowOverlay();
-        else if (!Data.Preferences.ScoreboardHold || !_overlayHeld) Overlay.Hide();
+        else if (!Shell.Live.OverlayUnlocked) HideOverlay();
     }
 
     void ShowOverlay()
     {
         Overlay.Topmost = true;
-        Overlay.ShowActivated = false;
-        if (!Overlay.IsVisible) Overlay.Show();
+        var p = Data.Preferences;
+        Overlay.Place(p.OverlayX, p.OverlayY);
+        CaptureSafeWindow.Show(Overlay);
     }
 
+    void HideOverlay()
+    {
+        if (Shell.Live.OverlayUnlocked) SetOverlayUnlocked(false);
+        CaptureSafeWindow.Hide(Overlay);
+    }
+
+    /// <summary>Unlocked, the overlay takes clicks so it can be dragged. Locked, every click goes to the game.</summary>
+    void SetOverlayUnlocked(bool unlocked)
+    {
+        Shell.Live.OverlayUnlocked = unlocked;
+        Overlay.SetClickThrough(!unlocked);
+        if (unlocked) ShowOverlay();
+        else SaveOverlaySpot();
+        Shell.Live.Refresh();
+    }
+
+    void SaveOverlaySpot()
+    {
+        if (!CaptureSafeWindow.IsShown(Overlay)) return;
+        Data.Preferences.OverlayX = Overlay.Position.X;
+        Data.Preferences.OverlayY = Overlay.Position.Y;
+        Data.SavePreferences();
+    }
     public void OpenSettings(string? section = null)
     {
         if (!string.IsNullOrEmpty(section))

@@ -61,6 +61,8 @@ jobs:
           $repo = "https://github.com/sincerejoya/siegemaster-"
           & $vpk download github --repoUrl $repo --channel $channel --token $env:VPK_TOKEN
           if ($LASTEXITCODE -ne 0) { Write-Host "No earlier release on $channel. This pack is a full installer." }
+          # Checkout drops the message of an annotated tag, and that message holds the patch notes.
+          git fetch --force origin "refs/tags/v${version}:refs/tags/v${version}"
           $notes = git tag -l --format="%(contents)" "v$version"
           if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "SiegeMaster $version" }
           Set-Content -Path notes.md -Value $notes

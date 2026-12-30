@@ -1,9 +1,8 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="SiegeSlim.Controls.PlayerLinkMenu"
-             Width="216">
-  <StackPanel Spacing="4">
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+             x:Class="SiegeSlim.Controls.PlayerLinkMenu">
+  <StackPanel Spacing="2">
+    <StackPanel Orientation="Horizontal">
       <Button x:Name="Toxic" Classes="react" Content="🤬" Tag="toxic" ToolTip.Tip="Toxic" Click="ToggleReact"/>
       <Button x:Name="Annoying" Classes="react" Content="🤡" Tag="annoying" ToolTip.Tip="Annoying" Click="ToggleReact"/>
       <Button x:Name="Sucks" Classes="react" Content="💩" Tag="sucks" ToolTip.Tip="Sucks" Click="ToggleReact"/>
@@ -13,20 +12,10 @@
       <Button x:Name="Baiter" Classes="react" Content="😴" Tag="baiter" ToolTip.Tip="Baiter" Click="ToggleReact"/>
       <Button x:Name="Earrape" Classes="react" Content="🔊" Tag="earrape" ToolTip.Tip="Ear-rape" Click="ToggleReact"/>
     </StackPanel>
-    <Border Height="1" Margin="2,4" Background="#14FFFFFF"/>
-    <Button Classes="accountrow" Click="OpenStats" IsEnabled="{Binding CanOpenStats}">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="Open on stats.cc" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Text="↗" Foreground="#9AA5B3" VerticalAlignment="Center"/>
-      </Grid>
-    </Button>
-    <Button Classes="accountrow" Click="OpenReputation" IsEnabled="{Binding CanOpenStats}">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="Open on reputation.gg" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Text="↗" Foreground="#9AA5B3" VerticalAlignment="Center"/>
-      </Grid>
-    </Button>
-    <Button Classes="accountrow" Content="Copy username" IsEnabled="{Binding CanOpenStats}" Click="CopyName"/>
-    <Button x:Name="Clear" Classes="accountrow" Content="Clear reactions" Click="ClearReact" IsVisible="False"/>
+    <Border Height="1" Margin="4" Background="#1AFFFFFF"/>
+    <Button Classes="menurow" Content="Open on stats.cc" Click="OpenStats" IsEnabled="{Binding CanOpenStats}"/>
+    <Button Classes="menurow" Content="Open on reputation.gg" Click="OpenReputation" IsEnabled="{Binding CanOpenStats}"/>
+    <Button Classes="menurow" Content="Copy username" Click="CopyName" IsEnabled="{Binding CanOpenStats}"/>
+    <Button x:Name="Clear" Classes="menurow" Content="Clear reactions" Click="ClearReact" IsVisible="False"/>
   </StackPanel>
 </UserControl>

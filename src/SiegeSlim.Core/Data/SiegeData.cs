@@ -32,6 +32,8 @@ public interface ISiegeData
     Task<LeaderboardPage> LeaderboardAsync(string boardId, string stat, string platform, int page, CancellationToken ct);
     Task<Distribution> DistributionAsync(string? season, string platform, string? playlist, CancellationToken ct);
     bool UbisoftSessionExpired { get; }
+    /// <summary>Why the last player lookup found nothing, in plain words. Null after a success.</summary>
+    string? LookupProblem { get; }
     Task<LiveMatch?> LatestMatchAsync(string profileId, CancellationToken ct);
     Task<LiveMatch?> MatchAsync(string matchId, CancellationToken ct);
     Task<LiveMatch> LookupNamesAsync(IReadOnlyList<string> names, string source, CancellationToken ct, string platform = "pc", string? playlist = null, bool lookupPlayers = true);
@@ -73,7 +75,11 @@ public sealed class SiegeData : ISiegeData
     UbiSession _session = new();
     string? _pendingTwoFactor;
     GameCatalog? _catalog;
-    readonly Dictionary<string, PlayerHeader> _headers = new(StringComparer.OrdinalIgnoreCase);
+    // Several lookups finish at once, so this must be safe to write from more than one thread.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayerHeader> _headers = new(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim _sessionGate = new(1, 1);
+
+    public string? LookupProblem { get; private set; }
 
     public SiegeData(StatsCcClient stats, UbiClient ubi, LocalStore store, ISecretStore secrets, ArenyzeClient? areny = null)
     {
@@ -382,7 +388,7 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<PlayerHeader> RefreshHeaderAsync(string profileId, CancellationToken ct)
     {
-        _headers.Remove(profileId);
+        _headers.TryRemove(profileId, out _);
         return await LoadHeaderAsync(profileId, ct).ConfigureAwait(false);
     }
 
@@ -848,8 +854,15 @@ public sealed class SiegeData : ISiegeData
 
     public async Task<LiveRow> LookupPlayerAsync(string name, string? profileId, string? playlist, CancellationToken ct, string platform = "pc")
     {
+        LookupProblem = null;
         var session = await EnsureSessionAsync(ct).ConfigureAwait(false);
-        if (session?.Ticket is null) return NamedUnknown(name, profileId);
+        if (session?.Ticket is null)
+        {
+            LookupProblem = !HasUbisoftSession ? "Sign in with Ubisoft in Settings to load player stats."
+                : UbisoftSessionExpired ? "Ubisoft session expired — sign in again in Settings"
+                : "Could not reach Ubisoft. Try again in a moment.";
+            return NamedUnknown(name, profileId);
+        }
         var platformType = PlatformType(platform);
         try
         {
@@ -863,10 +876,15 @@ public sealed class SiegeData : ISiegeData
                 found = await LookupProfilesPhase1Async(session, [name], platformType, ct, (_, _, _) => { }).ConfigureAwait(false);
             }
             var profile = found.FirstOrDefault();
-            if (profile is null) return NamedUnknown(name, profileId);
+            if (profile is null)
+            {
+                LookupProblem = "No Ubisoft account found for " + name + ". The scan may have misread the name.";
+                return NamedUnknown(name, profileId);
+            }
             var boards = UbiSkillParser.WithProfileIds(await _ubi.FullProfilesAsync(session, [profile.ProfileId], ct).ConfigureAwait(false), [profile.ProfileId]);
             var header = UbiSkillParser.Header(profile, boards);
             header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards) ?? header.MaxFlex;
+            header.Level = await _ubi.LevelSafeAsync(session, profile.ProfileId, ct).ConfigureAwait(false);
             header = Remember(header);
             LobbyLog.Line("Player lookup: " + name + " ok");
             return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
@@ -874,6 +892,7 @@ public sealed class SiegeData : ISiegeData
         catch (Exception ex)
         {
             LobbyLog.Line("Player lookup: " + name + " " + ex.Message);
+            LookupProblem = ex is ApiException ? ex.Message : "Could not load " + name + ". Try again in a moment.";
             return NamedUnknown(name, profileId);
         }
     }
@@ -895,78 +914,69 @@ public sealed class SiegeData : ISiegeData
         var rows = match.TeamA.Concat(match.TeamB).Where(row => !string.IsNullOrWhiteSpace(row.ProfileId) && row.Name != "?").ToList();
         if (rows.Count == 0) return;
         var started = DateTime.UtcNow;
-        using var gate = new SemaphoreSlim(6);
-        var tasks = rows.Select(async row =>
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(12));
+        var ids = rows.Select(row => row.ProfileId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        try
         {
-            await gate.WaitAsync(ct).ConfigureAwait(false);
-            try
+            // One request covers the whole lobby. Asking per player is what gets an account slowed down.
+            Dictionary<string, int> levels = new(StringComparer.OrdinalIgnoreCase);
+            try { levels = await _ubi.LevelsAsync(session, ids, wait.Token).ConfigureAwait(false); }
+            catch (ApiException ex) { LobbyLog.Line("Lobby lookup: levels HTTP " + ex.Status); }
+            var archived = await _ubi.ArchivedSafeAsync(session, ids, wait.Token).ConfigureAwait(false);
+            foreach (var row in rows)
             {
-                using var one = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                one.CancelAfter(TimeSpan.FromSeconds(5));
-                if (!_headers.TryGetValue(row.ProfileId!, out var header)) return;
-                try
-                {
-                    var level = await _ubi.LevelSafeAsync(session, row.ProfileId!, one.Token).ConfigureAwait(false);
-                    if (level > 0) header.Level = level;
-                }
-                catch (Exception) { /* keep the phase 1 row */ }
-                try
-                {
-                    var hs = await _ubi.SummarySafeAsync(session, row.ProfileId!, header.Platform, one.Token).ConfigureAwait(false);
-                    if (hs is not null) header.Hs = hs;
-                }
-                catch (Exception) { /* keep the phase 1 row */ }
-                try
-                {
-                    var bans = await LookupBansAsync(row.ProfileId!, one.Token).ConfigureAwait(false);
-                    if (bans is not null)
-                    {
-                        header = new PlayerHeader
-                        {
-                            ProfileId = header.ProfileId,
-                            UserId = header.UserId,
-                            Username = header.Username,
-                            Platform = header.Platform,
-                            Level = header.Level,
-                            Hidden = header.Hidden,
-                            AvatarUrl = header.AvatarUrl,
-                            LastPlayed = header.LastPlayed,
-                            Bans = bans,
-                            Flex = header.Flex,
-                            Solo = header.Solo,
-                            MaxFlex = header.MaxFlex,
-                            MaxSolo = header.MaxSolo,
-                            SeasonId = header.SeasonId,
-                            SeasonLabel = header.SeasonLabel,
-                            Hs = header.Hs,
-                            Ranked = header.Ranked,
-                            RankedSolo = header.RankedSolo,
-                            Casual = header.Casual,
-                            Unranked = header.Unranked,
-                            Arcade = header.Arcade,
-                        };
-                    }
-                }
-                catch (Exception) { /* keep the phase 1 row */ }
-                try
-                {
-                    using var archiveWait = CancellationTokenSource.CreateLinkedTokenSource(one.Token);
-                    archiveWait.CancelAfter(TimeSpan.FromSeconds(5));
-                    var archived = await _ubi.ArchivedSafeAsync(session, [row.ProfileId!], archiveWait.Token).ConfigureAwait(false);
-                    var peak = UbiSkillParser.LifetimePeak(row.ProfileId!, header.Platform == "pc" ? "pc" : "console", [], archived);
-                    if (peak is not null) header.MaxFlex = peak;
-                }
-                catch (Exception) { /* keep current-season peak */ }
-                Remember(header);
-                var next = CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
-                ReplaceRow(match, next);
+                if (!_headers.TryGetValue(row.ProfileId!, out var header)) continue;
+                if (levels.GetValueOrDefault(row.ProfileId!) is > 0 and var level) header.Level = level;
+                var peak = UbiSkillParser.LifetimePeak(row.ProfileId!, header.Platform == "pc" ? "pc" : "console", [], archived);
+                if (peak is not null) header.MaxFlex = peak;
+                Publish(row, header);
+            }
+            updated(match);
+            foreach (var row in rows)
+            {
+                if (!_headers.TryGetValue(row.ProfileId!, out var header)) continue;
+                var hs = await _ubi.SummarySafeAsync(session, row.ProfileId!, header.Platform, wait.Token).ConfigureAwait(false);
+                var bans = await LookupBansAsync(row.ProfileId!, wait.Token).ConfigureAwait(false);
+                if (hs is null && bans is null) continue;
+                if (hs is not null) header.Hs = hs;
+                if (bans is not null) header = WithBans(header, bans);
+                Publish(row, header);
                 updated(match);
             }
-            catch (OperationCanceledException) { /* one slow player must not stall the lobby */ }
-            finally { gate.Release(); }
-        });
-        try { await Task.WhenAll(tasks).ConfigureAwait(false); }
-        catch (OperationCanceledException) { /* phase 2 never surfaces a lobby timeout */ }
+        }
+        catch (OperationCanceledException) { /* the ranks already shown stay */ }
+
+        void Publish(LiveRow row, PlayerHeader header)
+        {
+            Remember(header);
+            ReplaceRow(match, CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId));
+        }
+
+        static PlayerHeader WithBans(PlayerHeader header, BanInfo bans) => new()
+        {
+            ProfileId = header.ProfileId,
+            UserId = header.UserId,
+            Username = header.Username,
+            Platform = header.Platform,
+            Level = header.Level,
+            Hidden = header.Hidden,
+            AvatarUrl = header.AvatarUrl,
+            LastPlayed = header.LastPlayed,
+            Bans = bans,
+            Flex = header.Flex,
+            Solo = header.Solo,
+            MaxFlex = header.MaxFlex,
+            MaxSolo = header.MaxSolo,
+            SeasonId = header.SeasonId,
+            SeasonLabel = header.SeasonLabel,
+            Hs = header.Hs,
+            Ranked = header.Ranked,
+            RankedSolo = header.RankedSolo,
+            Casual = header.Casual,
+            Unranked = header.Unranked,
+            Arcade = header.Arcade,
+        };
         LobbyLog.Line("Lobby lookup: phase2_done (" + (int)(DateTime.UtcNow - started).TotalMilliseconds + "ms)");
     }
 
@@ -1419,8 +1429,11 @@ public sealed class SiegeData : ISiegeData
     {
         if (_session.IsFresh) return _session;
         if (string.IsNullOrEmpty(_session.RememberTicket)) return _session.Ticket is null ? null : _session;
+        // Startup asks from several places at once. Renew once and let the others reuse it.
+        await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (_session.IsFresh) return _session;
             var refreshed = await _ubi.RememberAsync(_session.RememberTicket, ct).ConfigureAwait(false);
             refreshed.Email = _session.Email;
             Adopt(refreshed);
@@ -1428,17 +1441,23 @@ public sealed class SiegeData : ISiegeData
         }
         catch (ApiException ex) when (ex.Status is 401 or 403)
         {
+            _ubi.MarkExpired();
             return null;
         }
         catch (ApiException)
         {
             return null;
         }
+        finally
+        {
+            _sessionGate.Release();
+        }
     }
 
     void Adopt(UbiSession session)
     {
         _session = session;
+        _ubi.MarkSignedIn();
         var blob = _secrets.Load();
         blob.UbiTicket = session.Ticket;
         blob.UbiSessionId = session.SessionId;

@@ -405,6 +405,8 @@ public static class StartupRegistration
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
             if (key is null) return;
+            // A test copy run from another folder must not replace the installed app's entry.
+            if (!File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "Update.exe"))) return;
             if (!enabled) key.DeleteValue(Name, false);
             else key.SetValue(Name, "\"" + Environment.ProcessPath + "\"");
         }

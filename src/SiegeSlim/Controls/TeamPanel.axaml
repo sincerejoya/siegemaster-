@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:SiegeSlim.Controls"
+             x:Class="SiegeSlim.Controls.TeamPanel"
+             x:Name="Root">
+  <UserControl.Styles>
+    <Style Selector="Panel.rank"><Setter Property="Width" Value="58"/></Style>
+    <Style Selector="Panel.cell"><Setter Property="Width" Value="62"/></Style>
+    <Style Selector="Panel.max"><Setter Property="Width" Value="92"/></Style>
+  </UserControl.Styles>
+  <Border Classes="card flush">
+    <Grid ColumnDefinitions="Auto,*">
+      <Border Background="{Binding BlockBrush, ElementName=Root}" Width="{DynamicResource Design.BlockWidth}" CornerRadius="{DynamicResource Design.RadiusBlock}">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="1">
+          <TextBlock Text="{Binding Label, ElementName=Root}" FontSize="11.5" FontWeight="Bold" LetterSpacing="1" Foreground="{Binding BlockLabelBrush, ElementName=Root}" HorizontalAlignment="Center"/>
+          <TextBlock Text="{Binding Averages.Kd, ElementName=Root}" FontSize="{DynamicResource Design.BlockNumber}" FontWeight="{DynamicResource Design.NumberWeight}" FontFeatures="+tnum" Foreground="{Binding BlockTextBrush, ElementName=Root}" HorizontalAlignment="Center"/>
+          <TextBlock Text="avg K/D" FontSize="11.5" Foreground="{Binding BlockLabelBrush, ElementName=Root}" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1">
+        <Border Height="28" Padding="12,0" BorderBrush="{DynamicResource Design.Line}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Panel Classes="rank"><TextBlock Text="FLEX" Classes="col" HorizontalAlignment="Center"/></Panel>
+              <Panel Classes="rank"><TextBlock Text="SOLO" Classes="col" HorizontalAlignment="Center"/></Panel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowLifetime}">
+                <Panel Classes="cell"><TextBlock Text="LVL" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding !ShowMatch}">
+                <Panel Classes="cell"><TextBlock Text="MATCHES" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowLifetime}">
+                <Panel Classes="cell"><TextBlock Text="WR" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding !ShowMatch}">
+                <Panel Classes="cell"><TextBlock Text="K/D" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowLifetime}">
+                <Panel Classes="cell"><TextBlock Text="KPM" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="HS%" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowMatch}">
+                <Panel Classes="cell"><TextBlock Text="KILLS" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="DEATHS" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="ASSISTS" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="K/D" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="SCORE" Classes="col" HorizontalAlignment="Center"/></Panel>
+                <Panel Classes="cell"><TextBlock Text="PING" Classes="col" HorizontalAlignment="Center"/></Panel>
+              </StackPanel>
+              <Panel Classes="max"><TextBlock Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/></Panel>
+            </StackPanel>
+            <TextBlock Text="{Binding CountLabel, ElementName=Root}" Classes="col"/>
+          </DockPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Rows, ElementName=Root}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="row" Classes.you="{Binding IsSelf}" Height="40">
+                <Border.ContextFlyout>
+                  <Flyout FlyoutPresenterClasses="playermenu" Placement="Pointer">
+                    <c:PlayerLinkMenu/>
+                  </Flyout>
+                </Border.ContextFlyout>
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Panel Classes="rank" Background="Transparent" ToolTip.Tip="{Binding FlexTip}"><c:RankBadge Rank="{Binding Flex}" Color="{Binding FlexColor}" EmblemSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"/></Panel>
+                    <Panel Classes="rank" Background="Transparent" ToolTip.Tip="{Binding SoloTip}"><c:RankBadge Rank="{Binding Solo}" Color="{Binding SoloColor}" EmblemSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"/></Panel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding $parent[UserControl].DataContext.ShowLifetime}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Level}"/></Panel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding !$parent[UserControl].DataContext.ShowMatch}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Matches}"/></Panel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding $parent[UserControl].DataContext.ShowLifetime}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding WinRate}" Foreground="{Binding WrColor, Converter={StaticResource Hex}}"/></Panel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding !$parent[UserControl].DataContext.ShowMatch}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Kd}" FontWeight="Bold" Foreground="{Binding KdColor, Converter={StaticResource Hex}}"/></Panel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding $parent[UserControl].DataContext.ShowLifetime}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Kpm}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Hs}"/></Panel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding $parent[UserControl].DataContext.ShowMatch}">
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Kills}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Deaths}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Assists}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding MatchKd}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Score}"/></Panel>
+                      <Panel Classes="cell"><TextBlock Classes="stat" Text="{Binding Ping}"/></Panel>
+                    </StackPanel>
+                    <Panel Classes="max" Background="Transparent" ToolTip.Tip="{Binding MaxTip}"><c:RankBadge Rank="{Binding Max}" Color="{Binding MaxColor}" EmblemSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/></Panel>
+                  </StackPanel>
+                  <Button DockPanel.Dock="Right" Classes="lookup" Content="{Binding ScanLabel}" IsEnabled="{Binding CanScan}" IsVisible="{Binding ShowScanButton}" ToolTip.Tip="Load this player's stats" Command="{Binding $parent[Window].DataContext.Live.ScanPlayerCommand}" CommandParameter="{Binding}"/>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Operator="{Binding Operator}" Width="26" Height="26" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="1" Classes="player" Text="{Binding Name}" MaxWidth="190" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="↻" ToolTip.Tip="{Binding NameTip}" Foreground="{DynamicResource Skin.Accent}" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasNameBadge}"/>
+                    <Border Grid.Column="3" Classes="badge" IsVisible="{Binding IsSelf}" Padding="5,1" Margin="8,0,0,0"><TextBlock Text="YOU" FontSize="10"/></Border>
+                    <ItemsControl Grid.Column="4" ItemsSource="{Binding ReactionChips}" VerticalAlignment="Top" Margin="3,-3,0,0" IsVisible="{Binding HasReactions}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Classes="player" Content="{Binding Emoji}" ToolTip.Tip="{Binding Tip}" FontSize="11" Padding="1,0" MinWidth="0" Command="{Binding $parent[Window].DataContext.RemoveReactionCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

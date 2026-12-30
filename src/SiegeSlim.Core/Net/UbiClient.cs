@@ -11,6 +11,8 @@ namespace SiegeSlim.Core;
 public sealed class UbiClient : IDisposable
 {
     public const string MainAppId = "f68a4bb5-608a-4ff2-8123-be8ef797e0a6";
+    /// <summary>Siege's own app id. Ubisoft only serves the skill (rank) endpoints to a session opened for the game.</summary>
+    public const string GameAppId = "e3d5ea9e-50bd-43b7-88bf-39794f4e3d40";
     public const string DataDevAppId = "3587dcbb-7f81-457c-9781-0e3f29f6f56a";
     public const string R6SpaceId = "0d2ae42d-4c27-4cb7-af6c-2099062302bb";
     public const string SessionUserAgent = "UbiServices_SDK_2022.Release.39_PC64_ansi_static";
@@ -19,10 +21,16 @@ public sealed class UbiClient : IDisposable
 
     readonly HttpClient _http;
     readonly SemaphoreSlim _refreshGate = new(1, 1);
+    readonly SemaphoreSlim _gameGate = new(1, 1);
+    UbiSession? _game;
+    string? _gameParent;
+    volatile bool _dataDevDown;
 
     public StatsCache Cache { get; }
     public Action<UbiSession>? SessionRefreshed { get; set; }
     public bool SessionExpired { get; private set; }
+    public void MarkExpired() => SessionExpired = true;
+    public void MarkSignedIn() => SessionExpired = false;
 
     public UbiClient(HttpMessageHandler? handler = null, string? cacheDirectory = null)
     {
@@ -176,13 +184,22 @@ public sealed class UbiClient : IDisposable
         return UbiSkillParser.Archived(raw.ToJsonString());
     }
 
+    volatile bool _archiveGone;
+
     public async Task<List<SkillBoard>> ArchivedSafeAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
     {
+        if (_archiveGone) return [];
         try
         {
             return await ArchivedAsync(session, profileIds, ct).ConfigureAwait(false);
         }
-        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        catch (ApiException ex) when (ex.Status == 404)
+        {
+            // Ubisoft removed this page. Asking again for every player only wastes requests.
+            _archiveGone = true;
+            return [];
+        }
+        catch (ApiException)
         {
             return [];
         }
@@ -192,16 +209,25 @@ public sealed class UbiClient : IDisposable
         }
     }
 
+    /// <summary>Clearance levels for up to 50 players in one call.</summary>
+    public async Task<Dictionary<string, int>> LevelsAsync(UbiSession session, IReadOnlyList<string> profileIds, CancellationToken ct)
+    {
+        var ids = profileIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        if (ids.Count == 0) return new(StringComparer.OrdinalIgnoreCase);
+        var raw = await GetAsync(session,
+            "/v1/profiles/stats?profileIds=" + string.Join(',', ids.Select(Uri.EscapeDataString)) + "&spaceId=" + R6SpaceId + "&statNames=PClearanceLevel",
+            ct).ConfigureAwait(false);
+        return UbiSkillParser.Levels(raw);
+    }
+
     public async Task<int> LevelSafeAsync(UbiSession session, string profileId, CancellationToken ct)
     {
         try
         {
-            var raw = await GetAsync(session,
-                $"/v1/spaces/{R6SpaceId}/title/r6s/rewards/public_profile?profile_id=" + Uri.EscapeDataString(profileId),
-                ct).ConfigureAwait(false);
-            return UbiSkillParser.Level(raw.ToJsonString());
+            var levels = await LevelsAsync(session, [profileId], ct).ConfigureAwait(false);
+            return levels.GetValueOrDefault(profileId);
         }
-        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        catch (ApiException)
         {
             return 0;
         }
@@ -229,14 +255,14 @@ public sealed class UbiClient : IDisposable
                     var hs = UbiSkillParser.Headshot(raw.ToJsonString());
                     if (hs is not null) return hs;
                 }
-                catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+                catch (ApiException)
                 {
                     // try the next documented DataDev path
                 }
             }
             return null;
         }
-        catch (ApiException ex) when (ex.Status is 401 or 403 or 404 or 400 or 408)
+        catch (ApiException)
         {
             return null;
         }
@@ -309,8 +335,55 @@ public sealed class UbiClient : IDisposable
         return TimeSpan.FromMinutes(10);
     }
 
+    static bool NeedsGameSession(string path) => path.Contains("/title/r6s/skill/", StringComparison.Ordinal);
+
+    async Task<string> SendSkillAsync(UbiSession session, string path, CancellationToken ct)
+    {
+        await EnsureFreshAsync(session, ct).ConfigureAwait(false);
+        var game = await GameSessionAsync(session, null, ct).ConfigureAwait(false);
+        try
+        {
+            return await SendOnceAsync(game, path, ct).ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.Status == 401)
+        {
+            game = await GameSessionAsync(session, game, ct).ConfigureAwait(false);
+            return await SendOnceAsync(game, path, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Trades the signed-in session for a Siege one and keeps it in memory. Pass the rejected one to renew it.</summary>
+    async Task<UbiSession> GameSessionAsync(UbiSession session, UbiSession? rejected, CancellationToken ct)
+    {
+        await _gameGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_game is { IsFresh: true } && !ReferenceEquals(_game, rejected) && _gameParent == session.Ticket)
+                return _game;
+            UbiSession game;
+            try
+            {
+                game = await ExchangeAsync(session, GameAppId, ct).ConfigureAwait(false);
+            }
+            catch (ApiException ex) when (ex.Status is 401 or 403)
+            {
+                if (!await TryRefreshAsync(session, ct, force: true).ConfigureAwait(false))
+                    throw new ApiException("Ubisoft session expired — sign in again in Settings", 401);
+                game = await ExchangeAsync(session, GameAppId, ct).ConfigureAwait(false);
+            }
+            _game = game;
+            _gameParent = session.Ticket;
+            return game;
+        }
+        finally
+        {
+            _gameGate.Release();
+        }
+    }
+
     async Task<string> SendAsync(UbiSession session, string path, CancellationToken ct)
     {
+        if (NeedsGameSession(path)) return await SendSkillAsync(session, path, ct).ConfigureAwait(false);
         await EnsureFreshAsync(session, ct).ConfigureAwait(false);
         try
         {
@@ -343,7 +416,13 @@ public sealed class UbiClient : IDisposable
         {
             throw new ApiException("Ubisoft took too long to respond.", 408);
         }
+        catch (HttpRequestException)
+        {
+            throw Unreachable();
+        }
     }
+
+    static ApiException Unreachable() => new("Could not reach Ubisoft. Check your internet connection.", 503);
 
     async Task EnsureFreshAsync(UbiSession session, CancellationToken ct)
     {
@@ -399,7 +478,11 @@ public sealed class UbiClient : IDisposable
         if (!string.IsNullOrEmpty(twoFactorCode))
             req.Headers.TryAddWithoutValidation("Ubi-2faCode", twoFactorCode);
         req.Content = new StringContent("{\"rememberMe\":true}", Encoding.UTF8, "application/json");
-        using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        HttpResponseMessage sent;
+        try { sent = await _http.SendAsync(req, ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new ApiException("Ubisoft took too long to respond.", 408); }
+        catch (HttpRequestException) { throw Unreachable(); }
+        using var res = sent;
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
             throw new ApiException(LoginFailureMessage((int)res.StatusCode, text), (int)res.StatusCode);
@@ -440,7 +523,7 @@ public sealed class UbiClient : IDisposable
 
     static void Apply(HttpRequestMessage req, UbiSession session)
     {
-        req.Headers.TryAddWithoutValidation("Ubi-AppId", MainAppId);
+        req.Headers.TryAddWithoutValidation("Ubi-AppId", session.AppId == GameAppId ? GameAppId : MainAppId);
         req.Headers.TryAddWithoutValidation("User-Agent", SessionUserAgent);
         if (session.Ticket is not null)
             req.Headers.TryAddWithoutValidation("Authorization", "ubi_v1 t=" + session.Ticket);
@@ -450,6 +533,7 @@ public sealed class UbiClient : IDisposable
 
     async Task<string> SendDataDevAsync(UbiSession session, string path, CancellationToken ct)
     {
+        if (_dataDevDown) throw new ApiException("Ubisoft headshot stats are offline.", 503);
         foreach (var appId in new[] { DataDevAppId, MainAppId })
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, DataDevHost + path);
@@ -468,6 +552,12 @@ public sealed class UbiClient : IDisposable
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 throw new ApiException("Ubisoft took too long to respond.", 408);
+            }
+            catch (HttpRequestException)
+            {
+                // The host is gone or blocked. Do not ask again for every player this session.
+                _dataDevDown = true;
+                throw new ApiException("Ubisoft headshot stats are offline.", 503);
             }
         }
         throw new ApiException("Ubisoft returned 400", 400);

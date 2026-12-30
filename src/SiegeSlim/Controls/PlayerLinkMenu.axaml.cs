@@ -1,3 +1,5 @@
+using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SiegeSlim.Core;
@@ -11,16 +13,15 @@ public partial class PlayerLinkMenu : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => RefreshChecks();
-        AttachedToVisualTree += (_, _) =>
-        {
-            RefreshChecks();
-            MotionBehaviors.Pop(this, 0, 0);
-        };
+        AttachedToVisualTree += (_, _) => RefreshChecks();
     }
+
+    void CloseMenu() => this.GetLogicalAncestors().OfType<Popup>().FirstOrDefault()?.Close();
 
     async void OpenStats(object? sender, RoutedEventArgs e)
     {
         if (!Target(out var player) || !player.CanOpenStats) return;
+        CloseMenu();
         if (AppSession.Current is { } session)
             await session.OpenPlayerStatsAsync(player);
     }
@@ -28,6 +29,7 @@ public partial class PlayerLinkMenu : UserControl
     async void OpenReputation(object? sender, RoutedEventArgs e)
     {
         if (!Target(out var player) || !player.CanOpenStats) return;
+        CloseMenu();
         if (AppSession.Current is { } session)
             await session.OpenPlayerReputationAsync(player);
     }
@@ -35,6 +37,7 @@ public partial class PlayerLinkMenu : UserControl
     void CopyName(object? sender, RoutedEventArgs e)
     {
         if (!Target(out var player) || !player.CanOpenStats) return;
+        CloseMenu();
         AppSession.Current?.CopyName(player.Name);
     }
 

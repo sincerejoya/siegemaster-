@@ -1,24 +1,99 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="using:SiegeSlim.Views"
-        xmlns:controls="using:SiegeSlim.Controls"
+        xmlns:c="using:SiegeSlim.Controls"
         x:Class="SiegeSlim.OverlayWindow"
-        Title="SiegeMaster scoreboard"
+        Title="SiegeMaster overlay"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
-        Width="760" Height="540"
-        MinWidth="680" MinHeight="460"
-        Background="{DynamicResource Skin.Window}"
-        TransparencyBackgroundFallback="#0C1018"
-        WindowStartupLocation="CenterScreen"
-        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        SystemDecorations="None"
+        CanResize="False"
         ShowInTaskbar="False"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaChromeHints="NoChrome"
-        ExtendClientAreaTitleBarHeightHint="52">
-  <Border Background="{DynamicResource Skin.Root}" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="16" ClipToBounds="True">
-    <Grid Margin="{Binding $parent[Window].OffScreenMargin}" RowDefinitions="Auto,*">
-      <controls:WindowCaption Title="Scoreboard" Subtitle="Alt+X toggles this window"/>
-      <v:LiveMatchView Grid.Row="1" Compact="True" DataContext="{Binding Live}"/>
-    </Grid>
-  </Border>
+        ShowActivated="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+  <LayoutTransformControl x:Name="Scaler" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Panel>
+      <Border x:Name="Backdrop" Background="#0B0F16" CornerRadius="{DynamicResource Design.RadiusSmall}"/>
+      <StackPanel Margin="0,0,10,6">
+        <Border x:Name="MoveBar" Background="{DynamicResource Skin.Accent}" Padding="10,6" Margin="0,0,-10,4" IsVisible="{Binding Live.OverlayUnlocked}" Cursor="SizeAll" PointerPressed="DragOverlay">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Drag me where you want it" FontWeight="Bold" Foreground="{DynamicResource Skin.OnAccent}" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="chip" Content="Done" Command="{Binding Live.LockOverlayCommand}" Foreground="{DynamicResource Skin.OnAccent}" Background="#33000000" Padding="10,3"/>
+          </Grid>
+        </Border>
+        <Grid ColumnDefinitions="158,36,36,46,44,36" Height="22" Margin="14,2,0,0">
+          <TextBlock Text="{Binding Live.ModeBadge}" Classes="col" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="1" Text="FLEX" Classes="col" FontSize="10" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="2" Text="SOLO" Classes="col" FontSize="10" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="3" Text="K/D" Classes="col" FontSize="10" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="4" Text="WR" Classes="col" FontSize="10" HorizontalAlignment="Center"/>
+          <TextBlock Grid.Column="5" Text="MAX" Classes="col" FontSize="10" HorizontalAlignment="Center"/>
+        </Grid>
+        <Border BorderBrush="{DynamicResource Team.A.Text}" BorderThickness="4,0,0,0" Padding="10,0,0,0" IsVisible="{Binding Live.FreeForAll}">
+          <ItemsControl ItemsSource="{Binding Live.Lobby}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Height="27" Background="Transparent">
+                  <Grid ColumnDefinitions="158,36,36,46,44,36">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Operator="{Binding Operator}" Width="18" Height="18"/>
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" MaxWidth="128" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Classes="stat" Text="{Binding Kd}" FontSize="13" FontWeight="Bold" Foreground="{Binding KdColor, Converter={StaticResource Hex}}"/>
+                    <TextBlock Grid.Column="4" Classes="stat" Text="{Binding WinRate}" FontSize="13"/>
+                    <c:RankBadge Grid.Column="5" Rank="{Binding Max}" EmblemSize="21" ShowPlace="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border BorderBrush="{DynamicResource Team.A.Text}" BorderThickness="4,0,0,0" Padding="10,0,0,0" IsVisible="{Binding Live.ShowTeams}">
+          <ItemsControl ItemsSource="{Binding Live.TeamA}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Height="27" Background="Transparent">
+                  <Grid ColumnDefinitions="158,36,36,46,44,36">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Operator="{Binding Operator}" Width="18" Height="18"/>
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" MaxWidth="128" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Classes="stat" Text="{Binding Kd}" FontSize="13" FontWeight="Bold" Foreground="{Binding KdColor, Converter={StaticResource Hex}}"/>
+                    <TextBlock Grid.Column="4" Classes="stat" Text="{Binding WinRate}" FontSize="13"/>
+                    <c:RankBadge Grid.Column="5" Rank="{Binding Max}" EmblemSize="21" ShowPlace="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border BorderBrush="{DynamicResource Team.B.Text}" BorderThickness="4,0,0,0" Padding="10,0,0,0" Margin="0,6,0,0" IsVisible="{Binding Live.ShowTeams}">
+          <ItemsControl ItemsSource="{Binding Live.TeamB}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Height="27" Background="Transparent">
+                  <Grid ColumnDefinitions="158,36,36,46,44,36">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <c:AvatarView Player="{Binding Name}" Url="{Binding Url}" Operator="{Binding Operator}" Width="18" Height="18"/>
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" MaxWidth="128" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <c:RankBadge Grid.Column="1" Rank="{Binding Flex}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <c:RankBadge Grid.Column="2" Rank="{Binding Solo}" EmblemSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Classes="stat" Text="{Binding Kd}" FontSize="13" FontWeight="Bold" Foreground="{Binding KdColor, Converter={StaticResource Hex}}"/>
+                    <TextBlock Grid.Column="4" Classes="stat" Text="{Binding WinRate}" FontSize="13"/>
+                    <c:RankBadge Grid.Column="5" Rank="{Binding Max}" EmblemSize="21" ShowPlace="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+    </Panel>
+  </LayoutTransformControl>
 </Window>
