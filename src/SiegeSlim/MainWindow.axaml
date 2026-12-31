@@ -25,6 +25,7 @@
               </StackPanel>
             </Button>
             <Button Classes="nav" Content="Live Match" Command="{Binding ShowLiveCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=live}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=live}"/>
+            <Button Classes="nav" Content="Planning" Command="{Binding ShowPlanCommand}" Background="{Binding Nav, Converter={StaticResource NavBg}, ConverterParameter=plan}" Foreground="{Binding Nav, Converter={StaticResource NavFg}, ConverterParameter=plan}"/>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
             <Button Classes="primary" Command="{Binding Live.ArmTabCommand}" Content="{Binding Live.ArmScanLabel}" ToolTip.Tip="Scan the next scoreboard you open with Tab in Siege" Margin="0,0,6,0"/>
@@ -80,6 +81,9 @@
           </Panel>
           <Panel IsVisible="{Binding IsLiveMatchView}">
             <v:LiveMatchView DataContext="{Binding Live}"/>
+          </Panel>
+          <Panel IsVisible="{Binding IsPlanView}">
+            <v:PlanView DataContext="{Binding Plan}"/>
           </Panel>
           <Panel IsVisible="{Binding IsNotificationsView}">
             <v:NotificationsView Margin="20,16" DataContext="{Binding Notifications}"/>

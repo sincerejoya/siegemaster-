@@ -72,6 +72,13 @@ public static class ReleaseNotes
             "Switching Ubisoft accounts now updates your name and stats right away, with no restart.",
             "Before you sign in, SiegeMaster tells you where your Ubisoft login goes and what is saved on your PC.",
         ],
+        ["0.2.21"] =
+        [
+            "New Planning tab, first version. Put operators, marks and arrows on every floor of 26 maps.",
+            "We drew the maps ourselves. Some walls, stairs and room names may be wrong or missing, and fixes are coming.",
+            "Scanning the scoreboard picks the map and whether you attack or defend.",
+            "Your plans stay on your PC for now. Linking with teammates comes later.",
+        ],
     };
 
     public static string Normalize(string? version) =>

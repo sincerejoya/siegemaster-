@@ -58,6 +58,8 @@ public sealed class AppPreferences
     public string LastBanCheckDate { get; set; } = "";
     public string LastSeenVersion { get; set; } = "";
     public bool SignInNoticeAccepted { get; set; }
+    public bool PlanFindTeammates { get; set; } = true;
+    public bool PlanAskFirst { get; set; }
 
     public static AppPreferences Load(LocalStore store)
     {

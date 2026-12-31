@@ -9,11 +9,13 @@ public sealed class ShellModel : UiObject
     public string AccountName { get; set; } = "Account";
     public bool ExitRequested { get; set; }
     public LiveModel Live { get; } = new();
+    public PlanModel Plan { get; } = new();
     public NotificationsModel Notifications { get; } = new();
     public SeasonStatsModel Season { get; } = new();
     public string Nav { get; set; } = "season";
     public bool IsHomeView => MainViewState.IsHome(Nav);
     public bool IsLiveMatchView => MainViewState.IsLive(Nav);
+    public bool IsPlanView => MainViewState.IsPlan(Nav);
     public bool IsNotificationsView => MainViewState.IsNotifications(Nav);
     public bool IsSettingsView => false;
     public bool ShowLive => IsLiveMatchView;
@@ -22,6 +24,7 @@ public sealed class ShellModel : UiObject
     public bool HasUnreadNotifications { get; set; }
     public ICommand ShowSettingsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowLiveCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ShowPlanCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowNotificationsCommand { get; set; } = RelayCommand.Noop;
     public ICommand ShowSeasonCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenNoticePlayerCommand { get; set; } = RelayCommand.Noop;

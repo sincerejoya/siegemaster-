@@ -854,6 +854,7 @@ public class MapThumbnailTests
     [InlineData("Outback", "outback")]
     [InlineData("Presidential Plane", "plane")]
     [InlineData("Skyscraper", "skyscraper")]
+    [InlineData("Stadium Alpha", "stadiumalpha")]
     [InlineData("Stadium Bravo", "stadium")]
     [InlineData("Theme Park", "themepark")]
     [InlineData("Tower", "tower")]

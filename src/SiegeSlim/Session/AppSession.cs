@@ -33,6 +33,8 @@ public sealed class AppSession : IDisposable
     bool _inMatch;
     string _seasonLabel = "This season";
     readonly AccountScreens _account;
+    readonly PlanDesk _plan;
+    (SideScan Side, string? MatchId) _planScan = (new SideScan(null, null, null), null);
 
     AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
     {
@@ -50,6 +52,7 @@ public sealed class AppSession : IDisposable
         Overlay.Moved += SaveOverlaySpot;
         LobbyLog.Write = AppLog.Write;
         _account = new AccountScreens(Shell, data, ShowSampleLobby, Ui);
+        _plan = new PlanDesk(Shell.Plan, data.Preferences, data.SavePreferences, () => data.UbisoftName, Ui);
         Wire();
         LoadSettings();
         PublishSourceNotice();
@@ -86,6 +89,7 @@ public sealed class AppSession : IDisposable
         Shell.ShowSettingsCommand = new RelayCommand(_ => OpenSettings("Account"));
         Shell.ShowAppearanceCommand = new RelayCommand(_ => OpenSettings("Appearance"));
         Shell.ShowLiveCommand = new RelayCommand(_ => ShowTab("live"));
+        Shell.ShowPlanCommand = new RelayCommand(_ => ShowTab(MainViewState.Plan));
         Shell.ShowNotificationsCommand = new RelayCommand(_ => ShowTab(MainViewState.ToggleNotifications(Shell.Nav, _previousNav)));
         Shell.ShowSeasonCommand = new RelayCommand(_ =>
         {
@@ -355,6 +359,7 @@ public sealed class AppSession : IDisposable
             PublishScan();
             return;
         }
+        if (!scan.FreeForAll) _plan.Scanned(scan.Names, scan.Map, _planScan.Side, _planScan.MatchId);
         await FillNames(scan.Names, "ocr", scan.Playlist, scan.Map, scan.FreeForAll, scan.Ranks);
         _scan.MarkScanned();
         _tabs.Gate.Cancel();
@@ -448,6 +453,8 @@ public sealed class AppSession : IDisposable
             {
                 var hits = await Task.Run(() => RankScan.Read(rgb, width, height, preset), _life.Token);
                 AppLog.Write("Ranks read " + hits.Count(hit => hit is not null) + " of 10");
+                _planScan = await PlanScan.ReadAsync(_ocr, rgb, width, height, preset, lines, _life.Token);
+                AppLog.Write("Side: " + (_planScan.Side.Side ?? "not read") + ", Match ID " + (_planScan.MatchId is null ? "not read" : "read"));
                 var headerBand = preset.HeaderBand;
                 var headerCrop = PngRgb.CropUpscaleContrast(rgb, width, height, headerBand.Left, headerBand.Top, headerBand.Right, headerBand.Bottom);
                 var headerText = await _ocr.ReadAsync(headerCrop, _life.Token);
@@ -603,7 +610,8 @@ public sealed class AppSession : IDisposable
         var ct = _lobbyCts.Token;
         Shell.Live.FreeForAll = freeForAll || ScoreboardLayout.IsFreeForAllText(playlist);
         ShowPlaceholderLobby(names);
-        ShowTab("live");
+        // A scan made while planning updates the plan. It should not pull you off it.
+        if (Shell.Nav != MainViewState.Plan) ShowTab("live");
         if (!string.IsNullOrWhiteSpace(playlist)) Shell.Live.Playlist = playlist;
         if (!string.IsNullOrWhiteSpace(map))
         {
@@ -1549,6 +1557,7 @@ public sealed class AppSession : IDisposable
         _hotkeys.Dispose();
         _watch.Dispose();
         _tabs.Dispose();
+        _plan.Dispose();
         _store.Dispose();
     }
 }

@@ -10,7 +10,7 @@
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>SiegeSlim</RootNamespace>
     <AssemblyName>SiegeSlim</AssemblyName>
-    <Version>0.2.20</Version>
+    <Version>0.2.21</Version>
     <!-- CommunityToolkit.Mvvm 8.4 needs a newer Windows SDK reference than .NET SDK 8.0.301 brings by default. -->
     <WindowsSdkPackageVersion>10.0.19041.53</WindowsSdkPackageVersion>
     <ApplicationIcon>Assets\siegemaster.ico</ApplicationIcon>
@@ -33,6 +33,7 @@
     <AvaloniaResource Include="Assets\operators\*.png" />
     <AvaloniaResource Include="Assets\maps\*.jpg" />
     <AvaloniaResource Include="Assets\ranks\*.png" />
+    <AvaloniaResource Include="Assets\blueprints\**\*.png" />
     <AvaloniaResource Include="Assets\siegemaster.ico" />
     <AvaloniaResource Include="Assets\siegemaster.png" />
     <AssemblyMetadata Include="UpdateRepository" Value="$(DefaultUpdateRepository)" />

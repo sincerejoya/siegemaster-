@@ -9,7 +9,10 @@ public static class MapThumbnails
     {
         ["bank"] = "bank",
         ["border"] = "border",
+        ["calypsocasino"] = "calypso",
+        ["calypso"] = "calypso",
         ["chalet"] = "chalet",
+        ["closequarter"] = "closequarter",
         ["clubhouse"] = "clubhouse",
         ["club"] = "clubhouse",
         ["coastline"] = "coastline",
@@ -37,6 +40,7 @@ public static class MapThumbnails
         ["plane"] = "plane",
         ["skyscraper"] = "skyscraper",
         ["skycraper"] = "skyscraper",
+        ["stadiumalpha"] = "stadiumalpha",
         ["stadiumbravo"] = "stadium",
         ["stadium"] = "stadium",
         ["themepark"] = "themepark",

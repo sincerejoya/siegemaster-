@@ -290,6 +290,9 @@ public static class ScoreboardLayout
             "emerald" => "Emerald Plains",
             "nighthaven" => "Nighthaven Labs",
             "plane" => "Presidential Plane",
+            "calypso" => "Calypso Casino",
+            "closequarter" => "Close Quarter",
+            "themepark" => "Theme Park",
             null => raw.Trim(),
             _ => char.ToUpperInvariant(key[0]) + key[1..],
         };
