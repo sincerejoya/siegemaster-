@@ -32,6 +32,7 @@ public sealed class AppSession : IDisposable
     int _noticeBusy;
     bool _inMatch;
     string _seasonLabel = "This season";
+    readonly AccountScreens _account;
 
     AppSession(ISiegeData data, LocalStore store, ISecretStore secrets)
     {
@@ -48,10 +49,16 @@ public sealed class AppSession : IDisposable
         Overlay = new OverlayWindow { DataContext = Shell };
         Overlay.Moved += SaveOverlaySpot;
         LobbyLog.Write = AppLog.Write;
+        _account = new AccountScreens(Shell, data, ShowSampleLobby, Ui);
         Wire();
         LoadSettings();
         PublishSourceNotice();
-        Data.AccountChanged += () => Ui(PublishSourceNotice);
+        Data.AccountChanged += () => Ui(() =>
+        {
+            PublishSourceNotice();
+            PublishNotices();
+            _ = _account.ChangedAsync(_life.Token);
+        });
         ApplyRuntime();
         _updateTimer = new Timer(_ => _ = _updates.QuietCheckAsync(), null, TimeSpan.FromHours(4), TimeSpan.FromHours(4));
         _ = _updates.ResumeOrCheckAsync();
@@ -138,6 +145,8 @@ public sealed class AppSession : IDisposable
             Settings.Refresh();
         });
         Settings.Edited = SaveSettings;
+        Settings.AcceptNoticeCommand = new RelayCommand(_ => AcceptSignInNotice());
+        Settings.OpenCodeCommand = new RelayCommand(_ => OpenCode());
         Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
         Settings.TwoFactorCommand = new RelayCommand(_ => _ = TwoFactorAsync());
         Settings.SignOutCommand = new RelayCommand(_ => _ = SignOutAsync());
@@ -212,6 +221,7 @@ public sealed class AppSession : IDisposable
         Settings.AccountStatus = Data.UbisoftName is null
             ? "Not signed in. Ubisoft Direct is the primary source for Live Match ranks."
             : "Signed in as " + Data.UbisoftName + ". Ubisoft Direct is the primary stats source.";
+        Settings.NoticeNeeded = SignInNotice.ShouldShow(p, Data.HasUbisoftSession);
         Settings.ApiKey = "";
         Settings.ArenyzeKey = "";
         Settings.StatsCcFallback = Data.StatsCcFallback;
@@ -428,6 +438,7 @@ public sealed class AppSession : IDisposable
             var (rgb, width, height) = PngRgb.Read(png);
             var lines = await _ocr.ReadLinesAsync(png, _life.Token);
             var preset = ScoreboardLayouts.Refine(ScoreboardLayouts.Detect(rgb, width, height, lines), lines);
+            preset = ScoreboardLayouts.FindBoxes(preset, rgb, width, height);
             ScoreboardScan scan;
             if (lines.Count > 0)
                 scan = ScoreboardLayout.Read(lines, preset);
@@ -452,7 +463,7 @@ public sealed class AppSession : IDisposable
                     Ranks = hits.Select(hit => hit?.Slug).ToArray(),
                     Layout = preset.Name,
                 };
-                scan = await ReadRowsAsync(ScannedRanks.HideEmblems(rgb, width, height, preset, hits), width, height, preset, scan, _life.Token, overwrite: true);
+                scan = await ReadRowsAsync(ScannedRanks.KeepNames(ScannedRanks.HideEmblems(rgb, width, height, preset, hits), width, height, preset), width, height, preset, scan, _life.Token, overwrite: true);
             }
             var named = scan.Names.Count(name => name is not ("?" or ""));
             AppLog.Write("Layout: " + preset.Name);
@@ -607,6 +618,7 @@ public sealed class AppSession : IDisposable
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(12));
         LiveMatch? match = null;
+        var self = Data.SelfProfileId ?? "local";
         try
         {
             var lookupAll = LiveLookup.AutoLoadAll(Data.Preferences.LiveLookupMode);
@@ -623,7 +635,6 @@ public sealed class AppSession : IDisposable
             UiMap.ApplyLive(Shell.Live, match);
             Shell.Live.IsSample = false;
             StampLive();
-            var self = Data.SelfProfileId ?? "local";
             _store.SaveRoster(self, UiMap.RosterFrom(match, source + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), ""));
         }
         catch (OperationCanceledException) when (gen != _lobbyGen || _life.IsCancellationRequested)
@@ -826,7 +837,7 @@ public sealed class AppSession : IDisposable
         Shell.Live.Refresh();
     }
 
-    static string Friendly(Exception ex)
+    internal static string Friendly(Exception ex)
     {
         var text = ex.Message ?? "";
         if (ex is OperationCanceledException or TimeoutException
@@ -883,8 +894,17 @@ public sealed class AppSession : IDisposable
         _ => "Enter your 6-digit Ubisoft 2FA code.",
     };
 
+    void AcceptSignInNotice()
+    {
+        Data.Preferences.SignInNoticeAccepted = true;
+        Data.SavePreferences();
+        Settings.NoticeNeeded = false;
+        Settings.Refresh();
+    }
+
     async Task SignInAsync()
     {
+        if (Settings.NoticeNeeded) return;
         Settings.SigningIn = true;
         Settings.AccountStatus = "Signing in…";
         Settings.Refresh();
@@ -941,6 +961,8 @@ public sealed class AppSession : IDisposable
     async Task SignOutAsync()
     {
         await Data.SignOutAsync();
+        Settings.NoticeNeeded = SignInNotice.ShouldShow(Data.Preferences, Data.HasUbisoftSession);
+        Settings.Email = "";
         Settings.AccountStatus = "Signed out. Local matches stay on this PC. Add an Arenyze key if you want lookups without Ubisoft.";
         PublishAccountLabel();
         Settings.Refresh();
@@ -1117,69 +1139,7 @@ public sealed class AppSession : IDisposable
         Shell.Refresh();
     }
 
-    async Task LoadSeasonStatsAsync()
-    {
-        var season = Shell.Season;
-        var id = Data.SelfProfileId;
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            season.Status = "Sign in with Ubisoft to load your current season.";
-            season.Name = Data.AccountName ?? "Your account";
-            season.Refresh();
-            return;
-        }
-
-        season.Status = "Loading current season…";
-        season.Name = Data.AccountName ?? "Your account";
-        season.Refresh();
-        try
-        {
-            var header = await Data.RefreshHeaderAsync(id, _life.Token);
-            Ui(() => ApplySeason(header));
-        }
-        catch (Exception ex)
-        {
-            AppLog.Write("Season stats: " + ex.Message);
-            Ui(() =>
-            {
-                season.Status = Friendly(ex);
-                season.Refresh();
-            });
-        }
-    }
-
-    void ApplySeason(PlayerHeader header)
-    {
-        var season = Shell.Season;
-        var ranked = header.Ranked;
-        season.Name = string.IsNullOrWhiteSpace(header.Username) ? (Data.AccountName ?? "Your account") : header.Username;
-        season.Season = SeasonNotifications.Label(header);
-        season.Level = header.Level > 0 ? header.Level.ToString() : "—";
-        season.Flex = header.Flex?.Name ?? "—";
-        season.FlexColor = header.Flex?.Color ?? "#8b8d93";
-        season.FlexRp = header.Flex?.Rp is int flexRp ? flexRp + " RP" : "";
-        season.FlexTip = header.Flex is null ? "Flex rank unavailable" : "Flex · " + header.Flex.Name + (header.Flex.Rp is int rp ? " · " + rp + " RP" : "");
-        season.Solo = header.Solo?.Name ?? "—";
-        season.SoloColor = header.Solo?.Color ?? "#8b8d93";
-        season.SoloRp = header.Solo?.Rp is int soloRp ? soloRp + " RP" : "";
-        season.SoloTip = header.Solo is null ? "Solo/Duo rank unavailable" : "Solo/Duo · " + header.Solo.Name + (header.Solo.Rp is int srp ? " · " + srp + " RP" : "");
-        season.Peak = header.MaxFlex?.Name ?? "—";
-        season.PeakColor = header.MaxFlex?.Color ?? "#8b8d93";
-        season.PeakRp = header.MaxFlex?.Rp is int peakRp ? peakRp + " RP" : "";
-        season.PeakTip = header.MaxFlex is null ? "Lifetime peak rank and RP" : "Lifetime peak · " + header.MaxFlex.Name + (header.MaxFlex.Rp is int prp ? " · " + prp + " RP" : "");
-        season.Matches = ranked is null ? "—" : ranked.Matches.ToString();
-        season.Record = ranked is null ? "—" : ranked.Wins + " / " + ranked.Losses;
-        season.WinRate = Fmt.Wr(ranked?.Wr);
-        season.Kd = Fmt.Kd(ranked?.Kd);
-        var kpm = ranked?.Kpm ?? (ranked is { Matches: > 0 } ? Math.Round(ranked.Kills / (double)ranked.Matches, 2) : null);
-        season.Kpm = Fmt.Num(kpm);
-        season.Hs = Fmt.Wr(ranked?.Hs ?? header.Hs);
-        season.WrColor = StatTone.WinRate(season.WinRate);
-        season.KdColor = StatTone.Kd(season.Kd);
-        season.Status = season.Season + " · Ranked Flex and Solo for this account.";
-        season.Refresh();
-        Shell.Refresh();
-    }
+    Task LoadSeasonStatsAsync() => _account.LoadSeasonAsync(_life.Token);
 
     void ShowPatchNotes()
     {
@@ -1238,6 +1198,7 @@ public sealed class AppSession : IDisposable
 
     void StampLive()
     {
+        _account.MarkSelf();
         foreach (var row in Shell.Live.TeamA.Concat(Shell.Live.TeamB))
         {
             _notes.RecordMatch(row.ProfileId, row.Name);
@@ -1527,6 +1488,15 @@ public sealed class AppSession : IDisposable
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://account.ubisoft.com") { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
+    }
+
+    static void OpenCode()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SignInNotice.CodeUrl) { UseShellExecute = true });
         }
         catch (Exception ex) { AppLog.Write("Link: " + ex.Message); }
     }

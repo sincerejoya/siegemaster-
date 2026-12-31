@@ -108,8 +108,8 @@ public static class NameGlyphs
         {
             _step = preset.Step * height;
             var center = preset.Centers[slot] * height;
-            var x0 = Math.Clamp((int)(ScoreboardLayouts.NameLeft * width), 0, width - 1);
-            var x1 = Math.Clamp((int)(ScoreboardLayouts.NameRight * width) - 3, x0 + 1, width);
+            var x0 = Math.Clamp((int)(preset.NameLeft(slot) * width), 0, width - 1);
+            var x1 = Math.Clamp((int)(preset.NameRight(slot) * width) - 3, x0 + 1, width);
             var y0 = Math.Clamp((int)(center - 0.38 * _step), 0, height - 1);
             var y1 = Math.Clamp((int)(center + 0.38 * _step), y0 + 1, height);
             _w = x1 - x0;

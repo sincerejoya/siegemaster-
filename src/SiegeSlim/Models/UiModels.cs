@@ -393,7 +393,9 @@ public sealed class SettingsModel : UiObject
     public string Password { get; set; } = "";
     public string TwoFactor { get; set; } = "";
     public bool TwoFactorNeeded { get; set; }
-    public bool ShowCredentials => !TwoFactorNeeded;
+    public bool NoticeNeeded { get; set; }
+    public IReadOnlyList<string> NoticeLines => SignInNotice.Lines;
+    public bool ShowCredentials => !TwoFactorNeeded && !NoticeNeeded;
     public bool SigningIn { get; set; }
     public string LoginLabel => SigningIn ? "Signing in…" : "Login";
     public string TwoFactorPrompt { get; set; } = "Enter your 6-digit Ubisoft 2FA code";
@@ -450,6 +452,8 @@ public sealed class SettingsModel : UiObject
     public ICommand SaveAccountCommand { get; set; } = RelayCommand.Noop;
     public ICommand SaveArenyzeCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenArenyzeCommand { get; set; } = RelayCommand.Noop;
+    public ICommand AcceptNoticeCommand { get; set; } = RelayCommand.Noop;
+    public ICommand OpenCodeCommand { get; set; } = RelayCommand.Noop;
     public ICommand SignInCommand { get; set; } = RelayCommand.Noop;
     public ICommand TwoFactorCommand { get; set; } = RelayCommand.Noop;
     public ICommand BackLoginCommand { get; set; } = RelayCommand.Noop;

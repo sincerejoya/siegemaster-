@@ -17,17 +17,29 @@ public sealed class ScoreboardPreset
     public required double[] YourCenters { get; init; }
     public required double[] EnemyCenters { get; init; }
 
+    /// <summary>The name box of each row, when it was found in the picture. Fractions of the screen width.</summary>
+    public (double Left, double Right)[]? Boxes { get; init; }
+
     public double RowHalf => 0.42 * Step;
     public double[] Centers => [.. YourCenters, .. EnemyCenters];
 
     public (double Left, double Top, double Right, double Bottom) RowBand(int slot)
     {
         var center = Centers[slot];
-        return (ScoreboardLayouts.NameLeft, center - RowHalf, ScoreboardLayouts.NameRight, center + RowHalf);
+        return (NameLeft(slot), center - RowHalf, NameRight(slot), center + RowHalf);
     }
 
+    /// <summary>1 for the usual box. Some screens draw the whole scoreboard a little larger.</summary>
+    public double BoxScale => Boxes is null ? 1 : Boxes.Select(box => box.Right - box.Left).Order().ElementAt(Boxes.Length / 2) / ScoreboardLayouts.BoxWidth;
+
+    // The icons before a name keep their distance to the left edge of the box, the rank its distance to the right edge.
+    public double NameLeft(int slot) => Boxes is null ? ScoreboardLayouts.NameLeft : Boxes[slot].Left + 0.0555 * BoxScale;
+    public double NameRight(int slot) => Boxes is null ? ScoreboardLayouts.NameRight : Boxes[slot].Right + 0.0007;
+    public double EmblemCenter(int slot) => Boxes is null ? RankEmblemReader.CenterX : Boxes[slot].Right - 0.0117 * BoxScale;
+    public double EmblemZone(int slot) => Boxes is null ? RankEmblemReader.ZoneLeft : Boxes[slot].Right - 0.0308 * BoxScale;
+
     public (double Left, double Top, double Right, double Bottom) HeaderBand =>
-        (0.262, HeaderTop, 0.72, HeaderBottom);
+        (Boxes is null ? 0.262 : Boxes.Select(box => box.Left).Order().ElementAt(Boxes.Length / 2) - 0.009, HeaderTop, 0.72, HeaderBottom);
 }
 
 /// <summary>
@@ -38,6 +50,8 @@ public static class ScoreboardLayouts
 {
     public const double NameLeft = 0.326;
     public const double NameRight = 0.485;
+    /// <summary>Usual width of a name box, from its left line to its right line.</summary>
+    public const double BoxWidth = 0.2136;
     public const double ProfileTop = 0.25;
     public const double ProfileBottom = 0.85;
 
@@ -182,6 +196,78 @@ public static class ScoreboardLayouts
             Step = wide.Step * bestScale,
             YourCenters = bestCenters[..5],
             EnemyCenters = bestCenters[5..],
+        };
+    }
+
+    /// <summary>
+    /// Finds the thin lines at both ends of the name boxes, so names and ranks are looked for where this screen
+    /// draws them. A selected row is drawn a little wider and higher than the rest. Keeps the preset when the
+    /// lines are not clear.
+    /// </summary>
+    public static ScoreboardPreset FindBoxes(ScoreboardPreset preset, byte[] rgb, int width, int height)
+    {
+        const double clear = 12;
+        var side = Math.Max(2, (int)Math.Round(width / 640.0));
+        double Value(int x, int y)
+        {
+            var i = (y * width + x) * 3;
+            return Math.Max(rgb[i], Math.Max(rgb[i + 1], rgb[i + 2]));
+        }
+        // A line is brighter than both sides along nearly the whole height of the row.
+        double Line(int x, int slot)
+        {
+            if (x < side || x >= width - side) return 0;
+            var marks = new double[13];
+            for (var i = 0; i < marks.Length; i++)
+            {
+                var y = Math.Clamp((int)((preset.Centers[slot] + (i / 12.0 - 0.5) * 0.6 * preset.Step) * height), 0, height - 1);
+                marks[i] = Value(x, y) - Math.Max(Value(x - side, y), Value(x + side, y));
+            }
+            Array.Sort(marks);
+            return marks[2];
+        }
+        int? Shared(double from, double to)
+        {
+            int Rows(int x) => Enumerable.Range(0, 10).Count(slot => Line(x, slot) >= clear);
+            for (var x = (int)(from * width); x <= (int)(to * width); x++)
+            {
+                if (Rows(x) < 6) continue;
+                // The line is a few pixels wide on large screens. Its middle is the clearest.
+                return Enumerable.Range(x, side + 1).MaxBy(at => Enumerable.Range(0, 10).Sum(slot => Math.Min(80, Line(at, slot))));
+            }
+            return null;
+        }
+        if (Shared(0.235, 0.295) is not int left || Shared(0.465, 0.505) is not int right) return preset;
+        var scale = (right - left) / (double)width / BoxWidth;
+        if (scale is < 0.88 or > 1.18) return preset;
+        bool Has(int slot, double from, double to) =>
+            Enumerable.Range((int)(from * width), Math.Max(1, (int)((to - from) * width))).Any(x => Line(x, slot) >= clear);
+        var usual = (Left: left / (double)width, Right: right / (double)width);
+        var boxes = Enumerable.Repeat(usual, 10).ToArray();
+        var centers = preset.Centers;
+        for (var slot = 0; slot < 10; slot++)
+        {
+            if (Has(slot, usual.Left - 0.0015, usual.Left + 0.0015)) continue;
+            if (!Has(slot, usual.Left - 0.0075, usual.Left - 0.0025) || !Has(slot, usual.Right + 0.0025, usual.Right + 0.0075)) continue;
+            boxes[slot] = (usual.Left - 0.0047, usual.Right + 0.0047);
+            centers[slot] -= 0.11 * preset.Step;
+        }
+        return new ScoreboardPreset
+        {
+            Name = preset.Name,
+            HeaderTop = preset.HeaderTop,
+            HeaderBottom = preset.HeaderBottom,
+            YourTop = preset.YourTop,
+            YourBottom = preset.YourBottom,
+            EnemyTop = preset.EnemyTop,
+            EnemyBottom = preset.EnemyBottom,
+            FooterTop = preset.FooterTop,
+            FooterBottom = preset.FooterBottom,
+            FooterCenter = preset.FooterCenter,
+            Step = preset.Step,
+            YourCenters = centers[..5],
+            EnemyCenters = centers[5..],
+            Boxes = boxes,
         };
     }
 

@@ -24,6 +24,7 @@ public static class MapThumbnails
         ["house"] = "house",
         ["kafedostoyevsky"] = "kafe",
         ["kafe"] = "kafe",
+        ["dostoyevsky"] = "kafe",
         ["cafedostoyevsky"] = "kafe",
         ["cafe"] = "kafe",
         ["kanal"] = "kanal",

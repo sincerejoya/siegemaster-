@@ -65,6 +65,13 @@ public static class ReleaseNotes
             "The right-click menu no longer cuts off its text.",
             "Rank badges are read in a new way during ranked scans. Tell us if one looks wrong.",
         ],
+        ["0.2.20"] =
+        [
+            "Tab scans no longer cut off names when your scoreboard is drawn bigger, like on some 4:3 stretched screens.",
+            "Names of dead players are read much better in ranked.",
+            "Switching Ubisoft accounts now updates your name and stats right away, with no restart.",
+            "Before you sign in, SiegeMaster tells you where your Ubisoft login goes and what is saved on your PC.",
+        ],
     };
 
     public static string Normalize(string? version) =>

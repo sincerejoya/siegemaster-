@@ -101,8 +101,34 @@ public sealed class SiegeData : ISiegeData
             Expiration = blob.UbiExpiration,
         };
         Preferences = AppPreferences.Load(store);
+        // Also repairs a PC where an older version kept the first account after a switch.
+        UseAccount(_session.ProfileId);
         LoadSelfCache();
-        _ubi.SessionRefreshed = session => Adopt(session);
+        // A renewal that finishes after a sign-out or a switch belongs to the old account.
+        _ubi.SessionRefreshed = session => { if (ReferenceEquals(session, _session)) Adopt(session); };
+    }
+
+    void UseAccount(string? profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId)) return;
+        if (profileId.Equals(_store.Get("self"), StringComparison.OrdinalIgnoreCase)) return;
+        ForgetAccount();
+        _store.Set("self", profileId);
+    }
+
+    void ForgetAccount()
+    {
+        _store.Set("self", null);
+        _store.Set("self-header", null);
+        _store.Set("display-name", null);
+    }
+
+    bool IsMine(PlayerHeader header)
+    {
+        var id = SelfProfileId;
+        if (!string.IsNullOrWhiteSpace(id)) return header.ProfileId.Equals(id, StringComparison.OrdinalIgnoreCase);
+        var name = UbisoftName ?? AccountName;
+        return !string.IsNullOrWhiteSpace(name) && header.Username.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     void LoadSelfCache()
@@ -116,7 +142,8 @@ public sealed class SiegeData : ISiegeData
     {
         var id = SelfProfileId;
         if (!string.IsNullOrWhiteSpace(id) && _headers.TryGetValue(id, out var header)) return header;
-        return CachedSelfProfile.Parse(_store.Get("self-header"))?.Header;
+        var stored = CachedSelfProfile.Parse(_store.Get("self-header"))?.Header;
+        return stored is not null && IsMine(stored) ? stored : null;
     }
 
     public async Task RefreshSelfCacheAsync(CancellationToken ct)
@@ -125,7 +152,7 @@ public sealed class SiegeData : ISiegeData
         var name = UbisoftName ?? AccountName;
         if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(id)) return;
         var cached = CachedSelfProfile.Parse(_store.Get("self-header"));
-        if (cached is { Header: not null } && cached.IsFresh(DateTimeOffset.UtcNow) && !string.IsNullOrWhiteSpace(cached.Header.ProfileId))
+        if (cached is { Header: not null } && cached.IsFresh(DateTimeOffset.UtcNow) && !string.IsNullOrWhiteSpace(cached.Header.ProfileId) && IsMine(cached.Header))
         {
             _headers[cached.Header.ProfileId] = cached.Header;
             return;
@@ -142,11 +169,7 @@ public sealed class SiegeData : ISiegeData
 
     void SaveSelfCache(PlayerHeader header)
     {
-        var selfId = SelfProfileId;
-        var selfName = UbisoftName ?? AccountName;
-        var mine = (!string.IsNullOrWhiteSpace(selfId) && header.ProfileId.Equals(selfId, StringComparison.OrdinalIgnoreCase))
-            || (!string.IsNullOrWhiteSpace(selfName) && header.Username.Equals(selfName, StringComparison.OrdinalIgnoreCase));
-        if (!mine) return;
+        if (!IsMine(header)) return;
         _store.Set("self-header", new CachedSelfProfile { SavedAt = DateTimeOffset.UtcNow, Header = header }.ToJson());
         if (string.IsNullOrWhiteSpace(_store.Get("self")))
             _store.Set("self", header.ProfileId);
@@ -270,7 +293,7 @@ public sealed class SiegeData : ISiegeData
         if (string.IsNullOrWhiteSpace(session.Ticket) || string.IsNullOrWhiteSpace(session.SessionId))
             throw new ApiException("Ubisoft did not return a session ticket.", 502);
         _pendingTwoFactor = null;
-        Adopt(session);
+        Adopt(session, newLogin: true);
     }
 
     public async Task CompleteTwoFactorAsync(string code, CancellationToken ct)
@@ -281,7 +304,7 @@ public sealed class SiegeData : ISiegeData
         if (string.IsNullOrWhiteSpace(session.Ticket) || string.IsNullOrWhiteSpace(session.SessionId))
             throw new ApiException("Ubisoft did not return a session ticket.", 502);
         _pendingTwoFactor = null;
-        Adopt(session);
+        Adopt(session, newLogin: true);
     }
 
     public void CancelTwoFactor()
@@ -300,6 +323,7 @@ public sealed class SiegeData : ISiegeData
         blob.UbiTicket = blob.UbiSessionId = blob.UbiRemember = blob.UbiUserId = blob.UbiProfileId = blob.UbiName = blob.UbiEmail = null;
         blob.UbiExpiration = null;
         _secrets.Save(blob);
+        ForgetAccount();
         AccountChanged?.Invoke();
         return Task.CompletedTask;
     }
@@ -1433,9 +1457,12 @@ public sealed class SiegeData : ISiegeData
         await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_session.IsFresh) return _session;
-            var refreshed = await _ubi.RememberAsync(_session.RememberTicket, ct).ConfigureAwait(false);
-            refreshed.Email = _session.Email;
+            var current = _session;
+            if (current.IsFresh) return current;
+            if (string.IsNullOrEmpty(current.RememberTicket)) return null;
+            var refreshed = await _ubi.RememberAsync(current.RememberTicket, ct).ConfigureAwait(false);
+            if (!ReferenceEquals(current, _session)) return _session.Ticket is null ? null : _session;
+            refreshed.Email = current.Email;
             Adopt(refreshed);
             return _session;
         }
@@ -1454,8 +1481,16 @@ public sealed class SiegeData : ISiegeData
         }
     }
 
-    void Adopt(UbiSession session)
+    void Adopt(UbiSession session, bool newLogin = false)
     {
+        if (newLogin && string.IsNullOrWhiteSpace(session.ProfileId)) ForgetAccount();
+        if (!newLogin)
+        {
+            // A renewal can leave these out. It is still the same account.
+            session.UserId ??= _session.UserId;
+            session.ProfileId ??= _session.ProfileId;
+            session.Name ??= _session.Name;
+        }
         _session = session;
         _ubi.MarkSignedIn();
         var blob = _secrets.Load();
@@ -1468,8 +1503,7 @@ public sealed class SiegeData : ISiegeData
         blob.UbiEmail = session.Email;
         blob.UbiExpiration = session.Expiration;
         _secrets.Save(blob);
-        if (!string.IsNullOrEmpty(session.ProfileId) && _store.Get("self") is null)
-            _store.Set("self", session.ProfileId);
+        UseAccount(session.ProfileId);
         AccountChanged?.Invoke();
     }
 

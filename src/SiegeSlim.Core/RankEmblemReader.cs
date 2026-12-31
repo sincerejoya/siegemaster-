@@ -49,8 +49,8 @@ public sealed class RankEmblemReader
         for (var slot = 0; slot < 10; slot++)
         {
             hits[slot] = ReadAt(rgb, width, height,
-                CenterX * width, preset.Centers[slot] * height,
-                WidthOfScreen * width, HeightOfStep * preset.Step * height);
+                preset.EmblemCenter(slot) * width, preset.Centers[slot] * height,
+                WidthOfScreen * preset.BoxScale * width, HeightOfStep * preset.Step * height);
         }
         return hits;
     }
