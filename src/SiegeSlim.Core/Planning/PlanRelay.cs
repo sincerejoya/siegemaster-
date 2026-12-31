@@ -8,10 +8,10 @@ namespace SiegeSlim.Core;
 public sealed class PlanRelay : IDisposable
 {
     /// <summary>
-    /// Address of the team planning service, for example "wss://plan.example.workers.dev".
-    /// Empty until the service is set up: planning then works on this PC only and nothing is sent.
+    /// Address of the team planning service.
+    /// Set it to an empty text to keep planning on this PC only, with nothing sent.
     /// </summary>
-    public const string ServiceUrl = "";
+    public const string ServiceUrl = "wss://siegemaster-plan.siegemaster.workers.dev";
 
     readonly Uri _url;
     readonly Channel<string> _out = Channel.CreateBounded<string>(new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.DropOldest });
@@ -20,7 +20,8 @@ public sealed class PlanRelay : IDisposable
     public event Action<string>? Received;
     public event Action<bool>? Online;
 
-    public PlanRelay(string service, string room) => _url = new Uri(service.TrimEnd('/') + "/room/" + room);
+    // The random code lets the service swap a dropped connection for the new one. It is made up fresh for every match.
+    public PlanRelay(string service, string room) => _url = new Uri(service.TrimEnd('/') + "/room/" + room + "?me=" + Guid.NewGuid().ToString("N"));
 
     public void Start() => _ = RunAsync();
 

@@ -79,6 +79,13 @@ public static class ReleaseNotes
             "Scanning the scoreboard picks the map and whether you attack or defend.",
             "Your plans stay on your PC for now. Linking with teammates comes later.",
         ],
+        ["0.2.22"] =
+        [
+            "Plan together: teammates who also use SiegeMaster link up by themselves after you scan the scoreboard. This is a test version, so tell us what breaks.",
+            "Everyone who wants to link needs this update.",
+            "Only teammates you link with get your plan. The linking server can't read your plan or your name.",
+            "Don't want it? Untick Find teammates on SiegeMaster in the Planning tab.",
+        ],
     };
 
     public static string Normalize(string? version) =>

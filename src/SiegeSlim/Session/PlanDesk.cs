@@ -19,6 +19,7 @@ public sealed class PlanDesk : IDisposable
     MatchKey? _key;
     bool _online;
     bool _scanned;
+    string _logged = "";
     List<string> _team = [];
     List<string> _enemies = [];
 
@@ -247,6 +248,7 @@ public sealed class PlanDesk : IDisposable
             : peers.Count == 0 ? "Nobody else on your team has SiegeMaster open yet."
             : linked == 0 ? "A teammate is on SiegeMaster. Click Link to plan together."
             : "Planning with " + linked + (linked == 1 ? " teammate." : " teammates.");
+        if (_service.Length > 0 && model.LinkStatus != _logged) AppLog.Write("Team planning: " + (_logged = model.LinkStatus));
         model.Refresh();
         model.Redraw?.Invoke();
     }

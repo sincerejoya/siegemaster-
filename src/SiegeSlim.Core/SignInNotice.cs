@@ -15,6 +15,7 @@ public static class SignInNotice
         "Your password is never saved.",
         "To keep you signed in, your email and Ubisoft session are saved on this PC only. Windows encrypts them for your Windows account.",
         "Sign out removes them from this PC.",
+        "Team planning shares your player name and plan with teammates who use SiegeMaster. They are encrypted on the way, and you can turn this off in the Planning tab.",
     ];
 
     public static bool ShouldShow(AppPreferences preferences, bool signedIn) =>
