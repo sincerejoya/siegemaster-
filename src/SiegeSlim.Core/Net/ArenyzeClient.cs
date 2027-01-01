@@ -30,8 +30,9 @@ public sealed class ArenyzeClient : IDisposable
 
     public bool HasKey => !string.IsNullOrWhiteSpace(_apiKey());
 
-    public Task<string> ProfileAsync(string name, string platformType, CancellationToken ct) =>
-        GetAsync("/v2/profile?nameOnPlatform=" + Uri.EscapeDataString(name) + "&platformType=" + Uri.EscapeDataString(Platform(platformType)), TimeSpan.FromMinutes(10), ct);
+    /// <param name="keep">False when the caller saves what it needs, so a whole lobby does not fill the disk cache.</param>
+    public Task<string> ProfileAsync(string name, string platformType, CancellationToken ct, bool keep = true) =>
+        GetAsync("/v2/profile?nameOnPlatform=" + Uri.EscapeDataString(name) + "&platformType=" + Uri.EscapeDataString(Platform(platformType)), TimeSpan.FromMinutes(10), ct, keep);
 
     public Task<string> OperatorsAsync(string name, string platformType, string? seasonYear, string? modes, CancellationToken ct)
     {
@@ -58,10 +59,10 @@ public sealed class ArenyzeClient : IDisposable
         _ => "pc",
     };
 
-    async Task<string> GetAsync(string path, TimeSpan ttl, CancellationToken ct)
+    async Task<string> GetAsync(string path, TimeSpan ttl, CancellationToken ct, bool keep = true)
     {
         if (!HasKey) throw new ApiException("Add a free Arenyze API key in Settings to use this source.", 401, "missing_arenyze");
-        return await Cache.GetAsync(path, ttl, token => SendAsync(path, token), ct).ConfigureAwait(false);
+        return await Cache.GetAsync(path, ttl, token => SendAsync(path, token), ct, keep).ConfigureAwait(false);
     }
 
     async Task<string> SendAsync(string path, CancellationToken ct)

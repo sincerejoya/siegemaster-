@@ -2,7 +2,7 @@ namespace SiegeSlim.Core;
 
 /// <summary>
 /// Live Match starts on the RNG sample lobby. A stored roster from a previous
-/// session must not replace it until this session scans, pastes, or loads a replay.
+/// session must not replace it until this session scans or loads a replay.
 /// </summary>
 public static class LiveMatchStartup
 {

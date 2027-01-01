@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:SiegeSlim.Views"
+        xmlns:s="using:SiegeSlim"
         x:Class="SiegeSlim.MainWindow"
         Title="SiegeMaster"
         Icon="avares://SiegeSlim/Assets/siegemaster.ico"
@@ -88,6 +89,27 @@
           <Panel IsVisible="{Binding IsNotificationsView}">
             <v:NotificationsView Margin="20,16" DataContext="{Binding Notifications}"/>
           </Panel>
+          <Border IsVisible="{Binding Plan.Voting}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,20,0" Width="340" Background="#F7141B26" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="1.5" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="14" BoxShadow="0 10 30 0 #99000000">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Plan.Vote.Title}" Classes="muted" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Plan.Vote.Name}" Classes="h2" TextWrapping="Wrap"/>
+              <s:PlanPicture Height="200" Map="{Binding Plan.Vote.Map}" Items="{Binding Plan.Vote.Items}"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Plan.Vote.Answer}" FontWeight="SemiBold" IsVisible="{Binding Plan.Vote.Answered}"/>
+                  <TextBlock Text="{Binding Plan.Vote.Tally}" Classes="muted"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <Button Classes="chip" Content="No" IsVisible="{Binding Plan.Vote.CanAnswer}" Command="{Binding Plan.VoteNoCommand}"/>
+                  <Button Classes="primary" Content="Yes" IsVisible="{Binding Plan.Vote.CanAnswer}" Command="{Binding Plan.VoteYesCommand}"/>
+                  <Button Classes="chip" Content="Take it back" IsVisible="{Binding Plan.Vote.IsMine}" Command="{Binding Plan.CancelVoteCommand}"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border IsVisible="{Binding Plan.HasToast}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26" Background="#F7141B26" BorderBrush="{DynamicResource Design.Line}" BorderThickness="1" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="16,9" IsHitTestVisible="False">
+            <TextBlock Text="{Binding Plan.Toast}" FontWeight="SemiBold"/>
+          </Border>
         </Grid>
       </Grid>
     </Grid>

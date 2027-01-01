@@ -28,24 +28,27 @@ public static class PlanMaps
 
 public static class PlanOperators
 {
+    /// <summary>In the order Ubisoft released them, launch operators first.</summary>
     public static IReadOnlyList<string> Attackers { get; } =
     [
-        "Ace", "Amaru", "Ash", "Blackbeard", "Blitz", "Brava", "Buck", "Capitao", "Deimos", "Dokkaebi", "Finka", "Flores", "Fuze", "Glaz",
-        "Gridlock", "Grim", "Hibana", "Iana", "IQ", "Jackal", "Kali", "Lion", "Maverick", "Montagne", "Nokk", "Nomad", "Osa", "Ram",
-        "Rauora", "Sens", "Sledge", "Striker", "Thatcher", "Thermite", "Twitch", "Ying", "Zero", "Zofia",
+        "Sledge", "Thatcher", "Ash", "Thermite", "Twitch", "Montagne", "Glaz", "Fuze", "Blitz", "IQ",
+        "Buck", "Blackbeard", "Capitao", "Hibana", "Jackal", "Ying", "Zofia", "Dokkaebi", "Lion", "Finka", "Maverick", "Nomad",
+        "Gridlock", "Nokk", "Amaru", "Kali", "Iana", "Ace", "Zero", "Flores", "Osa", "Sens", "Grim", "Brava", "Ram",
+        "Deimos", "Striker", "Rauora", "Solid Snake",
     ];
 
+    /// <summary>In the order Ubisoft released them, launch operators first.</summary>
     public static IReadOnlyList<string> Defenders { get; } =
     [
-        "Alibi", "Aruni", "Azami", "Bandit", "Castle", "Caveira", "Clash", "Denari", "Doc", "Echo", "Ela", "Fenrir", "Frost", "Goyo",
-        "Jager", "Kaid", "Kapkan", "Lesion", "Maestro", "Melusi", "Mira", "Mozzie", "Mute", "Oryx", "Pulse", "Rook", "Sentry", "Skopos",
-        "Smoke", "Solis", "Tachanka", "Thorn", "Thunderbird", "Tubarao", "Valkyrie", "Vigil", "Wamai", "Warden",
+        "Smoke", "Mute", "Castle", "Pulse", "Doc", "Rook", "Kapkan", "Tachanka", "Jager", "Bandit",
+        "Frost", "Valkyrie", "Caveira", "Echo", "Mira", "Lesion", "Ela", "Vigil", "Maestro", "Alibi", "Clash", "Kaid",
+        "Mozzie", "Warden", "Goyo", "Wamai", "Oryx", "Melusi", "Aruni", "Thunderbird", "Thorn", "Azami", "Solis", "Fenrir", "Tubarao",
+        "Sentry", "Skopos", "Denari", "Noor",
     ];
-
     public static IReadOnlyList<string> For(string side) => side == PlanSide.Attack ? Attackers : Defenders;
 
     /// <summary>Quick marks for each side: a short id and what it means.</summary>
     public static IReadOnlyList<(string Id, string Name)> Marks(string side) => side == PlanSide.Attack
-        ? [("breach", "Hard breach"), ("drone", "Drone"), ("plant", "Plant spot"), ("smoke", "Smoke"), ("hold", "Watch here")]
+        ? [("drone", "Drone"), ("breach", "Hard breach"), ("plant", "Defuser"), ("smoke", "Smoke"), ("hold", "Watch here")]
         : [("wall", "Reinforce"), ("hole", "Open a rotate"), ("trap", "Trap"), ("cam", "Camera"), ("hold", "Watch here")];
 }

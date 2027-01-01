@@ -92,6 +92,19 @@ public static class ReleaseNotes
             "Fixed: Planning could show the wrong side from round 3 on in ranked.",
             "Scanning during operator bans now reads the round too.",
         ],
+        ["0.2.24"] =
+        [
+            "New minimap: shows your team's plan in the corner over Siege. Press F7 or use the button in Planning. It only shows what your team placed, never where players are.",
+            "Save your plays as presets and hover over one to preview it. Suggest one and your linked teammates vote yes or no.",
+            "New Planning layout: operators slide out in release order, the plus opens an operator box, and Watch here is a cone you can aim and resize.",
+            "Everyone you link with gets their own color. Teammates need this update to vote, see cones and keep their color.",
+            "In Planning, right click now moves things. Use the eraser or press Delete to remove them.",
+            "Hotkeys can be any key, mouse button or combo.",
+            "The in-game overlay now tries to stay above Siege in Fullscreen too. Tell us if it doesn't.",
+            "MAX can show a player's highest rank back to December 2022 with a free Arenyze key. Without a key it only counts this season.",
+            "New installs load the whole lobby after a scan and start with a new look. Your saved settings stay the same.",
+            "Removed Default platform and Paste a lobby. Lookups are always PC.",
+        ],
     };
 
     public static string Normalize(string? version) =>

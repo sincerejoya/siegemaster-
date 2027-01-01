@@ -70,7 +70,7 @@
             <Border Classes="card">
               <StackPanel Spacing="10">
                 <TextBlock Text="Arenyze API — optional" Classes="h2"/>
-                <TextBlock TextWrapping="Wrap" Text="A free key covers lookups when Ubisoft is not signed in. The key stays on this PC."/>
+                <TextBlock TextWrapping="Wrap" Text="Without a key, lifetime ranks still show but won't be accurate, because Max only counts this season. A free key adds past seasons back to December 2022. It also covers lookups when Ubisoft is not signed in. The key stays on this PC."/>
                 <Button Classes="chip" Content="workbench.arenyze.com" Command="{Binding OpenArenyzeCommand}" HorizontalAlignment="Left"/>
                 <TextBox Watermark="Arenyze API key" PasswordChar="•" Text="{Binding ArenyzeKey}"/>
                 <Button Classes="chip" Content="Save Arenyze key" Command="{Binding SaveArenyzeCommand}" HorizontalAlignment="Left"/>
@@ -104,34 +104,19 @@
           <StackPanel Margin="24,18" Spacing="12" MaxWidth="620" IsVisible="{Binding ShowLive}">
             <TextBlock Text="Live Match" Classes="title"/>
             <Border Classes="card">
-              <StackPanel Spacing="10">
-                <TextBlock Text="Default platform" Classes="h2"/>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Classes="chip" Content="PC" Command="{Binding SetPlatformCommand}" CommandParameter="pc"/>
-                  <Button Classes="chip" Content="Xbox" Command="{Binding SetPlatformCommand}" CommandParameter="xbl"/>
-                  <Button Classes="chip" Content="PSN" Command="{Binding SetPlatformCommand}" CommandParameter="psn"/>
-                </StackPanel>
-                <TextBlock Text="Paste a lobby" Classes="h2"/>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Text="{Binding PasteText}" Watermark="Paste up to ten names"/>
-                  <Button Grid.Column="1" Classes="chip" Content="Look up" Command="{Binding PasteCommand}" Margin="8,0,0,0"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-            <Border Classes="card">
               <StackPanel Spacing="14">
                 <ToggleSwitch Content="Auto-scan on match start" IsChecked="{Binding AutoScanOnMatch}"/>
                 <TextBlock Text="Live Match Lookup" Classes="h2"/>
                 <RadioButton Content="Click to scan each player" IsChecked="{Binding ClickToScanLookup}" GroupName="LiveLookup"/>
                 <RadioButton Content="Auto-load all players" IsChecked="{Binding AutoLoadAllLookup}" GroupName="LiveLookup"/>
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Click to scan avoids Ubisoft API rate limits. A match scan fills names immediately; use the button beside a player, or Load all, to fetch ranks and stats."/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Auto-load fetches everyone's ranks and stats after each scan. Click to scan only fills in the names; use the button beside a player, or Load all, for the rest. It asks Ubisoft for less."/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Detection is passive: MatchReplay folder watch, Ubisoft presence, and a one-shot Tab OCR scan. Alt+Tab does not scan. There is no game-memory read."/>
               </StackPanel>
             </Border>
             <Border Classes="card">
               <StackPanel Spacing="12">
                 <TextBlock Text="In-game overlay" Classes="h2"/>
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="A see-through scoreboard that sits on top of Siege. Clicks go straight through it to the game. Siege has to be in Borderless."/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="A see-through scoreboard that sits on top of Siege. Clicks go straight through it to the game."/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Classes="chip" Content="Show or hide" Command="{Binding ToggleOverlayCommand}"/>
                   <Button Classes="chip" Content="Move it" Command="{Binding MoveOverlayCommand}"/>
@@ -149,12 +134,39 @@
               </StackPanel>
             </Border>
             <Border Classes="card">
-              <StackPanel Spacing="8">
+              <StackPanel Spacing="12">
+                <TextBlock Text="Minimap" Classes="h2"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Shows your Planning map in a corner over Siege. It only shows what your team placed, never where players are."/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="chip" Content="Show or hide" Command="{Binding ToggleMinimapCommand}"/>
+                  <Button Classes="chip" Content="Move it" Command="{Binding MoveMinimapCommand}"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Text="Size" VerticalAlignment="Center"/>
+                  <Slider Grid.Column="1" Minimum="0.7" Maximum="2" Value="{Binding MinimapScale}"/>
+                  <TextBlock Grid.Row="1" Text="Opacity" VerticalAlignment="Center"/>
+                  <Slider Grid.Row="1" Grid.Column="1" Minimum="20" Maximum="100" Value="{Binding MinimapOpacity}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <StackPanel Spacing="10">
                 <TextBlock Text="Hotkeys" Classes="h2"/>
-                <TextBlock TextWrapping="Wrap"><Run Text="Main window "/><Run Text="{Binding MainHotkey}" Foreground="{DynamicResource Skin.Accent}"/></TextBlock>
-                <Button Classes="chip" Content="Click, then press the main-window chord" Command="{Binding RecordMainCommand}" HorizontalAlignment="Left"/>
-                <TextBlock TextWrapping="Wrap"><Run Text="Overlay "/><Run Text="{Binding ScoreboardHotkey}" Foreground="{DynamicResource Skin.Accent}"/><Run Text=" ("/><Run Text="{Binding ScoreboardMode}"/><Run Text=")"/></TextBlock>
-                <Button Classes="chip" Content="Click, then press the overlay key" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Left"/>
+                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                  <TextBlock Text="Main window" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding MainHotkeyText}" Foreground="{DynamicResource Skin.Accent}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button Grid.Column="2" Classes="chip" Content="{Binding MainRecordText}" Command="{Binding RecordMainCommand}"/>
+                  <TextBlock Grid.Row="1" Text="Overlay" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ScoreboardHotkeyText}" Foreground="{DynamicResource Skin.Accent}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button Grid.Row="1" Grid.Column="2" Classes="chip" Content="{Binding OverlayRecordText}" Command="{Binding RecordScoreCommand}" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+                  <TextBlock Grid.Row="2" Text="Minimap" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MinimapHotkeyText}" Foreground="{DynamicResource Skin.Accent}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button Grid.Row="2" Grid.Column="2" Classes="chip" Content="{Binding MinimapRecordText}" Command="{Binding RecordMinimapCommand}" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+                  <TextBlock Grid.Row="3" Text="Minimap floor" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MinimapFloorHotkeyText}" Foreground="{DynamicResource Skin.Accent}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button Grid.Row="3" Grid.Column="2" Classes="chip" Content="{Binding MinimapFloorRecordText}" Command="{Binding RecordMinimapFloorCommand}" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+                </Grid>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Use any key, mouse button or combo. The game still gets the key too, so pick one you don't use in Siege."/>
               </StackPanel>
             </Border>
           </StackPanel>

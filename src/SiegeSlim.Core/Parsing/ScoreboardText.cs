@@ -21,13 +21,6 @@ public static class ScoreboardText
         "loaded", "loading", "ready", "score", "all", "opponents", "yourteam",
     };
 
-    public static IReadOnlyList<string> ParsePasted(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return [];
-        var parts = text.Split([',', '\n', '\r', '\t', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return Dedupe(parts.Select(Clean));
-    }
-
     public static string? PlayerName(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;

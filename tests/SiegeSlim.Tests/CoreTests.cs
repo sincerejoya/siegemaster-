@@ -27,13 +27,6 @@ public class HotkeyTests
 public class ScoreboardTextTests
 {
     [Fact]
-    public void Paste_splits_names_and_drops_duplicates()
-    {
-        var names = ScoreboardText.ParsePasted("Alpha\nBravo, Alpha\n");
-        Assert.Equal(["Alpha", "Bravo"], names);
-    }
-
-    [Fact]
     public void Ocr_keeps_player_names_and_drops_ui_words()
     {
         var text = "ROUND 3\nATTACK\njumpmaster-\n1.49\nGold\nfauc\nDEFENSE\nmajorGoose\n";
@@ -1279,7 +1272,7 @@ public class LiveMatchFixTests
         Assert.Contains("Platinum V", row.Flex);
         Assert.Contains("3,035", row.Flex);
         Assert.Contains("Diamond V", row.MaxRank);
-        Assert.Contains("Lifetime peak", row.MaxTip);
+        Assert.Contains("Peak this season", row.MaxTip);
         Assert.Equal("11", row.Matches);
         Assert.Equal("60%", row.Wr);
         Assert.Equal("1.50", row.Kd);

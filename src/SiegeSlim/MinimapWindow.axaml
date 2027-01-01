@@ -1,0 +1,31 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="using:SiegeSlim"
+        x:Class="SiegeSlim.MinimapWindow"
+        Title="SiegeMaster minimap"
+        Icon="avares://SiegeSlim/Assets/siegemaster.ico"
+        SizeToContent="WidthAndHeight"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+  <LayoutTransformControl x:Name="Scaler" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <StackPanel Width="330">
+      <Border Background="{DynamicResource Skin.Accent}" Padding="10,6" IsVisible="{Binding Plan.MinimapUnlocked}" Cursor="SizeAll" PointerPressed="DragMap">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Drag me where you want it" FontWeight="Bold" Foreground="{DynamicResource Skin.OnAccent}" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Classes="chip" Content="Done" Command="{Binding Plan.LockMinimapCommand}" Foreground="{DynamicResource Skin.OnAccent}" Background="#33000000" Padding="10,3"/>
+        </Grid>
+      </Border>
+      <Border x:Name="Frame" Height="230" CornerRadius="8" ClipToBounds="True" BorderBrush="#59FFFFFF" BorderThickness="1.5" Background="#0B0F16">
+        <s:PlanPicture Map="{Binding Plan.Map}" Floor="{Binding Plan.Floor}" Items="{Binding Plan.Items}"/>
+      </Border>
+      <Border IsVisible="{Binding Plan.Voting}" Background="#E6101620" CornerRadius="6" Padding="9,5" Margin="0,4,0,0">
+        <TextBlock Foreground="White" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Plan.VoteLine}"/>
+      </Border>
+    </StackPanel>
+  </LayoutTransformControl>
+</Window>

@@ -90,7 +90,8 @@ public sealed class AccountScreens(ShellModel shell, ISiegeData data, Action sho
         season.Peak = header.MaxFlex?.Name ?? "—";
         season.PeakColor = header.MaxFlex?.Color ?? "#8b8d93";
         season.PeakRp = header.MaxFlex?.Rp is int peakRp ? peakRp + " RP" : "";
-        season.PeakTip = header.MaxFlex is null ? "Lifetime peak rank and RP" : "Lifetime peak · " + header.MaxFlex.Name + (header.MaxFlex.Rp is int prp ? " · " + prp + " RP" : "");
+        season.PeakLabel = header.MaxFlex is { Lifetime: false } ? "PEAK THIS SEASON" : "LIFETIME PEAK";
+        season.PeakTip = StatsParser.PeakTip(header.MaxFlex);
         season.Matches = ranked is null ? "—" : ranked.Matches.ToString();
         season.Record = ranked is null ? "—" : ranked.Wins + " / " + ranked.Losses;
         season.WinRate = Fmt.Wr(ranked?.Wr);

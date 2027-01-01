@@ -47,9 +47,19 @@
       <Setter Property="Background" Value="#2F6FED"/>
       <Setter Property="Foreground" Value="White"/>
     </Style>
+    <Style Selector="Path.tool">
+      <Setter Property="Stroke" Value="{DynamicResource Skin.Fg}"/>
+      <Setter Property="StrokeThickness" Value="1.9"/>
+      <Setter Property="StrokeLineCap" Value="Round"/>
+      <Setter Property="StrokeJoin" Value="Round"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+    </Style>
   </UserControl.Styles>
+  <Panel>
   <Grid RowDefinitions="Auto,*" Margin="20,12,20,16">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,10">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
       <ComboBox ItemsSource="{Binding Maps}" SelectedItem="{Binding Map}" Width="190" FontWeight="SemiBold" VerticalAlignment="Center"/>
       <Border Grid.Column="1" Background="#33000000" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="3" Margin="12,0" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="2">
@@ -62,77 +72,130 @@
         <Button Classes="chip" Content="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="Take back your last change"/>
         <Button Classes="chip" Content="Clear floor" Command="{Binding ClearCommand}" ToolTip.Tip="Remove everything on this floor, for everyone linked"/>
       </StackPanel>
+      <Button Grid.Row="1" Classes="chip" Content="Presets" Width="190" HorizontalContentAlignment="Center" Margin="0,6,0,0" Command="{Binding DrawerCommand}" CommandParameter="plays" ToolTip.Tip="Your saved plays for this map and side"/>
+      <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6" Margin="12,6,0,0">
+        <Button Classes="chip" Content="Save as preset" Click="OpenSave" IsEnabled="{Binding CanSave}" ToolTip.Tip="Save what is on the map, on every floor"/>
+        <Button Classes="chip" Content="{Binding MinimapLabel}" Command="{Binding ToggleMinimapCommand}" ToolTip.Tip="{Binding MinimapTip}"/>
+      </StackPanel>
     </Grid>
-    <Grid Grid.Row="1" ColumnDefinitions="176,*,248">
-      <Border Classes="card" Padding="10">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
-          <TextBlock Text="MARKS" Classes="col" Margin="2,0,0,4"/>
-          <ItemsControl Grid.Row="1" ItemsSource="{Binding Marks}" Margin="0,0,0,8">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="m:PlanToken">
-                <Button Classes="pick" Classes.on="{Binding Selected}" ToolTip.Tip="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetToolCommand}" CommandParameter="{Binding Tool}">
-                  <s:PlanMarkIcon Mark="{Binding MarkId}" Width="22" Height="22"/>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Grid.Row="2" Text="OPERATORS" Classes="col" Margin="2,0,0,4"/>
-          <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Operators}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,248">
+      <Border Classes="card" Padding="6">
+        <StackPanel Orientation="Horizontal">
+          <StackPanel Width="40" Spacing="4">
+            <Button Classes="pick" Width="40" Height="34" Command="{Binding DrawerCommand}" CommandParameter="ops" ToolTip.Tip="{Binding DrawerTip}" Background="{DynamicResource Skin.AccentSoft}">
+              <Path Classes="tool" Data="{Binding DrawerArrow}" StrokeThickness="2.4"/>
+            </Button>
+            <ItemsControl ItemsSource="{Binding Marks}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="m:PlanToken">
-                  <Button Classes="pick" Classes.on="{Binding Selected}" ToolTip.Tip="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetToolCommand}" CommandParameter="{Binding Tool}">
-                    <c:OperatorIcon Operator="{Binding Name}" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                  <Button Classes="pick" Classes.on="{Binding Selected}" Width="40" Height="40" ToolTip.Tip="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetToolCommand}" CommandParameter="{Binding Tool}">
+                    <s:PlanMarkIcon Mark="{Binding MarkId}" Width="32" Height="32"/>
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </ScrollViewer>
-        </Grid>
+          </StackPanel>
+          <Panel IsVisible="{Binding DrawerOpen}" Width="164" Margin="8,2,2,0">
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding OperatorsOpen}">
+              <TextBlock Text="OPERATORS" Classes="col" Margin="2,0,0,4"/>
+              <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Operators}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:PlanToken">
+                      <Button Classes="pick" Classes.on="{Binding Selected}" ToolTip.Tip="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetToolCommand}" CommandParameter="{Binding Tool}">
+                        <c:OperatorIcon Operator="{Binding Name}" Width="31" Height="31" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+            <Grid RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding PlaysOpen}">
+              <TextBlock Text="PRESETS" Classes="col" Margin="2,0,0,2"/>
+              <TextBlock Grid.Row="1" Text="{Binding PlaysTitle}" Classes="muted" Margin="2,0,0,6" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Row="2" IsVisible="{Binding NoPlays}" Classes="muted" TextWrapping="Wrap" Margin="2,4" Text="Nothing saved for this side yet. Set up the map, then click Save as preset."/>
+              <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Plays}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:PlanPlayRow">
+                      <Border Background="#14FFFFFF" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="8,6" Margin="0,0,0,6" PointerEntered="PeekPlay" PointerExited="UnpeekPlay">
+                        <StackPanel Spacing="5">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                          <Grid ColumnDefinitions="*,Auto">
+                            <Button Classes="lookup" Padding="9,2" FontSize="12" HorizontalAlignment="Left" Content="{Binding $parent[ItemsControl].DataContext.PlayAction}" ToolTip.Tip="{Binding $parent[ItemsControl].DataContext.PlayActionTip}" Command="{Binding $parent[ItemsControl].DataContext.UsePlayCommand}" CommandParameter="{Binding}"/>
+                            <Button Grid.Column="1" Classes="pick" Padding="6,2" FontSize="11.5" Foreground="{DynamicResource Skin.Muted}" Content="{Binding DeleteLabel}" Command="{Binding $parent[ItemsControl].DataContext.DeletePlayCommand}" CommandParameter="{Binding}"/>
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Panel>
+        </StackPanel>
       </Border>
       <Border Grid.Column="1" Classes="card flush" Margin="10,0">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,6">
             <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button Classes="nav" Content="Move" Command="{Binding SetToolCommand}" CommandParameter="move" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=move}" Foreground="{Binding Tool, Converter={StaticResource NavFg}, ConverterParameter=move}" Padding="9,5"/>
-              <Button Classes="nav" Content="Arrow" Command="{Binding SetToolCommand}" CommandParameter="arrow" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=arrow}" Foreground="{Binding Tool, Converter={StaticResource NavFg}, ConverterParameter=arrow}" Padding="9,5"/>
-              <Button Classes="nav" Content="Draw" Command="{Binding SetToolCommand}" CommandParameter="pen" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=pen}" Foreground="{Binding Tool, Converter={StaticResource NavFg}, ConverterParameter=pen}" Padding="9,5"/>
-              <Button Classes="nav" Content="Text" Command="{Binding SetToolCommand}" CommandParameter="text" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=text}" Foreground="{Binding Tool, Converter={StaticResource NavFg}, ConverterParameter=text}" Padding="9,5"/>
+              <Button Classes="pick" Width="34" Height="30" ToolTip.Tip="Arrow" Command="{Binding SetToolCommand}" CommandParameter="arrow" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=arrow}">
+                <Path Classes="tool" Data="M4,20 L19,5 M10,5 L19,5 L19,14"/>
+              </Button>
+              <Button Classes="pick" Width="34" Height="30" ToolTip.Tip="Draw" Command="{Binding SetToolCommand}" CommandParameter="pen" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=pen}">
+                <Path Classes="tool" Data="M4,20 L5.5,14.5 L16,4 L20,8 L9.5,18.5 Z M13.5,6.5 L17.5,10.5"/>
+              </Button>
+              <Button Classes="pick" Width="34" Height="30" ToolTip.Tip="Text" Command="{Binding SetToolCommand}" CommandParameter="text" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=text}">
+                <Path Classes="tool" Data="M5,7 L5,4.5 L19,4.5 L19,7 M12,4.5 L12,19.5 M9,19.5 L15,19.5"/>
+              </Button>
+              <Button Classes="pick" Width="34" Height="30" ToolTip.Tip="Remove" Command="{Binding SetToolCommand}" CommandParameter="erase" Background="{Binding Tool, Converter={StaticResource NavBg}, ConverterParameter=erase}">
+                <Path Classes="tool" Data="M8.5,19.5 L3.5,14.5 L14,4 L20.5,10.5 L11.5,19.5 Z M8,10 L14.5,16.5 M11.5,19.5 L20.5,19.5"/>
+              </Button>
             </StackPanel>
-            <ItemsControl Grid.Column="2" ItemsSource="{Binding Colors}" VerticalAlignment="Center">
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding Floors}" IsVisible="{Binding HasFloors}" HorizontalAlignment="Center" VerticalAlignment="Center">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:PlanColor">
-                  <Button Classes="pick" Classes.on="{Binding Selected}" CornerRadius="99" Command="{Binding $parent[ItemsControl].DataContext.SetColorCommand}" CommandParameter="{Binding}" ToolTip.Tip="Colour">
-                    <Ellipse Width="14" Height="14" Fill="{Binding Fill}"/>
-                  </Button>
+                <DataTemplate x:DataType="m:PlanFloorTab">
+                  <Button Classes="pick" Classes.on="{Binding Selected}" Padding="7,3" FontSize="12" FontWeight="SemiBold" Content="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetFloorCommand}" CommandParameter="{Binding}"/>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Panel Grid.Column="2" VerticalAlignment="Center">
+              <ItemsControl ItemsSource="{Binding Colors}" IsVisible="{Binding NotLinked}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:PlanColor">
+                    <Button Classes="pick" Classes.on="{Binding Selected}" CornerRadius="99" Command="{Binding $parent[ItemsControl].DataContext.SetColorCommand}" CommandParameter="{Binding}" ToolTip.Tip="Your color">
+                      <Ellipse Width="13" Height="13" Fill="{Binding Fill}"/>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding IsLinked}" Background="Transparent" ToolTip.Tip="Locked while you are linked, so nobody shares a color">
+                <Ellipse Width="14" Height="14" Fill="{Binding MyColor}"/>
+                <TextBlock Text="Your color" Classes="muted" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Panel>
           </Grid>
           <Panel Grid.Row="1" x:Name="BoardHost" ClipToBounds="True">
             <s:PlanCanvas x:Name="Board"/>
-            <StackPanel IsVisible="{Binding NoFloors}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+            <StackPanel IsVisible="{Binding NoFloors}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,44">
               <TextBlock Text="{Binding NoFloorText}" Classes="muted" HorizontalAlignment="Center" IsHitTestVisible="False"/>
               <Button Classes="chip" Content="Add a floor picture" Click="AddFloor" HorizontalAlignment="Center"/>
             </StackPanel>
             <Canvas x:Name="LabelLayer" IsHitTestVisible="True" Background="{x:Null}">
               <TextBox x:Name="LabelBox" IsVisible="False" Width="190" MaxLength="80" Watermark="Type, then Enter" KeyDown="LabelKey" LostFocus="LabelDone"/>
             </Canvas>
+            <Border IsVisible="{Binding Peeking}" IsHitTestVisible="False" Background="#0B0F16" BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="2">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Peek.Name}" Classes="h2" Margin="12,8" TextTrimming="CharacterEllipsis"/>
+                <s:PlanPicture Grid.Row="1" Map="{Binding Peek.Map}" Items="{Binding Peek.Items}"/>
+              </Grid>
+            </Border>
           </Panel>
-          <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="8,6">
-            <ItemsControl ItemsSource="{Binding Floors}" IsVisible="{Binding HasFloors}" Margin="0,0,10,0">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:PlanFloorTab">
-                  <Button Classes="pick" Classes.on="{Binding Selected}" Padding="8,3" FontSize="12" FontWeight="SemiBold" Content="{Binding Name}" Command="{Binding $parent[ItemsControl].DataContext.SetFloorCommand}" CommandParameter="{Binding}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Grid.Column="1" Text="{Binding Hint}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Hint}"/>
-          </Grid>
+          <TextBlock Grid.Row="2" Text="{Binding Hint}" Classes="muted" FontSize="12" Margin="10,5" TextTrimming="CharacterEllipsis"/>
         </Grid>
       </Border>
       <Border Grid.Column="2" Classes="card" Padding="12">
@@ -150,17 +213,18 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="m:PlanMate">
                     <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,9">
-                      <Button Classes="pick" Width="42" Height="42" Background="#14FFFFFF" VerticalAlignment="Top" ToolTip.Tip="{Binding OperatorTip}" Command="{Binding $parent[ItemsControl].DataContext.AssignCommand}" CommandParameter="{Binding}">
+                      <Button Classes="pick" Width="42" Height="42" Background="#14FFFFFF" VerticalAlignment="Top" ToolTip.Tip="{Binding OperatorTip}" Click="OpenPicker">
                         <Panel>
                           <c:OperatorIcon Operator="{Binding Operator}" Width="34" Height="34" IsVisible="{Binding HasOperator}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                           <TextBlock Text="+" FontSize="18" Foreground="{DynamicResource Skin.Faint}" IsVisible="{Binding NoOperator}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Panel>
                       </Button>
                       <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="3">
-                        <Grid ColumnDefinitions="Auto,Auto,*" Height="22">
-                          <TextBlock Text="{Binding Name}" Classes="player" FontSize="13" MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="1" Text="you" Classes="muted" FontSize="11" Margin="6,0,0,0" IsVisible="{Binding IsYou}" VerticalAlignment="Center"/>
-                          <Button Grid.Column="2" Classes="lookup" Padding="7,1" FontSize="11" HorizontalAlignment="Right" Content="{Binding LinkLabel}" IsVisible="{Binding HasApp}" ToolTip.Tip="{Binding LinkTip}" Command="{Binding $parent[ItemsControl].DataContext.LinkCommand}" CommandParameter="{Binding}"/>
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,*" Height="22">
+                          <Ellipse Width="9" Height="9" Margin="0,0,6,0" Fill="{Binding Color}" IsVisible="{Binding HasColor}" VerticalAlignment="Center" ToolTip.Tip="Their color on the map"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" Classes="player" FontSize="13" MaxWidth="104" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="you" Classes="muted" FontSize="11" Margin="6,0,0,0" IsVisible="{Binding IsYou}" VerticalAlignment="Center"/>
+                          <Button Grid.Column="3" Classes="lookup" Padding="7,1" FontSize="11" HorizontalAlignment="Right" Content="{Binding LinkLabel}" IsVisible="{Binding HasApp}" ToolTip.Tip="{Binding LinkTip}" Command="{Binding $parent[ItemsControl].DataContext.LinkCommand}" CommandParameter="{Binding}"/>
                         </Grid>
                         <TextBox Text="{Binding Job, Mode=TwoWay}" Watermark="Job" MaxLength="80" FontSize="12" MinHeight="0" Padding="7,3" GotFocus="JobFocus" LostFocus="JobDone" KeyDown="JobKey"/>
                       </StackPanel>
@@ -191,4 +255,37 @@
       </Border>
     </Grid>
   </Grid>
+  <Border x:Name="Picker" IsVisible="False" Background="#01000000" PointerPressed="PickerBack">
+    <Border x:Name="PickerCard" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#F2141B26" BorderBrush="{DynamicResource Design.Line}" BorderThickness="1" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="10" BoxShadow="0 8 24 0 #80000000" PointerPressed="Inside">
+      <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto" Height="24">
+          <TextBlock x:Name="PickerTitle" FontWeight="SemiBold" FontSize="13" MaxWidth="210" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,8,0"/>
+          <Button x:Name="PickerClear" Grid.Column="1" Classes="lookup" Padding="8,1" FontSize="11.5" Content="Clear" Click="ClearOperator"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Operators}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:PlanToken">
+              <Button Classes="pick" ToolTip.Tip="{Binding Name}" Click="PickOperator">
+                <c:OperatorIcon Operator="{Binding Name}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </Border>
+  <Border x:Name="SaveBox" IsVisible="False" Background="#80000000" PointerPressed="SaveBack">
+    <Border Width="330" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F2141B26" BorderBrush="{DynamicResource Design.Line}" BorderThickness="1" CornerRadius="{DynamicResource Design.RadiusSmall}" Padding="16" PointerPressed="Inside">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Name this preset" Classes="h2"/>
+        <TextBox x:Name="PlayName" MaxLength="40" Watermark="Name" KeyDown="SaveKey"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="chip" Content="Cancel" Click="CancelSave"/>
+          <Button Classes="primary" Content="Save" Click="SavePlay"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+  </Panel>
 </UserControl>

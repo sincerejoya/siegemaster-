@@ -76,14 +76,11 @@ public sealed class LiveModel : UiObject
     public bool AutoScan { get; set; } = true;
     public string AutoScanLabel => AutoScan ? "Auto-scan on" : "Auto-scan off";
     public string ScanStatus { get; set; } = "Ready";
-    public string Status { get; set; } = "Paste a lobby or press Tab once in a match.";
+    public string Status { get; set; } = "Press Tab once in a match.";
     public bool Loading { get; set; }
     public bool IsSample { get; set; }
-    public string PasteText { get; set; } = "";
-    public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
     public ICommand ScanCommand { get; set; } = RelayCommand.Noop;
     public ICommand SetStatsModeCommand { get; set; } = RelayCommand.Noop;
-    public ICommand SetPlatformCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleAutoScanCommand { get; set; } = RelayCommand.Noop;
     public ICommand ArmTabCommand { get; set; } = RelayCommand.Noop;
     public ICommand LoadAllCommand { get; set; } = RelayCommand.Noop;
@@ -92,6 +89,9 @@ public sealed class LiveModel : UiObject
     public bool Armed { get; set; }
     public string ArmScanLabel { get; set; } = "Arm next scan";
     public bool ShowLoadAll => ClickToScan && !IsSample;
+    public bool NoPeakKey { get; set; }
+    /// <summary>Says so when Max cannot reach past seasons, so nobody takes it for a lifetime rank.</summary>
+    public bool ShowPeakNotice => NoPeakKey && ShowLifetime && !IsSample;
     public List<LivePlayer> TeamA { get; set; } = [];
     public List<LivePlayer> TeamB { get; set; } = [];
     public TeamAverages AverageA => new(TeamA);
@@ -191,6 +191,7 @@ public sealed class SeasonStatsModel : UiObject
     public string Peak { get; set; } = "—";
     public string PeakColor { get; set; } = "#8b8d93";
     public string PeakTip { get; set; } = "Lifetime peak rank and RP";
+    public string PeakLabel { get; set; } = "LIFETIME PEAK";
     public string PeakRp { get; set; } = "";
     public string Matches { get; set; } = "—";
     public string Record { get; set; } = "—";
@@ -389,7 +390,36 @@ public sealed class SettingsModel : UiObject
     public string Version { get; set; } = "";
     public string MainHotkey { get; set; } = "Alt+X";
     public string ScoreboardHotkey { get; set; } = "`";
-    public string ScoreboardMode { get; set; } = "Hold";
+    public string MinimapHotkey { get; set; } = "F7";
+    public string MinimapFloorHotkey { get; set; } = "";
+    public string MinimapHotkeyText => HotkeyService.Label(MinimapHotkey);
+    public string MinimapFloorHotkeyText => HotkeyService.Label(MinimapFloorHotkey);
+    public string MinimapRecordText => Recording == "minimap" ? Listening : "Change";
+    public string MinimapFloorRecordText => Recording == "floor" ? Listening : "Change";
+    public ICommand RecordMinimapCommand { get; set; } = RelayCommand.Noop;
+    public ICommand RecordMinimapFloorCommand { get; set; } = RelayCommand.Noop;
+    public ICommand ToggleMinimapCommand { get; set; } = RelayCommand.Noop;
+    public ICommand MoveMinimapCommand { get; set; } = RelayCommand.Noop;
+    public Action? MinimapChanged { get; set; }
+    double _minimapScale = 1;
+    double _minimapOpacity = 85;
+    public double MinimapScale
+    {
+        get => _minimapScale;
+        set { if (Set(ref _minimapScale, Math.Clamp(value, 0.7, 2))) MinimapChanged?.Invoke(); }
+    }
+    public double MinimapOpacity
+    {
+        get => _minimapOpacity;
+        set { if (Set(ref _minimapOpacity, Math.Clamp(value, 20, 100))) MinimapChanged?.Invoke(); }
+    }
+    /// <summary>Which hotkey is being chosen: "main", "overlay", "minimap", "floor" or nothing.</summary>
+    public string Recording { get; set; } = "";
+    public string MainHotkeyText => HotkeyService.Label(MainHotkey);
+    public string ScoreboardHotkeyText => HotkeyService.Label(ScoreboardHotkey);
+    public string MainRecordText => Recording == "main" ? Listening : "Change";
+    public string OverlayRecordText => Recording == "overlay" ? Listening : "Change";
+    const string Listening = "Press it now (click to cancel)";
     public bool ScoreboardHold { get; set; } = true;
     public bool ScoreboardEnabled { get; set; } = true;
     public string Email { get; set; } = "";
@@ -407,8 +437,6 @@ public sealed class SettingsModel : UiObject
     public bool StatsCcFallback { get; set; }
     public bool ReduceMotion { get; set; }
     public bool Lightweight { get; set; }
-    public string Platform { get; set; } = "pc";
-    public string PasteText { get; set; } = "";
     public string AccountStatus { get; set; } = "Not signed in.";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
@@ -466,8 +494,6 @@ public sealed class SettingsModel : UiObject
     public ICommand RecordMainCommand { get; set; } = RelayCommand.Noop;
     public ICommand RecordScoreCommand { get; set; } = RelayCommand.Noop;
     public ICommand OpenUbisoftCommand { get; set; } = RelayCommand.Noop;
-    public ICommand SetPlatformCommand { get; set; } = RelayCommand.Noop;
-    public ICommand PasteCommand { get; set; } = RelayCommand.Noop;
     public ICommand ToggleOverlayCommand { get; set; } = RelayCommand.Noop;
 
     public bool ShowAccount => Section == "Account";

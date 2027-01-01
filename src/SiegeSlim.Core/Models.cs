@@ -64,6 +64,8 @@ public sealed class RankChip
     public int? Rp { get; init; }
     public string Color { get; init; } = "#8b8d93";
     public bool Unknown { get; init; }
+    /// <summary>True when this is the best of every season, not only the current one.</summary>
+    public bool Lifetime { get; init; }
 }
 
 public sealed class RateLine

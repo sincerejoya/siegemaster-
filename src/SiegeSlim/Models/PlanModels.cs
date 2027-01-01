@@ -6,7 +6,9 @@ namespace SiegeSlim.Models;
 
 public sealed class PlanModel : UiObject
 {
+    /// <summary>No tool picked. Right-drag moves things whatever the tool is.</summary>
     public const string Move = "move";
+    public const string Erase = "erase";
     public static readonly string[] Palette = ["#FFD24A", "#5EC8FF", "#7CE38B", "#FF8A5C", "#C79BFF"];
 
     static readonly List<PlanToken> AttackOps = Tokens(PlanSide.Attack);
@@ -48,11 +50,13 @@ public sealed class PlanModel : UiObject
     public List<PlanToken> Marks => IsAttack ? AttackMarks : DefenseMarks;
     public string Hint => Tool switch
     {
-        Move => "Drag things to move them. Right-click removes one.",
+        Move => "Right-drag moves something. Delete removes what is under the mouse.",
+        Erase => "Click or drag over things to remove them.",
         PlanItem.Arrow => "Drag on the map to draw an arrow.",
         PlanItem.Pen => "Drag on the map to draw.",
         PlanItem.Label => "Click the map, then type.",
-        _ when Tool.StartsWith("op:", StringComparison.Ordinal) => "Click the map to place " + Tool[3..] + ", or click a teammate to give it to them.",
+        "mark:hold" => "Drag from where they stand to where they look. Pull the white dots to change it.",
+        _ when Tool.StartsWith("op:", StringComparison.Ordinal) => "Click the map to place " + Tool[3..] + ".",
         _ => "Click the map to place it.",
     };
 
@@ -64,6 +68,40 @@ public sealed class PlanModel : UiObject
     public string LinkStatus { get; set; } = "";
     public int LinkedCount { get; set; }
     public bool IsLinked => LinkedCount > 0;
+    public bool NotLinked => !IsLinked;
+    public IBrush MyColor => Brush.Parse(Palette[Math.Clamp(Color, 0, Palette.Length - 1)]);
+
+    /// <summary>What is slid out on the left: "ops", "plays" or nothing.</summary>
+    public string Drawer { get; set; } = "";
+    public bool DrawerOpen => Drawer.Length > 0;
+    public bool OperatorsOpen => Drawer == "ops";
+    public bool PlaysOpen => Drawer == "plays";
+    public string DrawerArrow => OperatorsOpen ? "M15,5 L8,12 L15,19" : "M9,5 L16,12 L9,19";
+    public string DrawerTip => OperatorsOpen ? "Hide the operators" : "Show the operators";
+
+    public List<PlanPlayRow> Plays { get; set; } = [];
+    public bool NoPlays => Plays.Count == 0;
+    public string PlaysTitle => Map + " · " + (IsAttack ? "attack" : "defense");
+    /// <summary>The saved play under the mouse, shown over the board.</summary>
+    public PlanPlayRow? Peek { get; set; }
+    public bool Peeking => Peek is not null;
+    public bool CanSuggest { get; set; }
+    public string PlayAction => CanSuggest ? "Suggest" : "Use";
+    public string PlayActionTip => CanSuggest ? "Ask your linked teammates to vote on it" : "Put it on the map";
+    public bool CanSave { get; set; }
+
+    public PlanVoteCard? Vote { get; set; }
+    public bool Voting => Vote is not null;
+    public string VoteLine => Vote is null ? "" : Vote.Title + ": " + Vote.Name + (Vote.CanAnswer ? ". Vote in SiegeMaster." : "");
+    public string Toast { get; set; } = "";
+    public bool HasToast => Toast.Length > 0;
+
+    public bool MinimapShown { get; set; }
+    public bool MinimapUnlocked { get; set; }
+    public string MinimapLabel => MinimapShown ? "Hide minimap" : "Show minimap";
+    public string MinimapTip { get; set; } = "Shows this floor over the game";
+    public ICommand ToggleMinimapCommand { get; set; } = RelayCommand.Noop;
+    public ICommand LockMinimapCommand { get; set; } = RelayCommand.Noop;
     public string Room { get; set; } = "";
 
     bool _find = true;
@@ -77,7 +115,14 @@ public sealed class PlanModel : UiObject
     public ICommand SetColorCommand { get; set; } = RelayCommand.Noop;
     public ICommand UndoCommand { get; set; } = RelayCommand.Noop;
     public ICommand ClearCommand { get; set; } = RelayCommand.Noop;
-    public ICommand AssignCommand { get; set; } = RelayCommand.Noop;
+    public ICommand DrawerCommand { get; set; } = RelayCommand.Noop;
+    public ICommand UsePlayCommand { get; set; } = RelayCommand.Noop;
+    public ICommand DeletePlayCommand { get; set; } = RelayCommand.Noop;
+    public ICommand VoteYesCommand { get; set; } = RelayCommand.Noop;
+    public ICommand VoteNoCommand { get; set; } = RelayCommand.Noop;
+    public ICommand CancelVoteCommand { get; set; } = RelayCommand.Noop;
+    public Action<PlanMate, string>? OperatorPicked;
+    public Action<string>? PlaySaved;
     public ICommand LinkCommand { get; set; } = RelayCommand.Noop;
 
     public Action<PlanItem>? ItemAdded;
@@ -102,6 +147,25 @@ public sealed class PlanToken(string tool, string name) : UiObject
     public bool Selected { get => _selected; set => Set(ref _selected, value); }
 }
 
+/// <summary>One saved play in the list.</summary>
+public sealed class PlanPlayRow(PlanPlay play) : UiObject
+{
+    bool _sure;
+    public PlanPlay Play { get; } = play;
+    public string Name => Play.Name;
+    public string Map => PlanPlay.MapOf(Play.Board) ?? "";
+    public IReadOnlyList<PlanItem> Items => Play.Items;
+    /// <summary>Delete was clicked once and waits for the second click.</summary>
+    public bool Sure { get => _sure; set { if (Set(ref _sure, value)) Refresh(); } }
+    public string DeleteLabel => Sure ? "Sure?" : "Delete";
+}
+
+/// <summary>The pop-up for a suggested play.</summary>
+public sealed record PlanVoteCard(string Id, string Title, string Name, string Map, IReadOnlyList<PlanItem> Items, string Tally, bool IsMine, bool CanAnswer, string Answer)
+{
+    public bool Answered => Answer.Length > 0;
+}
+
 public sealed record PlanColor(int Index, IBrush Fill, bool Selected);
 public sealed record PlanFloorTab(int Index, string Name, bool Selected);
 
@@ -113,7 +177,10 @@ public sealed class PlanMate : UiObject
     public string Operator { get; set; } = "";
     public bool HasOperator => Operator.Length > 0;
     public bool NoOperator => !HasOperator;
-    public string OperatorTip => HasOperator ? Operator + " · click to clear" : "Pick an operator on the left, then click here";
+    public string OperatorTip => HasOperator ? Operator + " · click to change" : "Pick an operator";
+    /// <summary>Their colour on the plan, or none when they are not linked.</summary>
+    public IBrush? Color { get; set; }
+    public bool HasColor => Color is not null;
     public string Job { get; set; } = "";
     public bool Editing { get; set; }
     public string? PeerId { get; set; }

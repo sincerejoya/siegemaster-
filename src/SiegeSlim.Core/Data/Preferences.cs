@@ -47,7 +47,6 @@ public sealed class AppPreferences
     public string LiveStatsMode { get; set; } = "lifetime";
     public string LiveLookupMode { get; set; } = LiveLookup.Click;
     public bool LiveLightweight { get; set; }
-    public string LivePlatform { get; set; } = "pc";
     public string GraphMetric { get; set; } = "rp";
     public string GraphRange { get; set; } = "30d";
     public string GraphSeason { get; set; } = "All Seasons";
@@ -60,11 +59,29 @@ public sealed class AppPreferences
     public bool SignInNoticeAccepted { get; set; }
     public bool PlanFindTeammates { get; set; } = true;
     public bool PlanAskFirst { get; set; }
+    public int PlanColor { get; set; }
+    public bool PlanOperatorsOpen { get; set; }
+    public string MinimapHotkey { get; set; } = "F7";
+    public string MinimapFloorHotkey { get; set; } = "";
+    public double MinimapScale { get; set; } = 1;
+    public double MinimapOpacity { get; set; } = 85;
+    public int? MinimapX { get; set; }
+    public int? MinimapY { get; set; }
+
+    /// <summary>A first install. Anyone with saved preferences keeps their own look.</summary>
+    public static AppPreferences Fresh() => new()
+    {
+        UiDesign = UiDesigns.TacticalGlass,
+        Skin = "amber",
+        SkinHue = 38,
+        SkinGlow = 50,
+        SkinOpacity = 100, LiveLookupMode = LiveLookup.Auto,
+    };
 
     public static AppPreferences Load(LocalStore store)
     {
         var json = store.Get("preferences");
-        if (string.IsNullOrWhiteSpace(json)) return new AppPreferences();
+        if (string.IsNullOrWhiteSpace(json)) return Fresh();
         try
         {
             return JsonSerializer.Deserialize<AppPreferences>(json) ?? new AppPreferences();

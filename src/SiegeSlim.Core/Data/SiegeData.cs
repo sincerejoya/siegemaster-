@@ -830,7 +830,6 @@ public sealed class SiegeData : ISiegeData
         if (session?.Ticket is not null) status += " Ubisoft Direct.";
         else if (HasArenyzeKey) status += " Arenyze.";
         if (fuzzy > 0) status += $" {fuzzy} used a close spelling.";
-        status += " Paste names if one is wrong.";
         var match = StatsParser.FromNames(rows, source, status);
         match.Playlist = playlist ?? match.Playlist;
         match.FreeForAll = ScoreboardLayout.IsFreeForAllText(match.Playlist);
@@ -909,6 +908,7 @@ public sealed class SiegeData : ISiegeData
             var header = UbiSkillParser.Header(profile, boards);
             header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards) ?? header.MaxFlex;
             header.Level = await _ubi.LevelSafeAsync(session, profile.ProfileId, ct).ConfigureAwait(false);
+            await FetchPeaksAsync([header], TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
             header = Remember(header);
             LobbyLog.Line("Player lookup: " + name + " ok");
             return CopySelf(StatsParser.RowFromProfile(header, header.Username, header.Hidden, playlist: playlist), header.ProfileId);
@@ -941,6 +941,7 @@ public sealed class SiegeData : ISiegeData
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
         wait.CancelAfter(TimeSpan.FromSeconds(12));
         var ids = rows.Select(row => row.ProfileId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var peaks = FetchPeaksAsync(ids.Select(id => _headers.GetValueOrDefault(id)).OfType<PlayerHeader>().ToList(), TimeSpan.FromSeconds(20), ct);
         try
         {
             // One request covers the whole lobby. Asking per player is what gets an account slowed down.
@@ -970,6 +971,12 @@ public sealed class SiegeData : ISiegeData
             }
         }
         catch (OperationCanceledException) { /* the ranks already shown stay */ }
+        await peaks.ConfigureAwait(false);
+        if (ct.IsCancellationRequested) return;
+        foreach (var row in match.TeamA.Concat(match.TeamB).ToList())
+            if (!string.IsNullOrWhiteSpace(row.ProfileId) && _headers.TryGetValue(row.ProfileId, out var header))
+                Publish(row, header);
+        updated(match);
 
         void Publish(LiveRow row, PlayerHeader header)
         {
@@ -1346,6 +1353,7 @@ public sealed class SiegeData : ISiegeData
                     var archived = await _ubi.ArchivedSafeAsync(session, [profileId], archiveWait.Token).ConfigureAwait(false);
                     var header = UbiSkillParser.Header(profile, boards, level, hs);
                     header.MaxFlex = UbiSkillParser.LifetimePeak(profile.ProfileId, profile.Platform == "pc" ? "pc" : "console", boards, archived) ?? header.MaxFlex;
+                    await FetchPeaksAsync([header], TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
                     return Remember(header);
                 }
             }
@@ -1409,9 +1417,41 @@ public sealed class SiegeData : ISiegeData
     PlayerHeader Remember(PlayerHeader header)
     {
         if (!string.IsNullOrWhiteSpace(header.ProfileId))
+        {
+            if (header.MaxSolo is { Unknown: false } solo && (header.MaxFlex is null || header.MaxFlex.Unknown || (header.MaxFlex.Rp ?? 0) < (solo.Rp ?? 0)))
+                header.MaxFlex = solo;
+            if (SavedPeak.Parse(_store.Get(SavedPeak.Key(header.ProfileId))) is SavedPeak peak)
+                header.MaxFlex = peak.Best(header.MaxFlex);
             _headers[header.ProfileId] = header;
+        }
         SaveSelfCache(header);
         return header;
+    }
+
+    /// <summary>Saves the all-season peak of each player who does not have one for this season yet.</summary>
+    async Task FetchPeaksAsync(IReadOnlyList<PlayerHeader> players, TimeSpan limit, CancellationToken ct)
+    {
+        if (!HasArenyzeKey) return;
+        var due = players.Where(player => !string.IsNullOrWhiteSpace(player.ProfileId) && !player.Hidden
+            && (SavedPeak.Parse(_store.Get(SavedPeak.Key(player.ProfileId))) is not SavedPeak saved || saved.Season < player.SeasonId)).ToList();
+        if (due.Count == 0) return;
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(limit);
+        var got = 0;
+        await Task.WhenAll(due.Select(async player =>
+        {
+            try
+            {
+                var json = await _arenyze.ProfileAsync(player.Username, PlatformType(player.Platform), wait.Token, keep: false).ConfigureAwait(false);
+                // Arenyze looks people up by name, so make sure it is the same account.
+                if (ArenyzeParser.Profile(json)?.ProfileId.Equals(player.ProfileId, StringComparison.OrdinalIgnoreCase) != true) return;
+                if (SavedPeak.FromArenyze(JsonRead.ParseObj(json), player.SeasonId) is not SavedPeak peak) return;
+                _store.Set(SavedPeak.Key(player.ProfileId), peak.ToJson());
+                Interlocked.Increment(ref got);
+            }
+            catch (Exception ex) when (ex is ApiException or OperationCanceledException or System.Text.Json.JsonException or HttpRequestException) { /* Max stays on this season */ }
+        })).ConfigureAwait(false);
+        LobbyLog.Line("Lifetime peaks: " + got + " of " + due.Count + " loaded");
     }
 
     LiveRow CopySelf(LiveRow row, string? id)

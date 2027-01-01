@@ -35,7 +35,7 @@
           <StackPanel Orientation="Horizontal" Spacing="18">
             <c:RankBadge Rank="{Binding Peak}" Color="{Binding PeakColor}" EmblemSize="72"/>
             <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="LIFETIME PEAK" Classes="col"/>
+              <TextBlock Text="{Binding PeakLabel}" Classes="col"/>
               <TextBlock Text="{Binding Peak}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Skin.Fg}"/>
               <TextBlock Text="{Binding PeakRp}" Classes="muted"/>
             </StackPanel>

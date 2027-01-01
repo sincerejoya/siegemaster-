@@ -141,9 +141,9 @@ public class PlanningTests
         var mine = a.Put(Op(a, "Ash"))!;
         b.Merge(mine);
         a.Merge(b.Put(mine with { Points = [0.9, 0.9] })!);
-        Assert.Null(a.Undo());
+        Assert.Empty(a.Undo());
         var second = a.Put(Op(a, "Sledge"))!;
-        Assert.True(a.Undo()!.Gone);
+        Assert.True(a.Undo().Single().Gone);
         Assert.DoesNotContain(a.On("house|attack"), item => item.Id == second.Id);
     }
 
@@ -346,7 +346,8 @@ public class PlanningTests
     public void Every_operator_and_map_the_planner_lists_is_known()
     {
         var assets = Path.Combine(Root(), "src", "SiegeSlim", "Assets");
-        foreach (var name in PlanOperators.Attackers.Concat(PlanOperators.Defenders))
+        // These two have no picture yet and show a letter.
+        foreach (var name in PlanOperators.Attackers.Concat(PlanOperators.Defenders).Except(["Solid Snake", "Noor"]))
             Assert.True(File.Exists(Path.Combine(assets, "operators", name.ToLowerInvariant() + ".png")), name);
         var listed = PlanOperators.Attackers.Concat(PlanOperators.Defenders).Select(name => name.ToLowerInvariant()).ToList();
         Assert.Equal(listed.Count, listed.Distinct().Count());
@@ -361,5 +362,185 @@ public class PlanningTests
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "SiegeSlim.sln"))) folder = folder.Parent;
         return folder!.FullName;
+    }
+
+    static PlanItem On(string id, string kind = PlanItem.Mark, string text = "drone", string who = "0", params double[] points) =>
+        new() { Id = id, Board = "house|attack", Kind = kind, Text = text, Who = who, Points = points.Length > 0 ? points : [0.4, 0.5] };
+
+    static (Room Room, PlanSession[] All, PlanBoard[] Boards) Linked(int people)
+    {
+        var room = new Room();
+        var boards = Enumerable.Range(0, people).Select(i => new PlanBoard("app" + i)).ToArray();
+        var all = boards.Select((board, i) => room.Join("p" + i, Key, Team[i], board, Team, Enemy)).ToArray();
+        return (room, all, boards);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Linked_teammates_all_end_up_with_different_colors(int people)
+    {
+        var (_, all, _) = Linked(people);
+        Assert.Equal(people, all.Select(session => session.Color).Distinct().Count());
+        foreach (var session in all)
+            Assert.Equal(all.Where(other => other != session).Select(other => (int?)other.Color).Order(), session.Peers.Select(peer => peer.Color).Order());
+        Assert.False(all[0].SetColor(4));
+    }
+
+    [Fact]
+    public void A_free_color_is_kept_when_linking()
+    {
+        var room = new Room();
+        var one = room.Join("1", Key, Team[0], new PlanBoard("a"), Team, Enemy);
+        Assert.True(one.SetColor(3));
+        var two = room.Join("2", Key, Team[1], new PlanBoard("b"), Team, Enemy);
+        Assert.Equal((3, 0), (one.Color, two.Color));
+    }
+
+    [Fact]
+    public void A_new_color_changes_what_you_drew_and_nothing_else()
+    {
+        var board = new PlanBoard("a");
+        var mine = board.Put(On(board.NewId()))!;
+        board.Merge(On("b-1") with { Clock = 5, Author = "b" });
+        Assert.Equal([mine.Id], board.Recolor("2").Select(item => item.Id));
+        Assert.Equal("0", board.All.Single(item => item.Id == "b-1").Who);
+        Assert.True(board.Undo().Single().Gone);
+    }
+
+    [Fact]
+    public void Undo_takes_back_a_whole_play_at_once()
+    {
+        var board = new PlanBoard("a");
+        board.PutAll(Enumerable.Range(0, 30).Select(_ => On(board.NewId())).ToList());
+        Assert.Equal(30, board.Undo().Count);
+        Assert.Empty(board.On("house|attack"));
+    }
+
+    static PlanPlay Play(int items = 70)
+    {
+        var board = new PlanBoard("a");
+        for (var i = 0; i < items; i++) board.Put(On(board.NewId()) with { Floor = i % 3 });
+        return PlanPlay.From(board, "house|attack", "Roof rush")!;
+    }
+
+    [Fact]
+    public void A_suggested_play_reaches_everyone_and_passes_on_a_majority()
+    {
+        var (room, all, _) = Linked(3);
+        var ended = new List<string>();
+        foreach (var session in all) session.Decided += (vote, passed) => ended.Add(vote.Play.Name + " " + passed);
+        Assert.True(all[0].Suggest(Play(), DateTime.UtcNow));
+        Assert.False(all[0].Suggest(Play(), DateTime.UtcNow));
+        room.Pump();
+        foreach (var other in all.Skip(1))
+        {
+            Assert.Equal(("Roof rush", 70, Team[0]), (other.Vote!.Play.Name, other.Vote.Play.Items.Count, other.Vote.FromName));
+            Assert.All(other.Vote.Play.Items, item => Assert.Equal(all[0].Color.ToString(), item.Who));
+        }
+        all[1].CastVote(all[1].Vote!.Play.Id, true);
+        room.Pump();
+        Assert.Equal(["Roof rush True", "Roof rush True", "Roof rush True"], ended);
+        Assert.All(all, session => Assert.Null(session.Vote));
+        Assert.DoesNotContain(room.Seen, frame => frame.Contains("Roof"));
+    }
+
+    [Fact]
+    public void One_no_out_of_two_people_is_not_a_majority()
+    {
+        var (room, all, _) = Linked(2);
+        bool? result = null;
+        all[0].Decided += (_, passed) => result = passed;
+        all[0].Suggest(Play(), DateTime.UtcNow);
+        room.Pump();
+        all[1].CastVote(all[1].Vote!.Play.Id, false);
+        room.Pump();
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void A_vote_nobody_answers_does_not_pass_and_one_that_loses_its_suggester_ends()
+    {
+        var (room, all, _) = Linked(3);
+        var results = new List<bool?>();
+        all[0].Decided += (_, passed) => results.Add(passed);
+        all[2].Decided += (_, passed) => results.Add(passed);
+        all[0].Suggest(Play(3), DateTime.UtcNow);
+        room.Pump();
+        all[0].Tick(DateTime.UtcNow.AddSeconds(31));
+        room.Pump();
+        Assert.Equal([false, false], results);
+        all[1].Suggest(Play(3), DateTime.UtcNow);
+        room.Pump();
+        Assert.NotNull(all[2].Vote);
+        all[2].Receive("""{"t":"leave","id":"p1"}""");
+        Assert.Null(all[2].Vote);
+        Assert.Null(results[^1]);
+    }
+
+    [Fact]
+    public void Saved_plays_survive_a_restart_and_never_replace_each_other()
+    {
+        var folder = Directory.CreateTempSubdirectory("siege-plays-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "plays.json");
+            var plays = new PlanPlays(path);
+            plays.Add(Play());
+            var second = plays.Add(Play() with { Id = "second" });
+            Assert.Equal("Roof rush 2", second.Name);
+            plays = new PlanPlays(path);
+            Assert.Equal(["Roof rush", "Roof rush 2"], plays.On("house|attack").Select(play => play.Name));
+            Assert.Empty(plays.On("house|defense"));
+            plays.Remove("second");
+            Assert.Single(new PlanPlays(path).On("house|attack"));
+            File.WriteAllText(path, "not json");
+            Assert.Empty(new PlanPlays(path).On("house|attack"));
+            Assert.Equal("not json", File.ReadAllText(path + ".broken"));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public void A_saved_play_keeps_marks_but_not_names_or_jobs()
+    {
+        var board = new PlanBoard("a");
+        Assert.Null(PlanPlay.From(board, "house|attack", "x"));
+        board.Put(On(board.NewId()));
+        board.Put(On("pick", PlanItem.Pick, "Ash|open garage", "SomePlayer"));
+        Assert.DoesNotContain(PlanPlay.From(board, "house|attack", "  \n ")!.Items, item => item.Kind == PlanItem.Pick);
+    }
+
+    [Theory]
+    [InlineData(0, 30)]
+    [InlineData(2.5, 60)]
+    [InlineData(-3.1, 5)]
+    [InlineData(3.14, 80)]
+    public void A_cone_reads_back_as_it_was_drawn(double aim, double half)
+    {
+        var cone = PlanCone.Read(new PlanCone(800, 450, aim, 200, half * Math.PI / 180).Write(1600, 900), 1600, 900);
+        Assert.Equal(0, Math.IEEERemainder(cone.Aim - aim, 2 * Math.PI), 0.01);
+        Assert.Equal(half, cone.Half * 180 / Math.PI, 0.6);
+        Assert.Equal(200, cone.Reach, 1.0);
+        Assert.True(cone.Covers(800 + 100 * Math.Cos(aim), 450 + 100 * Math.Sin(aim)));
+        Assert.False(cone.Covers(800 - 100 * Math.Cos(aim), 450 - 100 * Math.Sin(aim)));
+    }
+
+    [Fact]
+    public void A_cone_at_the_edge_stays_on_the_map_and_can_be_sent()
+    {
+        var board = new PlanBoard("a");
+        var item = On(board.NewId(), PlanItem.Mark, "hold", "0", new PlanCone(1590, 450, 0, 300, 0.5).Write(1600, 900));
+        Assert.True(PlanCone.Has(board.Put(item)!));
+        Assert.All(item.Points, point => Assert.InRange(point, 0, 1));
+    }
+
+    [Fact]
+    public void Every_operator_is_listed_once_from_oldest_to_newest()
+    {
+        Assert.Equal(78, PlanOperators.Attackers.Concat(PlanOperators.Defenders).Distinct().Count());
+        Assert.Equal(("Sledge", "Solid Snake"), (PlanOperators.Attackers[0], PlanOperators.Attackers[^1]));
+        Assert.Equal(("Smoke", "Noor"), (PlanOperators.Defenders[0], PlanOperators.Defenders[^1]));
     }
 }

@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:SiegeSlim.Controls"
              x:Class="SiegeSlim.Views.LiveMatchView">
@@ -23,6 +23,12 @@
         <Button Classes="chip" Content="Overlay" Command="{Binding $parent[Window].DataContext.ToggleOverlayCommand}" ToolTip.Tip="Show or hide the in-game overlay"/>
       </StackPanel>
     </Grid>
+    <Border DockPanel.Dock="Top" Classes="card" Padding="14,8" Margin="20,0,20,10" IsVisible="{Binding ShowPeakNotice}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Without an Arenyze key, lifetime ranks still show but won't be accurate. Max only counts this season." TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="chip" Content="Add a free key" Margin="12,0,0,0" Command="{Binding $parent[Window].DataContext.ShowSettingsCommand}"/>
+      </Grid>
+    </Border>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8" Margin="20,0,20,16">
         <c:TeamPanel IsVisible="{Binding FreeForAll}" Label="LOBBY" CountLabel="{Binding LobbyCountLabel}" Rows="{Binding Lobby}" Averages="{Binding AverageA}" BlockBrush="{DynamicResource Team.A.Block}" BlockTextBrush="{DynamicResource Team.A.BlockText}" BlockLabelBrush="{DynamicResource Team.A.BlockLabel}"/>

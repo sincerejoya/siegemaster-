@@ -47,7 +47,7 @@
                 <Panel Classes="cell"><TextBlock Text="SCORE" Classes="col" HorizontalAlignment="Center"/></Panel>
                 <Panel Classes="cell"><TextBlock Text="PING" Classes="col" HorizontalAlignment="Center"/></Panel>
               </StackPanel>
-              <Panel Classes="max"><TextBlock Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Lifetime peak rank and RP"/></Panel>
+              <Panel Classes="max"><TextBlock Text="MAX" Classes="col" HorizontalAlignment="Center" ToolTip.Tip="Highest rank ever, when an Arenyze key is saved in Settings. Otherwise the highest this season."/></Panel>
             </StackPanel>
             <TextBlock Text="{Binding CountLabel, ElementName=Root}" Classes="col"/>
           </DockPanel>

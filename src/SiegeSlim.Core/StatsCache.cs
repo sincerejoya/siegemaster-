@@ -34,7 +34,7 @@ public sealed class StatsCache
     public static string CacheDirectory() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SiegeMaster", "cache");
 
-    public async Task<string> GetAsync(string key, TimeSpan ttl, Func<CancellationToken, Task<string>> fetch, CancellationToken ct)
+    public async Task<string> GetAsync(string key, TimeSpan ttl, Func<CancellationToken, Task<string>> fetch, CancellationToken ct, bool keep = true)
     {
         if (TryFresh(key, out var fresh)) return fresh;
         Task<string> work;
@@ -44,7 +44,7 @@ public sealed class StatsCache
                 work = pending;
             else
             {
-                work = LoadAsync(key, ttl, fetch, ct);
+                work = LoadAsync(key, ttl, fetch, ct, keep);
                 _flight[key] = work;
             }
         }
@@ -90,7 +90,7 @@ public sealed class StatsCache
         }
     }
 
-    async Task<string> LoadAsync(string key, TimeSpan ttl, Func<CancellationToken, Task<string>> fetch, CancellationToken ct)
+    async Task<string> LoadAsync(string key, TimeSpan ttl, Func<CancellationToken, Task<string>> fetch, CancellationToken ct, bool keep)
     {
         if (Clock() < _blockedUntil)
         {
@@ -103,7 +103,7 @@ public sealed class StatsCache
             var body = await fetch(ct).ConfigureAwait(false);
             _strikes = 0;
             Notice = null;
-            Store(key, body, ttl);
+            if (keep) Store(key, body, ttl);
             return body;
         }
         catch (ApiException ex) when (ex.Status == 429)

@@ -211,7 +211,7 @@ public static class RollbackExplain
         {
             Certainty = AttributionCertainty.Unknown,
             Headline = $"Rollback detected ({rpText}). No stored roster identifies a banned account.",
-            Detail = signal.Reason + " Save a scoreboard (scan or paste) or load match history with a stats.cc key so the next check can name a player. This app does not query reputation.gg.",
+            Detail = signal.Reason + " Scan a scoreboard or load match history with a stats.cc key so the next check can name a player. This app does not query reputation.gg.",
         };
     }
 

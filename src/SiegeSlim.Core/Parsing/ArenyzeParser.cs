@@ -36,6 +36,7 @@ public static class ArenyzeParser
         if (archived.Count == 0 && root["stats"] is JsonObject archivedStats)
             archived = UbiSkillParser.Archived(archivedStats.ToJsonString());
         header.MaxFlex = UbiSkillParser.LifetimePeak(profileId, platform == "pc" ? "pc" : "console", boards, archived) ?? header.MaxFlex;
+        if (SavedPeak.FromArenyze(root, header.SeasonId) is SavedPeak peak) header.MaxFlex = peak.Best(header.MaxFlex);
         return header;
     }
 

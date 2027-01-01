@@ -36,7 +36,7 @@ public static class SkinTheme
         Glass => new(199, 48, 76),
         Midnight => new(220, 42, GlassOpacity),
         Violet => new(270, 64, GlassOpacity),
-        Amber => new(38, 66, GlassOpacity),
+        Amber => new(38, 50, 100),
         Ice => new(210, 40, GlassOpacity),
         _ => new(199, 62, GlassOpacity),
     };

@@ -571,9 +571,9 @@ public static class StatsParser
 
     public static string PeakTip(RankChip? chip)
     {
-        if (chip is null || chip.Unknown) return "Lifetime peak rank is unavailable.";
+        if (chip is null || chip.Unknown) return "Peak rank is unavailable.";
         var rp = chip.Rp is > 0 ? " · " + chip.Rp.Value.ToString("N0") + " RP" : "";
-        return "Lifetime peak: " + chip.Name + rp;
+        return (chip.Lifetime ? "Lifetime peak: " : "Peak this season: ") + chip.Name + rp;
     }
 
     static string RankLabel(RankChip? chip)

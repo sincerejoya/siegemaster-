@@ -11,6 +11,7 @@ public sealed class AppSession : IDisposable
     public SettingsModel Settings { get; } = new();
     public ISiegeData Data { get; }
     public OverlayWindow Overlay { get; }
+    public MinimapWindow Minimap { get; }
     public MainWindow? Main { get; set; }
     readonly LocalStore _store;
     readonly PlayerNotesStore _notes = new(PlayerNotesStore.DefaultPath());
@@ -25,6 +26,7 @@ public sealed class AppSession : IDisposable
     Timer? _presence;
     Timer? _updateTimer;
     Window? _settings;
+    DateTime _recordedAt;
     CancellationTokenSource? _lobbyCts;
     int _lobbyGen;
     string? _seenMatch;
@@ -50,9 +52,11 @@ public sealed class AppSession : IDisposable
         _tabs.ReplayReady += path => Ui(() => _ = LoadReplayAsync(path));
         Overlay = new OverlayWindow { DataContext = Shell };
         Overlay.Moved += SaveOverlaySpot;
+        Minimap = new MinimapWindow { DataContext = Shell };
+        Minimap.Moved += SaveMinimapSpot;
         LobbyLog.Write = AppLog.Write;
         _account = new AccountScreens(Shell, data, ShowSampleLobby, Ui);
-        _plan = new PlanDesk(Shell.Plan, data.Preferences, data.SavePreferences, () => data.UbisoftName, Ui);
+        _plan = new PlanDesk(Shell.Plan, data.Preferences, data.SavePreferences, () => data.UbisoftName, Ui, plays: new PlanPlays(Path.Combine(ImageCache.LocalDir(), "plays.json")));
         Wire();
         LoadSettings();
         PublishSourceNotice();
@@ -103,7 +107,6 @@ public sealed class AppSession : IDisposable
         Shell.RemoveReactionCommand = new RelayCommand(p => RemoveReaction(p as ReactionChip));
         Shell.ToggleOverlayCommand = new RelayCommand(_ => ToggleOverlay());
         Shell.OpenLoginCommand = new RelayCommand(_ => OpenSettings("Account"));
-        Shell.Live.PasteCommand = new RelayCommand(_ => _ = PasteAsync());
         Shell.Live.ScanCommand = new RelayCommand(_ => _ = ScanAsync());
         Shell.Live.ArmTabCommand = new RelayCommand(_ =>
         {
@@ -138,17 +141,7 @@ public sealed class AppSession : IDisposable
             Data.SavePreferences();
             Shell.Live.Refresh();
         });
-        Shell.Live.SetPlatformCommand = new RelayCommand(p =>
-        {
-            var key = GamePlatforms.Normalize(p as string);
-            Shell.Live.Platform = key is "xbl" or "psn" ? key : "pc";
-            Settings.Platform = Shell.Live.Platform;
-            Data.Preferences.LivePlatform = Shell.Live.Platform;
-            Data.SavePreferences();
-            Shell.Live.Refresh();
-            Settings.Refresh();
-        });
-        Settings.Edited = SaveSettings;
+        Settings.Edited = () => SaveSettings();
         Settings.AcceptNoticeCommand = new RelayCommand(_ => AcceptSignInNotice());
         Settings.OpenCodeCommand = new RelayCommand(_ => OpenCode());
         Settings.SignInCommand = new RelayCommand(_ => _ = SignInAsync());
@@ -157,12 +150,6 @@ public sealed class AppSession : IDisposable
         Settings.BackLoginCommand = new RelayCommand(_ => BackToLogin());
         Settings.SaveAccountCommand = new RelayCommand(_ => SaveKey());
         Settings.SaveArenyzeCommand = new RelayCommand(_ => SaveArenyze());
-        Settings.SetPlatformCommand = Shell.Live.SetPlatformCommand;
-        Settings.PasteCommand = new RelayCommand(_ =>
-        {
-            Shell.Live.PasteText = Settings.PasteText;
-            _ = PasteAsync();
-        });
         Settings.ToggleOverlayCommand = Shell.ToggleOverlayCommand;
         Settings.OverlayChanged = () => Overlay.SetLook(Settings.OverlayScale, Settings.OverlayBackdrop / 100);
         Settings.MoveOverlayCommand = new RelayCommand(_ => SetOverlayUnlocked(true));
@@ -170,11 +157,23 @@ public sealed class AppSession : IDisposable
         Settings.OpenArenyzeCommand = new RelayCommand(_ => OpenArenyze());
         Settings.OpenUbisoftCommand = new RelayCommand(_ => OpenUbisoftAccount());
         Settings.CheckUpdateCommand = new RelayCommand(_ => _ = CheckUpdateAsync());
-        Settings.ApplyUpdateCommand = new RelayCommand(_ => _ = _updates.ApplyAsync());
+        Settings.ApplyUpdateCommand = new RelayCommand(_ =>
+        {
+            SaveSettings();
+            _ = _updates.ApplyAsync();
+        });
         Shell.ApplyUpdateCommand = Settings.ApplyUpdateCommand;
         Shell.DismissUpdateCommand = new RelayCommand(_ => _updates.Dismiss());
-        Settings.RecordMainCommand = new RelayCommand(_ => Settings.Section = "record-main");
-        Settings.RecordScoreCommand = new RelayCommand(_ => Settings.Section = "record-score");
+        Settings.RecordMainCommand = new RelayCommand(_ => RecordHotkey("main"));
+        Settings.RecordScoreCommand = new RelayCommand(_ => RecordHotkey("overlay"));
+        Settings.RecordMinimapCommand = new RelayCommand(_ => RecordHotkey("minimap"));
+        Settings.RecordMinimapFloorCommand = new RelayCommand(_ => RecordHotkey("floor"));
+        Settings.MinimapChanged = () => Minimap.SetLook(Settings.MinimapScale, Settings.MinimapOpacity / 100);
+        Settings.MoveMinimapCommand = new RelayCommand(_ => SetMinimapUnlocked(true));
+        Settings.ToggleMinimapCommand = Shell.Plan.ToggleMinimapCommand = new RelayCommand(_ => ToggleMinimap());
+        Shell.Plan.LockMinimapCommand = new RelayCommand(_ => SetMinimapUnlocked(false));
+        _hotkeys.MinimapPressed += () => Ui(ToggleMinimap);
+        _hotkeys.MinimapFloorPressed += () => Ui(() => { if (Shell.Plan.MinimapShown) _plan.NextFloor(); });
         _hotkeys.MainPressed += () => Ui(() => ToggleMain());
         _hotkeys.ScoreboardPressed += () => Ui(() => ToggleOverlay());
         _hotkeys.ScoreboardHeld += down => Ui(() => HoldOverlay(down));
@@ -188,8 +187,11 @@ public sealed class AppSession : IDisposable
         Settings.OverlayBackdrop = p.OverlayBackdrop;
         Settings.MainHotkey = p.MainHotkey;
         Settings.ScoreboardHotkey = p.ScoreboardHotkey;
+        Settings.MinimapHotkey = p.MinimapHotkey;
+        Settings.MinimapFloorHotkey = p.MinimapFloorHotkey;
+        Settings.MinimapScale = p.MinimapScale;
+        Settings.MinimapOpacity = p.MinimapOpacity;
         Settings.ScoreboardHold = p.ScoreboardHold;
-        Settings.ScoreboardMode = p.ScoreboardHold ? "Hold" : "Toggle";
         Settings.ScoreboardEnabled = p.ScoreboardEnabled;
         Settings.StartWithWindows = p.StartWithWindows;
         Settings.StartMinimized = p.StartMinimized;
@@ -200,7 +202,7 @@ public sealed class AppSession : IDisposable
         Settings.UpdateFeedUrl = p.UpdateFeedUrl;
         Settings.BetaChannel = string.Equals(p.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         Settings.Version = AppUpdates.AssemblyVersion;
-        var opacity = p.SkinOpacity < 0 || p.SkinOpacity >= 99.5 ? SkinTheme.GlassOpacity : p.SkinOpacity;
+        var opacity = p.SkinOpacity < 0 ? SkinTheme.GlassOpacity : p.SkinOpacity;
         Shell.Appearance.Load(p.Skin, p.SkinHue, p.SkinGlow, opacity, p.UiDesign);
         Settings.AutoScanOnMatch = p.AutoScanOnMatch;
         Settings.LiveLookupMode = LiveLookup.Normalize(p.LiveLookupMode);
@@ -210,9 +212,6 @@ public sealed class AppSession : IDisposable
         SiegeSlim.Controls.MotionBehaviors.ReduceMotion = p.ReduceMotion;
         Shell.Live.StatsMode = "lifetime";
         Shell.Live.Lightweight = p.LiveLightweight;
-        Shell.Live.Platform = GamePlatforms.Normalize(p.LivePlatform) is "xbl" or "psn" ? GamePlatforms.Normalize(p.LivePlatform) : "pc";
-        Settings.Platform = Shell.Live.Platform;
-        Settings.PasteText = Shell.Live.PasteText;
         ApplyLook(false);
         ShowSampleLobby();
         ShowPatchNotes();
@@ -232,13 +231,19 @@ public sealed class AppSession : IDisposable
         Settings.Section = "Account";
     }
 
-    void SaveSettings()
+    /// <summary>Saves what changed. The token is left alone while it may still be half typed.</summary>
+    void SaveSettings(bool token = true)
     {
         var p = Data.Preferences;
+        var before = System.Text.Json.JsonSerializer.Serialize(p);
         p.OverlayZoom = Settings.OverlayScale;
         p.OverlayBackdrop = Settings.OverlayBackdrop;
         p.MainHotkey = Settings.MainHotkey;
         p.ScoreboardHotkey = Settings.ScoreboardHotkey;
+        p.MinimapHotkey = Settings.MinimapHotkey;
+        p.MinimapFloorHotkey = Settings.MinimapFloorHotkey;
+        p.MinimapScale = Settings.MinimapScale;
+        p.MinimapOpacity = Settings.MinimapOpacity;
         p.ScoreboardHold = Settings.ScoreboardHold;
         p.ScoreboardEnabled = Settings.ScoreboardEnabled;
         p.StartWithWindows = Settings.StartWithWindows;
@@ -258,13 +263,12 @@ public sealed class AppSession : IDisposable
         Shell.Live.Lightweight = Settings.Lightweight;
         SiegeSlim.Controls.MotionBehaviors.ReduceMotion = Settings.ReduceMotion;
         p.LiveStatsMode = LiveStatsMode.Normalize(Shell.Live.StatsMode);
-        p.LivePlatform = Shell.Live.Platform;
         p.StatsCcFallback = Settings.StatsCcFallback;
         p.AutoShowOnMatch = Settings.AutoShowOnMatch;
         p.UpdateRepository = Settings.UpdateRepository.Trim();
         p.UpdateFeedUrl = Settings.UpdateFeedUrl.Trim();
         p.UpdateChannel = Settings.BetaChannel ? "beta" : "stable";
-        if (!string.IsNullOrWhiteSpace(Settings.UpdateToken))
+        if (token && !string.IsNullOrWhiteSpace(Settings.UpdateToken))
         {
             var blob = _secrets.Load();
             blob.UpdateToken = Settings.UpdateToken.Trim();
@@ -272,6 +276,7 @@ public sealed class AppSession : IDisposable
             Settings.UpdateToken = "";
             Settings.UpdateTokenHint = "A token is saved for this Windows user.";
         }
+        if (System.Text.Json.JsonSerializer.Serialize(p) == before) return;
         Data.SavePreferences();
         ApplyRuntime();
         Shell.Live.Refresh();
@@ -284,6 +289,9 @@ public sealed class AppSession : IDisposable
         _watch.Apply(p.OpenOverlayOnGameLaunch);
         StartupRegistration.Apply(p.StartWithWindows);
         Overlay.SetLook(p.OverlayZoom, p.OverlayBackdrop / 100);
+        Minimap.SetLook(p.MinimapScale, p.MinimapOpacity / 100);
+        Shell.Plan.MinimapTip = "Shows this floor over the game" + (HotkeyChord.TryParse(p.MinimapHotkey, out _) ? ". Hotkey: " + HotkeyService.Label(p.MinimapHotkey) : "");
+        Shell.Plan.Refresh();
         _scan.SetAutoScan(p.AutoScanOnMatch);
         PublishScan();
         var wantPresence = p.AutoShowOnMatch || p.AutoScanOnMatch;
@@ -294,20 +302,8 @@ public sealed class AppSession : IDisposable
     async Task LoadLiveAsync()
     {
         // Stored history stays off Live Match. Startup keeps the RNG sample lobby
-        // until this session scans, pastes names, or loads a replay.
+        // until this session scans or loads a replay.
         await Task.CompletedTask;
-    }
-
-    async Task PasteAsync()
-    {
-        var names = ScoreboardText.ParsePasted(Shell.Live.PasteText);
-        if (names.Count == 0)
-        {
-            Shell.Live.Status = "Paste up to ten names, one per line.";
-            Shell.Live.Refresh();
-            return;
-        }
-        await FillNames(names, "manual");
     }
 
     async Task ScanAsync()
@@ -317,7 +313,7 @@ public sealed class AppSession : IDisposable
         {
             _scan.FailScan();
             AppLog.Write("OCR read 0 names");
-            Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build. Paste names in the box until then.";
+            Shell.Live.Status = "Desktop capture and Windows OCR run in the Windows build.";
             Shell.Live.Refresh();
             PublishScan();
             return;
@@ -1026,6 +1022,8 @@ public sealed class AppSession : IDisposable
     {
         Shell.SourceNoticeVisible = Data.NeedsSourcePrompt;
         Shell.SourceNotice = Data.NeedsSourcePrompt ? DataSources.Prompt : "";
+        Shell.Live.NoPeakKey = !Data.HasArenyzeKey;
+        Shell.Live.Refresh();
         Shell.Refresh();
     }
 
@@ -1399,6 +1397,7 @@ public sealed class AppSession : IDisposable
         var p = Data.Preferences;
         Overlay.Place(p.OverlayX, p.OverlayY);
         CaptureSafeWindow.Show(Overlay);
+        Overlay.KeepAbove();
     }
 
     void HideOverlay()
@@ -1415,6 +1414,47 @@ public sealed class AppSession : IDisposable
         if (unlocked) ShowOverlay();
         else SaveOverlaySpot();
         Shell.Live.Refresh();
+    }
+
+    void ToggleMinimap()
+    {
+        if (CaptureSafeWindow.IsShown(Minimap)) HideMinimap();
+        else ShowMinimap();
+    }
+
+    void ShowMinimap()
+    {
+        Minimap.Topmost = true;
+        Minimap.Place(Data.Preferences.MinimapX, Data.Preferences.MinimapY);
+        CaptureSafeWindow.Show(Minimap);
+        Minimap.KeepAbove();
+        Shell.Plan.MinimapShown = true;
+        Shell.Plan.Refresh();
+    }
+
+    void HideMinimap()
+    {
+        if (Shell.Plan.MinimapUnlocked) SetMinimapUnlocked(false);
+        CaptureSafeWindow.Hide(Minimap);
+        Shell.Plan.MinimapShown = false;
+        Shell.Plan.Refresh();
+    }
+
+    void SetMinimapUnlocked(bool unlocked)
+    {
+        Shell.Plan.MinimapUnlocked = unlocked;
+        Minimap.SetClickThrough(!unlocked);
+        if (unlocked) ShowMinimap();
+        else SaveMinimapSpot();
+        Shell.Plan.Refresh();
+    }
+
+    void SaveMinimapSpot()
+    {
+        if (!CaptureSafeWindow.IsShown(Minimap)) return;
+        Data.Preferences.MinimapX = Minimap.Position.X;
+        Data.Preferences.MinimapY = Minimap.Position.Y;
+        Data.SavePreferences();
     }
 
     void SaveOverlaySpot()
@@ -1438,30 +1478,18 @@ public sealed class AppSession : IDisposable
             return;
         }
         var window = new SettingsWindow { DataContext = Settings };
-        window.KeyDown += (_, e) =>
-        {
-            if (Settings.Section is not ("record-main" or "record-score")) return;
-            var mods = "";
-            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) mods += "Ctrl+";
-            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt)) mods += "Alt+";
-            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift)) mods += "Shift+";
-            var key = e.Key == Avalonia.Input.Key.OemTilde ? "`" : e.Key.ToString();
-            if (key is "LeftCtrl" or "RightCtrl" or "LeftAlt" or "RightAlt" or "LeftShift" or "RightShift") return;
-            var chord = mods + key;
-            if (!HotkeyChord.TryParse(chord.Replace("OemTilde", "`"), out var parsed)) return;
-            if (Settings.Section == "record-main") Settings.MainHotkey = parsed.Canonical;
-            else
-            {
-                Settings.ScoreboardHotkey = parsed.Canonical;
-                Settings.ScoreboardMode = Settings.ScoreboardHold ? "Hold" : "Toggle";
-            }
-            Settings.Section = "Live";
-            SaveSettings();
-            Settings.Refresh();
-            e.Handled = true;
-        };
+        // While a hotkey is being chosen, Space, Enter, Alt+F4 and the rest must not work the window.
+        void Swallow(object? _, Avalonia.Input.KeyEventArgs e) => e.Handled |= Settings.Recording.Length > 0;
+        window.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, Swallow, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        window.AddHandler(Avalonia.Input.InputElement.KeyUpEvent, Swallow, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Save as things change. Waiting for the window to close lost them on Exit, an update or a shutdown.
+        void SaveSoon() => Avalonia.Threading.Dispatcher.UIThread.Post(() => SaveSettings(token: false));
+        window.AddHandler(Avalonia.Controls.Primitives.ToggleButton.IsCheckedChangedEvent, (_, _) => SaveSoon());
+        window.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, (_, _) => SaveSoon(), handledEventsToo: true);
+        window.Deactivated += (_, _) => SaveSoon();
         window.Closed += (_, _) =>
         {
+            StopRecording();
             SaveSettings();
             if (ReferenceEquals(_settings, window)) _settings = null;
         };
@@ -1469,11 +1497,50 @@ public sealed class AppSession : IDisposable
         window.Show();
     }
 
+    /// <summary>Starts choosing a hotkey, or calls it off when its button is clicked again.</summary>
+    void RecordHotkey(string which)
+    {
+        // A combo with a left click in it also lands on the button it was pressed over.
+        if (DateTime.UtcNow - _recordedAt < TimeSpan.FromMilliseconds(300)) return;
+        var again = Settings.Recording == which;
+        StopRecording();
+        if (again) return;
+        Settings.Recording = which;
+        Settings.Refresh();
+        _hotkeys.Record(() => _settings is { IsActive: true }, chord =>
+        {
+            Settings.Recording = "";
+            if (chord is { } picked)
+            {
+                _recordedAt = DateTime.UtcNow;
+                if (which == "main") Settings.MainHotkey = picked.Canonical;
+                else if (which == "minimap") Settings.MinimapHotkey = picked.Canonical;
+                else if (which == "floor") Settings.MinimapFloorHotkey = picked.Canonical;
+                else
+                {
+                    Settings.ScoreboardHotkey = picked.Canonical;
+                    Settings.ScoreboardEnabled = true;
+                }
+                SaveSettings(token: false);
+            }
+            Settings.Refresh();
+        });
+    }
+
+    void StopRecording()
+    {
+        _hotkeys.StopRecording();
+        Settings.Recording = "";
+        Settings.Refresh();
+    }
+
     public void Exit()
     {
+        SaveSettings();
         _updates.ApplyOnExitIfReady();
         Shell.ExitRequested = true;
         Overlay.Close();
+        Minimap.Close();
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
     }
