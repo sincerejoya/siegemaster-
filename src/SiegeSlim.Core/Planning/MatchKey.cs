@@ -11,10 +11,18 @@ namespace SiegeSlim.Core;
 /// </summary>
 public sealed partial record MatchKey(string Room, byte[] Secret)
 {
+    /// <summary>The Match ID that most readings agree on, character by character. The first reading wins a tie.</summary>
+    public static string? Vote(IEnumerable<string> reads)
+    {
+        var ids = reads.Select(text => text.Split('\n').Select(Fold).FirstOrDefault(id => id is not null) ?? Fold(text.Replace('\n', ' '))).OfType<string>().ToList();
+        if (ids.Count == 0) return null;
+        return new string(Enumerable.Range(0, ids[0].Length).Select(i => ids.GroupBy(id => id[i]).OrderByDescending(same => same.Count()).First().Key).ToArray());
+    }
+
     /// <summary>The Match ID with letters the screen reader mixes up folded together, or null.</summary>
     public static string? Fold(string? text)
     {
-        var compact = (text ?? "").Replace(" ", "").Replace('–', '-').Replace('—', '-');
+        var compact = (text ?? "").Replace(" ", "").Replace(".", "").Replace(",", "").Replace('–', '-').Replace('—', '-');
         var match = IdPattern().Match(compact);
         if (!match.Success) return null;
         var folded = new StringBuilder();

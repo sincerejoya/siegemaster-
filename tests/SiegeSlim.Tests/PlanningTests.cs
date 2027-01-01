@@ -14,7 +14,7 @@ public class PlanningTests
 
     static OcrLine Label(string text, double x) => new(text, x - 0.007, 0.21, 0.014, 0.01);
 
-    static readonly OcrLine[] Ranked = [Label("DEF", 0.428), Label("ATK", 0.554), Label("DEF", 0.639), Label("ATK", 0.681), Label("DEF", 0.723)];
+    static readonly OcrLine[] Ranked = [Label("DEF", 0.442), Label("ATK", 0.578), Label("DEF", 0.668), Label("ATK", 0.713), Label("DEF", 0.758)];
 
     [Theory]
     [InlineData(1, "defense")]
@@ -40,9 +40,23 @@ public class PlanningTests
     public void Quick_match_side_follows_the_round(int round, string? side) =>
         Assert.Equal(side, SideReader.FromHeader([Label("ATK", 0.447), Label("DEF", 0.596)], round).Side);
 
+    [Theory]
+    [InlineData(1, "attack")]
+    [InlineData(3, "attack")]
+    [InlineData(4, "defense")]
+    public void A_ranked_board_drawn_larger_is_not_taken_for_quick_match(int round, string side) =>
+        Assert.Equal(side, SideReader.FromHeader([Label("ATK", 0.437), Label("DEF", 0.5825)], round, 1.066).Side);
+
+    [Fact]
+    public void One_label_is_only_trusted_where_both_modes_agree()
+    {
+        Assert.Equal("attack", SideReader.FromHeader([Label("ATK", 0.444)], 2).Side);
+        Assert.Null(SideReader.FromHeader([Label("ATK", 0.444)], 3).Side);
+    }
+
     [Fact]
     public void German_labels_are_read() =>
-        Assert.Equal("attack", SideReader.FromHeader([Label("ANG", 0.427), Label("VTG", 0.554)], 1).Side);
+        Assert.Equal("attack", SideReader.FromHeader([Label("ANG", 0.442), Label("VTG", 0.578)], 1).Side);
 
     [Fact]
     public void Side_is_left_open_when_the_two_readings_disagree()
@@ -57,6 +71,7 @@ public class PlanningTests
     public void Round_number_comes_from_the_top_of_the_screen()
     {
         Assert.Equal(7, SideReader.RoundNumber([new OcrLine("ROUND 7", 0.48, 0.073, 0.04, 0.01)]));
+        Assert.Equal(2, SideReader.RoundNumber([new OcrLine("ROUND 2", 0.484, 0.201, 0.034, 0.01)]));
         Assert.Null(SideReader.RoundNumber([new OcrLine("0:29", 0.478, 0.033, 0.045, 0.02)]));
     }
 
@@ -65,6 +80,13 @@ public class PlanningTests
     [InlineData("Match ID: O35c72df-7l4a-496d-9c35-b683l0fa7283")]
     public void Misread_match_ids_still_give_the_same_room(string text) =>
         Assert.Equal(MatchKey.Fold(Id), MatchKey.Fold(text));
+
+    [Fact]
+    public void Readings_of_the_match_id_vote()
+    {
+        Assert.Equal(MatchKey.Fold(Id), MatchKey.Vote(["Match ID: 035c72df-714a-496d-9c35-b68310f*", "Match ID: 035c72df-7.14a-496d-9c35-b68310fa7233", Id, "MENU\nMatch IO: " + Id + "\nB Supply"]));
+        Assert.Null(MatchKey.Vote(["Match ID: 035c72df-714a-496d-9c35-b68310f*", ""]));
+    }
 
     [Fact]
     public void Different_or_cut_off_ids_do_not_match()

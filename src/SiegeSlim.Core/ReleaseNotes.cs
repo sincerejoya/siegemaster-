@@ -86,6 +86,12 @@ public static class ReleaseNotes
             "Only teammates you link with get your plan. The linking server can't read your plan or your name.",
             "Don't want it? Untick Find teammates on SiegeMaster in the Planning tab.",
         ],
+        ["0.2.23"] =
+        [
+            "Fixed: linking no longer says it couldn't read the Match ID on ranked scoreboards.",
+            "Fixed: Planning could show the wrong side from round 3 on in ranked.",
+            "Scanning during operator bans now reads the round too.",
+        ],
     };
 
     public static string Normalize(string? version) =>

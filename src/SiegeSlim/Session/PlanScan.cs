@@ -11,11 +11,16 @@ public static class PlanScan
         var labels = (await ocr.ReadLinesAsync(Crop(band.Left, band.Top, band.Right, band.Bottom), ct))
             .Select(line => new OcrLine(line.Text, band.Left + line.X * (band.Right - band.Left), band.Top, line.Width * (band.Right - band.Left), 0)).ToList();
         var round = SideReader.RoundNumber(lines) ?? SideReader.HighlightedRound(rgb, width, height, preset, labels);
-        var side = SideReader.Combine(SideReader.FromHeader(labels, round), SideReader.FromIcon(rgb, width, height));
-        // A larger scoreboard also reaches further right, and the Match ID ends at its right edge.
-        var right = 0.76 + Math.Max(0, preset.BoxScale - 1) * 0.64;
-        var footer = await ocr.ReadAsync(Crop(0.52, preset.FooterTop, right, preset.FooterBottom), ct);
-        return (side, MatchKey.Fold(footer.Replace('\n', ' ')));
+        var side = SideReader.Combine(SideReader.FromHeader(labels, round, preset.BoxScale), SideReader.FromIcon(rgb, width, height));
+        // The Match ID ends at the right edge of the scoreboard. Ranked boards are wider than quick match ones,
+        // and a larger scoreboard reaches further still.
+        var right = 0.785 + Math.Max(0, preset.BoxScale - 1) * 0.64;
+        // Teammates only meet when they read the same ID, so it is read at a few sizes and the readings vote.
+        var reads = new List<string>();
+        foreach (var size in new[] { 36, 28, 44 })
+            reads.Add(await ocr.ReadAsync(PngRgb.CropSmooth(rgb, width, height, 0.58, preset.FooterTop, right, preset.FooterBottom, size / (0.0112 * height)), ct));
+        reads.AddRange(lines.Where(line => Math.Abs(line.CenterY - preset.FooterCenter) < 0.03).Select(line => line.Text));
+        return (side, MatchKey.Vote(reads));
 
         byte[] Crop(double left, double top, double right, double bottom)
         {

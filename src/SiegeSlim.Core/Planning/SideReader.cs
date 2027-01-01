@@ -22,12 +22,17 @@ public static class SideReader
     // Round columns and the labels above each half, as a share of the screen width.
     static readonly double[] QuickColumns = [0.4095, 0.4839, 0.5582, 0.6326, 0.7068];
     static readonly double[] QuickLabels = [0.447, 0.596];
-    static readonly double[] RankedColumns = [0.3850, 0.4270, 0.4695, 0.5120, 0.5539, 0.5965, 0.6384, 0.6809, 0.7234];
-    static readonly double[] RankedLabels = [0.427, 0.554, 0.638, 0.681, 0.723];
+    static readonly double[] RankedColumns = [0.3971, 0.4421, 0.4872, 0.5325, 0.5775, 0.6228, 0.6681, 0.7132, 0.7582];
+    static readonly double[] RankedLabels = [0.442, 0.578, 0.668, 0.713, 0.758];
+    // Some screens draw the whole scoreboard a little larger, around this point.
+    const double Middle = 0.52;
+
+    static double Usual(double x, double scale) => Middle + (x - Middle) / scale;
+    static double OnScreen(double x, double scale) => Middle + (x - Middle) * scale;
 
     /// <summary>The strip that holds the labels above the round track.</summary>
     public static (double Left, double Top, double Right, double Bottom) LabelBand(ScoreboardPreset preset) =>
-        (0.38, preset.HeaderTop - 0.005, 0.745, preset.HeaderTop + 0.030);
+        (0.38, preset.HeaderTop - 0.005, 0.79, preset.HeaderTop + 0.030);
 
     public static string? LabelSide(string? text)
     {
@@ -40,12 +45,12 @@ public static class SideReader
         };
     }
 
-    /// <summary>Reads "ROUND 3" from the top of the screen.</summary>
+    /// <summary>Reads "ROUND 3" from the top of the screen. While operators are banned it sits lower.</summary>
     public static int? RoundNumber(IEnumerable<OcrLine> lines)
     {
         foreach (var line in lines)
         {
-            if (line.CenterY is < 0.055 or > 0.115 || line.CenterX is < 0.45 or > 0.55) continue;
+            if (line.CenterY is not (>= 0.055 and <= 0.115 or >= 0.19 and <= 0.225) || line.CenterX is < 0.45 or > 0.55) continue;
             var parts = line.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2 || !parts[0].All(char.IsLetter)) continue;
             if (int.TryParse(parts[^1], out var round) && round is >= 1 and <= 15) return round;
@@ -54,9 +59,10 @@ public static class SideReader
     }
 
     /// <param name="labels">Labels above the track. X is a share of the whole screen.</param>
-    public static SideScan FromHeader(IEnumerable<OcrLine> labels, int? round)
+    /// <param name="scale">How much larger than usual this screen draws the scoreboard.</param>
+    public static SideScan FromHeader(IEnumerable<OcrLine> labels, int? round, double scale = 1)
     {
-        var read = labels.Select(line => (X: line.CenterX, Side: LabelSide(line.Text))).Where(label => label.Side is not null).ToList();
+        var read = labels.Select(line => (X: Usual(line.CenterX, scale), Side: LabelSide(line.Text))).Where(label => label.Side is not null).ToList();
         if (read.Count == 0) return new SideScan(null, null, round);
         var ranked = Fit(read, RankedLabels) < Fit(read, QuickLabels);
         var spots = ranked ? RankedLabels : QuickLabels;
@@ -74,6 +80,8 @@ public static class SideReader
         else if (round <= half * 2) side = PlanSide.Other(first);
         else if (ranked && round - half * 2 + 1 < spots.Length) side = At(round.Value - half * 2 + 1);
         else side = null;
+        // With one label left the two tracks look alike, and they only agree on the side in some rounds.
+        if (read.Count == 1 && round is 3 or 5 or 6) side = null;
         return new SideScan(side, first, round);
 
         static double Fit(List<(double X, string? Side)> read, double[] spots) =>
@@ -86,10 +94,10 @@ public static class SideReader
     /// </summary>
     public static int? HighlightedRound(byte[] rgb, int width, int height, ScoreboardPreset preset, IEnumerable<OcrLine> labels)
     {
-        var read = labels.Where(line => LabelSide(line.Text) is not null).Select(line => line.CenterX).ToList();
+        var read = labels.Where(line => LabelSide(line.Text) is not null).Select(line => Usual(line.CenterX, preset.BoxScale)).ToList();
         if (read.Count == 0) return null;
         var ranked = read.Take(2).Sum(x => RankedLabels.Min(s => Math.Abs(s - x))) < read.Take(2).Sum(x => QuickLabels.Min(s => Math.Abs(s - x)));
-        var columns = ranked ? RankedColumns : QuickColumns;
+        var columns = (ranked ? RankedColumns : QuickColumns).Select(x => OnScreen(x, preset.BoxScale)).ToArray();
         var span = preset.HeaderBottom - preset.HeaderTop;
         var middle = preset.HeaderTop + 0.61 * span;
         int? best = null;

@@ -179,6 +179,45 @@ public static class PngRgb
         return Write(up, upW, upH);
     }
 
+    /// <summary>Crops, enlarges with smooth edges and stretches the contrast. Small text reads far better than with hard pixels.</summary>
+    public static byte[] CropSmooth(byte[] rgb, int width, int height, double left, double top, double right, double bottom, double scale)
+    {
+        var x0 = Math.Clamp((int)(left * width), 0, width - 1);
+        var y0 = Math.Clamp((int)(top * height), 0, height - 1);
+        var cw = Math.Clamp((int)(right * width), x0 + 1, width) - x0;
+        var ch = Math.Clamp((int)(bottom * height), y0 + 1, height) - y0;
+        scale = Math.Clamp(scale, 1, 6);
+        var gray = new double[cw * ch];
+        for (var y = 0; y < ch; y++)
+        for (var x = 0; x < cw; x++)
+        {
+            var i = ((y0 + y) * width + x0 + x) * 3;
+            gray[y * cw + x] = (rgb[i] * 3 + rgb[i + 1] * 6 + rgb[i + 2]) / 10.0;
+        }
+        var min = gray.Min();
+        var span = Math.Max(1, gray.Max() - min);
+        int w = (int)(cw * scale), h = (int)(ch * scale);
+        var up = new byte[w * h * 3];
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            double fx = (x + 0.5) / scale - 0.5, fy = (y + 0.5) / scale - 0.5, sum = 0;
+            int ix = (int)Math.Floor(fx), iy = (int)Math.Floor(fy);
+            for (var dy = -1; dy <= 2; dy++)
+            for (var dx = -1; dx <= 2; dx++)
+                sum += gray[Math.Clamp(iy + dy, 0, ch - 1) * cw + Math.Clamp(ix + dx, 0, cw - 1)] * Cubic(fx - ix - dx) * Cubic(fy - iy - dy);
+            var at = (y * w + x) * 3;
+            up[at] = up[at + 1] = up[at + 2] = (byte)Math.Clamp((sum - min) * 255 / span, 0, 255);
+        }
+        return Write(up, w, h);
+
+        static double Cubic(double d)
+        {
+            d = Math.Abs(d);
+            return d < 1 ? 1.5 * d * d * d - 2.5 * d * d + 1 : d < 2 ? -0.5 * d * d * d + 2.5 * d * d - 4 * d + 2 : 0;
+        }
+    }
+
     public static byte[] Write(byte[] rgb, int width, int height)
     {
         var raw = new byte[(width * 3 + 1) * height];
